@@ -2625,3 +2625,232 @@ class MatchupGridTests(TestCase):
         rows = self.rows(self.get(**slots))
         self.assertEqual([len(row["cells"]) for row in rows], [6] * 6)
         self.assertTrue(all(cell["yours"] and cell["theirs"] for row in rows for cell in row["cells"]))
+
+
+class DoublesEngineTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # The dmg rolls for a calc in doubles, with the doubles options passed to calculate().
+    def rolls(self, attacker, defender, move, attacker_build=None, defender_build=None, attacker_ability=None, defender_ability=None, attacker_item=None, weather=None, **options):
+        calc = make_calc(attacker, defender, move, attacker_ability=attacker_ability, defender_ability=defender_ability, attacker_item=attacker_item, weather=weather,
+                         attacker_build=attacker_build, defender_build=defender_build)
+        return calc.calculate(doubles=True, **options)["rolls"]
+
+    # Jolly 252 Atk Garchomp's Earthquake on 252 HP Calm Heatran, used by a few tests.
+    def earthquake(self, **options):
+        return self.rolls("garchomp", "heatran", "earthquake", {"nature": "jolly", "evs": {"attack": 252, "speed": 252}}, {"nature": "calm", "evs": {"hp": 252}}, "rough-skin", "flash-fire", **options)
+
+    # Adamant 252 Atk Garchomp's Dragon Claw on 252 HP Dragonite. Inner Focus keeps Multiscale out of it.
+    def dragon_claw(self, **options):
+        return self.rolls("garchomp", "dragonite", "dragon-claw", {"nature": "adamant", "evs": {"attack": 252}}, {"evs": {"hp": 252}}, "rough-skin", "inner-focus", **options)
+
+    # Modest 252 SpA Gengar's Shadow Ball on Alakazam.
+    def shadow_ball(self, **options):
+        return self.rolls("gengar", "alakazam", "shadow-ball", {"nature": "modest", "evs": {"special-attack": 252}}, None, "cursed-body", "synchronize", **options)
+
+    # Spread moves do 75% to each target. Matches Smogon's calc.
+    def test_spread_move(self):
+        self.assertEqual(self.earthquake(spread=True), [244, 252, 252, 256, 256, 264, 264, 268, 268, 276, 276, 280, 280, 288, 288, 292])
+
+    # Helping Hand boosts the move by 50%. Matches Smogon's calc.
+    def test_helping_hand(self):
+        self.assertEqual(self.dragon_claw(helping_hand=True), [236, 236, 240, 242, 246, 248, 252, 254, 258, 260, 264, 266, 270, 272, 276, 278])
+
+    # An ally's Battery boosts special moves by 30%. Matches Smogon's calc.
+    def test_battery_boosts_special_moves(self):
+        self.assertEqual(self.shadow_ball(attacker_ally_ability="battery"), [204, 206, 210, 212, 216, 216, 218, 222, 224, 228, 228, 230, 234, 236, 240, 242])
+
+    # Battery doesn't boost physical moves.
+    def test_battery_skips_physical_moves(self):
+        self.assertEqual(self.dragon_claw(attacker_ally_ability="battery"), self.dragon_claw())
+
+    # An ally's Power Spot boosts every move by 30%. Matches Smogon's calc.
+    def test_power_spot(self):
+        rolls = self.rolls("garchomp", "garchomp", "dragon-claw", {"nature": "adamant", "evs": {"attack": 252}}, {"evs": {"hp": 252}}, "rough-skin", "rough-skin", attacker_ally_ability="power-spot")
+        self.assertEqual(rolls, [204, 206, 210, 212, 216, 216, 218, 222, 224, 228, 228, 230, 234, 236, 240, 242])
+
+    # An ally's Steely Spirit boosts Steel moves by 50%, and nothing else. Matches Smogon's calc.
+    def test_steely_spirit(self):
+        def scizor(move, ally=None):
+            return self.rolls("scizor", "tyranitar", move, {"nature": "adamant", "evs": {"attack": 252}}, {"evs": {"hp": 252}}, "technician", "sand-stream", attacker_ally_ability=ally)
+        self.assertEqual(scizor("bullet-punch", "steely-spirit"), [156, 158, 158, 162, 164, 164, 168, 170, 170, 174, 174, 176, 180, 180, 182, 186])
+        self.assertEqual(scizor("bug-bite", "steely-spirit"), scizor("bug-bite"))
+
+    # An ally's Flower Gift boosts Attack by 50% in sun. Matches Smogon's calc.
+    def test_flower_gift_boosts_attack_in_sun(self):
+        rolls = self.rolls("garchomp", "heatran", "earthquake", {"nature": "adamant", "evs": {"attack": 252}}, {"evs": {"hp": 252}}, "rough-skin", "flash-fire", weather="sun", spread=True, attacker_ally_ability="flower-gift")
+        self.assertEqual(rolls, [400, 400, 408, 412, 420, 424, 424, 432, 436, 444, 448, 448, 456, 460, 468, 472])
+
+    # Flower Gift only works in sun.
+    def test_flower_gift_needs_sun(self):
+        self.assertEqual(self.dragon_claw(attacker_ally_ability="flower-gift"), self.dragon_claw())
+
+    # An ally's Flower Gift boosts the defender's Sp. Def by 50% in sun. Matches Smogon's calc.
+    def test_flower_gift_boosts_sp_def_in_sun(self):
+        self.assertEqual(self.shadow_ball(weather="sun", defender_ally_ability="flower-gift"), [104, 108, 108, 108, 110, 110, 114, 114, 116, 116, 116, 120, 120, 122, 122, 126])
+
+    # An ally's Friend Guard cuts the dmg by 25%. Matches Smogon's calc.
+    def test_friend_guard(self):
+        rolls = self.rolls("garchomp", "heatran", "earthquake", {"nature": "jolly", "evs": {"attack": 252}}, {"nature": "calm", "evs": {"hp": 252}}, "rough-skin", "flash-fire", spread=True, defender_ally_ability="friend-guard")
+        self.assertEqual(rolls, [183, 189, 189, 192, 192, 198, 198, 201, 201, 207, 207, 210, 210, 216, 216, 219])
+
+    # Mold Breaker ignores the ally's Friend Guard, same as in Pokémon Showdown.
+    def test_mold_breaker_ignores_friend_guard(self):
+        with_guard = self.rolls("excadrill", "heatran", "earthquake", attacker_ability="mold-breaker", spread=True, defender_ally_ability="friend-guard")
+        self.assertEqual(with_guard, self.rolls("excadrill", "heatran", "earthquake", attacker_ability="mold-breaker", spread=True))
+
+    # Screens only cut the dmg by about a third in doubles, so the hit does more than it would in singles. Matches Smogon's calc.
+    def test_doubles_screens(self):
+        self.assertEqual(self.dragon_claw(reflect=True), [105, 108, 108, 109, 112, 112, 113, 113, 116, 117, 117, 120, 121, 121, 124, 125])
+        singles = make_calc("garchomp", "dragonite", "dragon-claw", "rough-skin", "inner-focus", attacker_build={"nature": "adamant", "evs": {"attack": 252}}, defender_build={"evs": {"hp": 252}}).calculate(reflect=True)
+        self.assertGreater(self.dragon_claw(reflect=True)[-1], singles["rolls"][-1])
+
+    # Crits still ignore screens in doubles. Matches Smogon's calc.
+    def test_crit_ignores_doubles_screens(self):
+        self.assertEqual(self.dragon_claw(reflect=True, critical_hit=True), [236, 240, 242, 246, 248, 252, 254, 258, 260, 264, 266, 270, 272, 276, 278, 282])
+
+    # Spread, Helping Hand, Power Spot, Friend Guard, Reflect and Life Orb all at once. Matches Smogon's calc.
+    def test_everything_at_once(self):
+        rolls = self.rolls("garchomp", "heatran", "earthquake", {"nature": "jolly", "evs": {"attack": 252}}, {"nature": "calm", "evs": {"hp": 252}}, "rough-skin", "flash-fire", "life-orb",
+                           spread=True, helping_hand=True, attacker_ally_ability="power-spot", defender_ally_ability="friend-guard", reflect=True)
+        self.assertEqual(rolls, [307, 312, 315, 320, 322, 328, 330, 335, 338, 343, 346, 351, 354, 359, 361, 367])
+
+    # The doubles options only last for one calc, so a singles calc after a doubles one isn't changed.
+    def test_doubles_options_reset(self):
+        calc = make_calc("garchomp", "heatran", "earthquake")
+        singles = calc.calculate()["rolls"]
+        calc.calculate(doubles=True, spread=True, helping_hand=True, defender_ally_ability="friend-guard", reflect=True)
+        self.assertEqual(calc.calculate()["rolls"], singles)
+
+
+class DoublesPageTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # Your Garchomp and Clefairy (Friend Guard) against an enemy Heatran and Incineroar (Intimidate). Most of these tests use it.
+    BATTLE = {"pokemon_1": "garchomp", "nature_1": "jolly", "ev_atk_1": 252, "move1_1": "earthquake", "move2_1": "rock-slide", "move3_1": "dragon-claw",
+              "pokemon_2": "clefairy", "ability_2": "friend-guard", "move1_2": "moonblast",
+              "pokemon_e1": "heatran", "ev_hp_e1": 252, "move1_e1": "heat-wave", "move2_e1": "earth-power",
+              "pokemon_e2": "incineroar", "ability_e2": "intimidate", "move1_e2": "flare-blitz", "move2_e2": "knock-off"}
+
+    # Loads the doubles calc with these fields.
+    def get(self, **fields):
+        return self.client.get(reverse("doubles_calculator"), fields)
+
+    # The damage section for these fields.
+    def results(self, **fields):
+        return self.get(**fields).context["results"]
+
+    # One attacker's part of the damage section, by its label like "Your Garchomp".
+    def attacker(self, results, label):
+        return next(attacker for attacker in results["attackers"] if attacker["label"] == label)
+
+    # One square: what this attacker's move does to this target. None if the move can't hit it.
+    def cell(self, results, attacker_label, move, target_label):
+        attacker = self.attacker(results, attacker_label)
+        row = next(row for row in attacker["moves"] if row["name"] == move)
+        return row["cells"][[target["label"] for target in attacker["targets"]].index(target_label)]
+
+    # The page has a box for each of the 4 Pokémon, the field options and a link in the nav bar.
+    def test_page_and_nav(self):
+        response = self.get()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'<a href="{reverse("doubles_calculator")}">Doubles Calculator</a>')
+        for name in ("pokemon_1", "pokemon_2", "pokemon_e1", "pokemon_e2", "weather", "terrain", "reflect_enemy", "helping_hand_e1"):
+            self.assertContains(response, f'name="{name}"')
+        self.assertContains(response, "Pick Pokémon on either side to see the damage.")
+
+    # The squares match the engine with the doubles rules: Earthquake is a spread move, Intimidate drops Garchomp's Atk, and Clefairy's Friend Guard protects Garchomp.
+    def test_squares_match_engine(self):
+        results = self.results(**self.BATTLE)
+        garchomp = {"nature": "jolly", "evs": {"attack": 252}}
+        heatran = {"evs": {"hp": 252}}
+        mine = make_calc("garchomp", "heatran", "earthquake", attacker_build=garchomp, defender_build=heatran).calculate(doubles=True, spread=True, attacker_boosts={"attack": -1}, attacker_ally_ability="friend-guard", defender_ally_ability="intimidate")
+        theirs = make_calc("heatran", "garchomp", "heat-wave", attacker_build=heatran, defender_build=garchomp).calculate(doubles=True, spread=True, attacker_ally_ability="intimidate", defender_ally_ability="friend-guard")
+        self.assertEqual(self.cell(results, "Your Garchomp", "Earthquake", "Enemy Heatran")["result"]["rolls"], mine["rolls"])
+        self.assertEqual(self.cell(results, "Enemy Heatran", "Heat Wave", "Your Garchomp")["result"]["rolls"], theirs["rolls"])
+
+    # Earthquake hits both foes and the ally, Rock Slide only hits the foes, and Dragon Claw hits one foe at a time.
+    def test_who_each_move_hits(self):
+        response = self.get(**self.BATTLE)
+        garchomp = self.attacker(response.context["results"], "Your Garchomp")
+        self.assertEqual([(target["label"], target["ally"]) for target in garchomp["targets"]], [("Enemy Heatran", False), ("Enemy Incineroar", False), ("Your Clefairy", True)])
+        self.assertEqual([(row["name"], row["spread"], row["cells"][2] is None) for row in garchomp["moves"]], [("Earthquake", True, False), ("Rock Slide", True, True), ("Dragon Claw", False, True)])
+        self.assertContains(response, '<span class="spread-tag">Spread</span>')
+        self.assertContains(response, '<span class="ally-tag">Ally</span>')
+
+    # With only one target, a spread move does full damage.
+    def test_one_target_no_spread(self):
+        results = self.results(pokemon_1="garchomp", move1_1="earthquake", pokemon_e1="heatran")
+        cell = self.cell(results, "Your Garchomp", "Earthquake", "Enemy Heatran")
+        self.assertFalse(cell["spread"])
+        self.assertEqual(cell["result"]["rolls"], make_calc("garchomp", "heatran", "earthquake").calculate()["rolls"])
+
+    # Earthquake can't hurt a Levitate ally, but it still counts as a spread move.
+    def test_immune_ally(self):
+        results = self.results(pokemon_1="garchomp", move1_1="earthquake", pokemon_2="rotom", pokemon_e1="heatran", pokemon_e2="incineroar")
+        self.assertEqual(self.cell(results, "Your Garchomp", "Earthquake", "Your Rotom")["result"]["ko_chance"], "No damage")
+        self.assertTrue(self.cell(results, "Your Garchomp", "Earthquake", "Enemy Heatran")["spread"])
+
+    # Intimidate lowers both foes' Atk.
+    def test_intimidate_hits_both_foes(self):
+        effects = self.results(**self.BATTLE)["effects"]
+        self.assertIn("Enemy Incineroar's Intimidate lowers your Garchomp's Atk by 1.", effects)
+        self.assertIn("Enemy Incineroar's Intimidate lowers your Clefairy's Atk by 1.", effects)
+
+    # Clear Body blocks Intimidate, and Competitive raises SpA by 2 after it.
+    def test_intimidate_blocked_and_competitive(self):
+        effects = self.results(pokemon_1="incineroar", ability_1="intimidate", pokemon_e1="metagross", pokemon_e2="milotic", ability_e2="competitive")["effects"]
+        self.assertIn("Your Incineroar's Intimidate doesn't affect enemy Metagross (Clear Body).", effects)
+        self.assertIn("Your Incineroar's Intimidate lowers enemy Milotic's Atk by 1 and raises its SpA by 2 (Competitive).", effects)
+
+    # Two Intimidates drop the foes' Atk by 2.
+    def test_two_intimidates(self):
+        results = self.results(pokemon_1="incineroar", ability_1="intimidate", pokemon_2="gyarados", ability_2="intimidate", pokemon_e1="garchomp", move1_e1="earthquake")
+        expected = make_calc("garchomp", "incineroar", "earthquake").calculate(doubles=True, spread=True, attacker_boosts={"attack": -2}, defender_ally_ability="intimidate")
+        self.assertEqual(self.cell(results, "Enemy Garchomp", "Earthquake", "Your Incineroar")["result"]["rolls"], expected["rolls"])
+
+    # Defiant raises Atk instead, like in Smogon's calc.
+    def test_defiant(self):
+        results = self.results(pokemon_1="kingambit", ability_1="defiant", move1_1="kowtow-cleave", pokemon_e1="incineroar", ability_e1="intimidate")
+        self.assertIn("Enemy Incineroar's Intimidate raises your Kingambit's Atk by 1 (Defiant).", results["effects"])
+        expected = make_calc("kingambit", "incineroar", "kowtow-cleave", attacker_ability="defiant", defender_ability="intimidate").calculate(doubles=True, attacker_boosts={"attack": 1})
+        self.assertEqual(self.cell(results, "Your Kingambit", "Kowtow Cleave", "Enemy Incineroar")["result"]["rolls"], expected["rolls"])
+
+    # Helping Hand on a Pokémon boosts its moves.
+    def test_helping_hand(self):
+        results = self.results(pokemon_1="garchomp", move1_1="dragon-claw", pokemon_e1="heatran", helping_hand_1="on")
+        self.assertIn("Helping Hand: your Garchomp's moves do 50% more damage.", results["effects"])
+        expected = make_calc("garchomp", "heatran", "dragon-claw").calculate(doubles=True, helping_hand=True)
+        self.assertEqual(self.cell(results, "Your Garchomp", "Dragon Claw", "Enemy Heatran")["result"]["rolls"], expected["rolls"])
+
+    # Screens on the enemy side use the doubles numbers.
+    def test_enemy_screens(self):
+        results = self.results(pokemon_1="garchomp", move1_1="dragon-claw", pokemon_e1="heatran", reflect_enemy="on")
+        self.assertIn("Reflect is up on the enemy side. In doubles it cuts the damage by about a third instead of half.", results["effects"])
+        expected = make_calc("garchomp", "heatran", "dragon-claw").calculate(doubles=True, reflect=True)
+        self.assertEqual(self.cell(results, "Your Garchomp", "Dragon Claw", "Enemy Heatran")["result"]["rolls"], expected["rolls"])
+
+    # A Battery ally boosts the partner's special moves, and the page says so.
+    def test_battery_ally(self):
+        results = self.results(pokemon_1="gengar", move1_1="shadow-ball", pokemon_2="charjabug", ability_2="battery", pokemon_e1="alakazam")
+        self.assertIn("Your Charjabug's Battery: your Gengar's special moves do 30% more damage.", results["effects"])
+        expected = make_calc("gengar", "alakazam", "shadow-ball").calculate(doubles=True, attacker_ally_ability="battery")
+        self.assertEqual(self.cell(results, "Your Gengar", "Shadow Ball", "Enemy Alakazam")["result"]["rolls"], expected["rolls"])
+
+    # Expanding Force hits both foes in Psychic Terrain if the user is on the ground.
+    def test_expanding_force(self):
+        fields = {"pokemon_1": "hatterene", "move1_1": "expanding-force", "pokemon_e1": "heatran", "pokemon_e2": "incineroar"}
+        self.assertTrue(self.cell(self.results(**fields, terrain="psychic-terrain"), "Your Hatterene", "Expanding Force", "Enemy Heatran")["spread"])
+        self.assertFalse(self.cell(self.results(**fields), "Your Hatterene", "Expanding Force", "Enemy Heatran")["spread"])
+
+    # A Pokémon with a mistake in its set is left out until it's fixed.
+    def test_errors_left_out(self):
+        results = self.results(**{**self.BATTLE, "move2_e1": "fly"})
+        self.assertNotIn("Enemy Heatran", [attacker["label"] for attacker in results["attackers"]])
+        self.assertEqual([target["label"] for target in self.attacker(results, "Your Garchomp")["targets"]], ["Enemy Incineroar", "Your Clefairy"])
+
+    # A side can't have the same Pokémon twice, but both sides can have it.
+    def test_same_pokemon_twice(self):
+        response = self.get(pokemon_1="garchomp", pokemon_2="garchomp", pokemon_e1="garchomp")
+        self.assertContains(response, "Garchomp is already on your side.")
+        self.assertNotContains(response, "Garchomp is already on the enemy side.")

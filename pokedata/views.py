@@ -2,8 +2,8 @@ from urllib.parse import urlencode
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from .damage_calculator import PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator
-from .forms import ENEMY, ITEMS, MOVE_SLOTS, STAT_KEYS, STAT_LABELS, TEAM_SIZE, DamageCalcForm, TeamForm, learnable_moves, pretty, slug, team_slots
+from .damage_calculator import ALL_SPREAD_MOVES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator
+from .forms import ENEMY, ITEMS, MOVE_SLOTS, SCREENS, STAT_KEYS, STAT_LABELS, TEAM_SIZE, DamageCalcForm, DoublesForm, TeamForm, learnable_moves, pretty, slug, team_slots
 from .models import Learnset, Moves, Species
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_IV, NATURES, calculate_stats
 
@@ -47,10 +47,10 @@ def team_builder(request):
     return render(request, "team_builder.html", context)
 
 
-# Both teams from the URL, checked. The team builder page and the matchup grid both use this.
-def team_form(request):
-    names = [f"{field}_{slot}" for slot in team_slots() + team_slots(ENEMY) for field in ("pokemon", "item", *[f"move{move}" for move in range(1, MOVE_SLOTS + 1)])]
-    form = TeamForm(display_names(TeamForm.with_defaults(request.GET), names))
+# Both teams from the URL, checked. The team builder page, the matchup grid and the doubles calc use this.
+def team_form(request, form_class=TeamForm):
+    names = [f"{field}_{slot}" for slot in form_class.YOUR_SLOTS + form_class.ENEMY_SLOTS for field in ("pokemon", "item", *[f"move{move}" for move in range(1, MOVE_SLOTS + 1)])]
+    form = form_class(display_names(form_class.with_defaults(request.GET), names))
     form.is_valid()
     return form
 
@@ -151,6 +151,143 @@ def team_slot(form, number, species):
             "move_options": [pretty(move.name) for move in learnable_moves(species).order_by("name")] if species else [],
             "rows": rows, "ev_total": sum(form.cleaned_data.get(f"ev_{key}_{number}") or 0 for key in STAT_KEYS),
             "errors": form.slot_errors(number, species is not None)}
+
+
+# The doubles calc page. Two Pokémon a side with full sets, and every hit each one can make with doubles rules.
+def doubles_calculator(request):
+    form = team_form(request, DoublesForm)
+    data = form.cleaned_data
+    context = {
+        "form": form,
+        "your_slots": [team_slot(form, slot, species) for slot, species in zip(DoublesForm.YOUR_SLOTS, data["team"])],
+        "enemy_slots": [team_slot(form, slot, species) for slot, species in zip(DoublesForm.ENEMY_SLOTS, data["enemy_team"])],
+        "results": doubles_results(form),
+        "species_names": species_names(),
+        "items": [pretty(item) for item in ITEMS],
+    }
+    return render(request, "doubles_calculator.html", context)
+
+
+# Every hit each Pokémon on the field can make, with spread moves, Intimidate, Helping Hand, doubles screens and the allies' abilities. Slots with errors are left out.
+def doubles_results(form):
+    data = form.cleaned_data
+    on_field = dict(ready_slots(form, DoublesForm.YOUR_SLOTS, data["team"]) + ready_slots(form, DoublesForm.ENEMY_SLOTS, data["enemy_team"]))
+    boosts, effects = intimidate(data, on_field)
+    effects += doubles_effects(data, on_field)
+    return {"attackers": [doubles_attacker(data, slot, on_field, boosts) for slot in on_field], "effects": effects}
+
+
+# The other slot on the same side, like "2" for "1" or "e1" for "e2".
+def ally_slot(slot):
+    number = "2" if slot.endswith("1") else "1"
+    return f"{ENEMY}{number}" if slot.startswith(ENEMY) else number
+
+
+# The two slots on the other side.
+def foe_slots(slot):
+    return DoublesForm.YOUR_SLOTS if slot.startswith(ENEMY) else DoublesForm.ENEMY_SLOTS
+
+
+# A slot's Pokémon for the page, like "Your Garchomp" or "Enemy Heatran". lower=True for the middle of a sentence.
+def slot_label(data, slot, lower=False):
+    label = f"{'Enemy' if slot.startswith(ENEMY) else 'Your'} {pretty(data[f'species_{slot}'].name)}"
+    return label[0].lower() + label[1:] if lower else label
+
+
+# The ability of a slot's ally, or None if its ally isn't on the field.
+def ally_ability(data, slot, on_field):
+    ally = ally_slot(slot)
+    return data[f"ability_{ally}"] if ally in on_field else None
+
+
+# Abilities that stop Intimidate, and the ones that raise Attack instead. Same as Smogon's calc.
+INTIMIDATE_BLOCKERS = {"clear-body", "white-smoke", "hyper-cutter", "full-metal-body", "inner-focus", "own-tempo", "oblivious", "scrappy"}
+INTIMIDATE_RAISERS = {"contrary", "defiant", "guard-dog"}
+
+
+# Each Pokémon's stat stages after every Intimidate on the other side, and a line saying what each one did.
+def intimidate(data, on_field):
+    boosts = {slot: {"attack": 0, "special-attack": 0} for slot in on_field}
+    effects = []
+    for source in on_field:
+        if data[f"ability_{source}"] != "intimidate":
+            continue
+        for target in foe_slots(source):
+            if target not in on_field:
+                continue
+            ability, name = data[f"ability_{target}"], slot_label(data, target, lower=True)
+            if ability in INTIMIDATE_BLOCKERS or data[f"item_{target}"] == "clear-amulet":
+                blocker = pretty(ability) if ability in INTIMIDATE_BLOCKERS else "Clear Amulet"
+                effects.append(f"{slot_label(data, source)}'s Intimidate doesn't affect {name} ({blocker}).")
+                continue
+            change = 1 if ability in INTIMIDATE_RAISERS else -2 if ability == "simple" else -1
+            boosts[target]["attack"] = max(-6, min(6, boosts[target]["attack"] + change))
+            text = f"{'raises' if change > 0 else 'lowers'} {name}'s Atk by {abs(change)}"
+            if ability == "competitive":
+                boosts[target]["special-attack"] = min(6, boosts[target]["special-attack"] + 2)
+                text += " and raises its SpA by 2"
+            if ability in INTIMIDATE_RAISERS or ability in ("simple", "competitive"):
+                text += f" ({pretty(ability)})"
+            effects.append(f"{slot_label(data, source)}'s Intimidate {text}.")
+    return boosts, effects
+
+
+# What each ally ability does to its partner, for the lines above the damage.
+ALLY_EFFECTS = {
+    "friend-guard": "{ally}'s Friend Guard: {pokemon} takes 25% less damage.",
+    "battery": "{ally}'s Battery: {pokemon}'s special moves do 30% more damage.",
+    "power-spot": "{ally}'s Power Spot: {pokemon}'s moves do 30% more damage.",
+    "steely-spirit": "{ally}'s Steely Spirit: {pokemon}'s Steel moves do 50% more damage.",
+    "flower-gift": "{ally}'s Flower Gift: {pokemon}'s Atk and SpD go up by 50% in the sun.",
+}
+
+
+# Lines for the allies' abilities, Helping Hand and screens, so it's clear what changed the damage.
+def doubles_effects(data, on_field):
+    effects = []
+    for slot in on_field:
+        ally = ally_slot(slot)
+        ability = data[f"ability_{ally}"] if ally in on_field else None
+        if ability in ALLY_EFFECTS and (ability != "flower-gift" or data["weather"] in ("sun", "extreme-sun")):
+            effects.append(ALLY_EFFECTS[ability].format(ally=slot_label(data, ally), pokemon=slot_label(data, slot, lower=True)))
+        if data[f"helping_hand_{slot}"]:
+            effects.append(f"Helping Hand: {slot_label(data, slot, lower=True)}'s moves do 50% more damage.")
+    for side, name in (("yours", "your side"), ("enemy", "the enemy side")):
+        for screen in SCREENS:
+            if data[f"{screen}_{side}"]:
+                effects.append(f"{pretty(screen.replace('_', '-'))} is up on {name}. In doubles it cuts the damage by about a third instead of half.")
+    return effects
+
+
+# One Pokémon's damaging moves and what each does to every Pokémon it can hit. Single-target moves show on each foe, and moves like Earthquake hit the ally too.
+def doubles_attacker(data, slot, on_field, boosts):
+    ally = ally_slot(slot)
+    foes = [foe for foe in foe_slots(slot) if foe in on_field]
+    moves = [move for move in data[f"moves_{slot}"] if move.damage_class != "status"]
+    hits_ally = ally in on_field and any(move.name in ALL_SPREAD_MOVES for move in moves)
+    targets = foes + ([ally] if hits_ally else [])
+    rows = []
+    for move in moves:
+        hit = foes + ([ally] if move.name in ALL_SPREAD_MOVES and ally in on_field else [])
+        cells = [doubles_hit(data, slot, target, move, hit, boosts, on_field) if target in hit else None for target in targets]
+        rows.append({"name": pretty(move.name), "spread": any(cell and cell["spread"] for cell in cells), "cells": cells})
+    return {"slot": slot, "label": slot_label(data, slot), "species": data[f"species_{slot}"], "enemy": slot.startswith(ENEMY),
+            "targets": [{"slot": target, "label": slot_label(data, target), "ally": target == ally} for target in targets], "moves": rows}
+
+
+# One hit in doubles. A spread move only does 75% when it has more than one target. Expanding Force spreads in Psychic Terrain if the user is on the ground.
+def doubles_hit(data, attacker, defender, move, targets, boosts, on_field):
+    side = "enemy" if defender.startswith(ENEMY) else "yours"
+    calc = DamageCalculator(data[f"species_{attacker}"], data[f"species_{defender}"], move.type, move.power, move.name, None, None, data["weather"] or None, data["terrain"] or None,
+                            data[f"ability_{attacker}"], data[f"ability_{defender}"], data[f"item_{attacker}"], data[f"item_{defender}"], data[f"build_{attacker}"], data[f"build_{defender}"])
+    spreads = move.name in FOE_SPREAD_MOVES or move.name in ALL_SPREAD_MOVES or (move.name == "expanding-force" and data["terrain"] == "psychic-terrain" and calc.grounded_attacker())
+    spread = spreads and len(targets) > 1
+    result = calc.calculate(attacker_boosts=boosts[attacker], defender_boosts=boosts[defender],
+                            reflect=data[f"reflect_{side}"], light_screen=data[f"light_screen_{side}"], aurora_veil=data[f"aurora_veil_{side}"],
+                            doubles=True, spread=spread, helping_hand=data[f"helping_hand_{attacker}"],
+                            attacker_ally_ability=ally_ability(data, attacker, on_field), defender_ally_ability=ally_ability(data, defender, on_field))
+    kind = "ally" if side == ("enemy" if attacker.startswith(ENEMY) else "yours") else "theirs" if attacker.startswith(ENEMY) else "yours"
+    return {"result": result, "ko": ko_class(result["ko_chance"]), "spread": spread, "kind": kind}
 
 
 def moves(request):

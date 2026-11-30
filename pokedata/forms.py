@@ -199,12 +199,18 @@ def learnable_moves(species):
 
 # Your team's six slots and the enemy team's six slots. Each slot has a Pokémon, its ability, item, level, nature, EVs, IVs and moves.
 class TeamForm(forms.Form):
+    # Each side's slots and what errors call them. The doubles calc uses the same form with two slots a side.
+    YOUR_SLOTS = team_slots()
+    ENEMY_SLOTS = team_slots(ENEMY)
+    YOUR_NAME = "your team"
+    ENEMY_NAME = "the enemy team"
+
     # Adds the same fields for each slot. Field names end with the slot, like ev_atk_3 for your team or ev_atk_e3 for the enemy team.
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         text = {"autocomplete": "off", "spellcheck": "false"}
         number = {"class": "num", "inputmode": "numeric"}
-        for slot in team_slots() + team_slots(ENEMY):
+        for slot in self.YOUR_SLOTS + self.ENEMY_SLOTS:
             self.fields[f"pokemon_{slot}"] = forms.CharField(label="Pokémon", required=False, widget=forms.TextInput(attrs={**text, "list": "pokemon-names", "placeholder": "Pick a Pokémon", "data-slug": True}))
             self.fields[f"ability_{slot}"] = forms.CharField(label="Ability", required=False)
             self.fields[f"item_{slot}"] = forms.CharField(label="Item", required=False, widget=forms.TextInput(attrs={**text, "list": "item-names", "placeholder": "No item", "data-slug": True}))
@@ -225,8 +231,8 @@ class TeamForm(forms.Form):
     # Checks both teams.
     def clean(self):
         data = super().clean()
-        data["team"] = self.clean_team(data, team_slots(), "your team")
-        data["enemy_team"] = self.clean_team(data, team_slots(ENEMY), "the enemy team")
+        data["team"] = self.clean_team(data, self.YOUR_SLOTS, self.YOUR_NAME)
+        data["enemy_team"] = self.clean_team(data, self.ENEMY_SLOTS, self.ENEMY_NAME)
         return data
 
     # Checks one team's slots. Like in real formats, a team can't have the same Pokémon twice, but the two teams can share Pokémon.
@@ -295,3 +301,29 @@ class TeamForm(forms.Form):
                 label = None if name.startswith("pokemon_") else self.fields[name].label
                 messages += [f"{label}: {error}" if label else error for error in errors]
         return messages
+
+
+
+# Doubles Calculator Form
+
+# The screens each side can have up.
+SCREENS = ("reflect", "light_screen", "aurora_veil")
+
+
+# The doubles calc page: two Pokémon a side with the same sets as the team builder, plus the field.
+class DoublesForm(TeamForm):
+    YOUR_SLOTS = ["1", "2"]
+    ENEMY_SLOTS = [f"{ENEMY}1", f"{ENEMY}2"]
+    YOUR_NAME = "your side"
+    ENEMY_NAME = "the enemy side"
+
+    # Adds the weather, terrain, each side's screens and Helping Hand for each Pokémon.
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["weather"] = forms.ChoiceField(choices=WEATHER_CHOICES, required=False)
+        self.fields["terrain"] = forms.ChoiceField(choices=TERRAIN_CHOICES, required=False)
+        for side in ("yours", "enemy"):
+            for screen in SCREENS:
+                self.fields[f"{screen}_{side}"] = forms.BooleanField(required=False)
+        for slot in self.YOUR_SLOTS + self.ENEMY_SLOTS:
+            self.fields[f"helping_hand_{slot}"] = forms.BooleanField(required=False)

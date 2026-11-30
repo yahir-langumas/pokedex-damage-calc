@@ -529,6 +529,22 @@ PHYSICAL_DEFENSE_SPECIAL_MOVES = {"psyshock", "psystrike", "secret-sword"}
 # Moves that ignore the target's ability, like Mold Breaker.
 ABILITY_IGNORING_MOVES = {"moongeist-beam", "photon-geyser", "sunsteel-strike"}
 
+# Doubles: moves that hit both foes at once, like Rock Slide and Heat Wave. Taken from Pokémon Showdown's move data.
+FOE_SPREAD_MOVES = {
+    "acid", "air-cutter", "astral-barrage", "bleakwind-storm", "blizzard", "breaking-swipe", "bubble", "burning-jealousy", "clanging-scales",
+    "clangorous-soulblaze", "core-enforcer", "dazzling-gleam", "diamond-storm", "disarming-voice", "dragon-energy", "electroweb", "eruption",
+    "fiery-wrath", "glacial-lance", "glaciate", "heat-wave", "hyper-voice", "icy-wind", "incinerate", "lands-wrath", "make-it-rain", "matcha-gotcha",
+    "mortal-spin", "muddy-water", "origin-pulse", "overdrive", "powder-snow", "precipice-blades", "razor-leaf", "razor-wind", "relic-song",
+    "rock-slide", "sandsear-storm", "shell-trap", "snarl", "splishy-splash", "springtide-storm", "struggle-bug", "swift", "thousand-arrows",
+    "thousand-waves", "twister", "water-spout", "wildbolt-storm"
+}
+
+# Doubles: moves that hit every Pokémon next to the user, ally included, like Earthquake and Surf. Taken from Pokémon Showdown's move data.
+ALL_SPREAD_MOVES = {
+    "boomburst", "brutal-swing", "bulldoze", "discharge", "earthquake", "explosion", "lava-plume", "magnitude", "mind-blown", "misty-explosion",
+    "parabolic-charge", "petal-blizzard", "searing-shot", "self-destruct", "sludge-wave", "sparkling-aria", "surf", "synchronoise"
+}
+
 # Moves calculate() can't work out yet, since they depend on things it doesn't track (dmg taken earlier, Stockpile, the party, random power, etc.).
 UNSUPPORTED_DAMAGE_MOVES = {
     "beat-up", "bide", "comeuppance", "counter", "fling", "magnitude", "metal-burst", "mirror-coat",
@@ -705,6 +721,12 @@ class DamageCalculator:
         # Real stats from each Pokémon's base stats and build.
         self.attacker_stats = calculate_stats(self.attacker.stats, self.attacker_build, self.attacker.pokedex_id)
         self.defender_stats = calculate_stats(self.defender.stats, self.defender_build, self.defender.pokedex_id)
+        # Doubles options. calculate() sets these for each calc.
+        self.doubles = False
+        self.spread = False
+        self.helping_hand = False
+        self.attacker_ally_ability = None
+        self.defender_ally_ability = None
 
     def status_effects_attacker(self):
         return self.status_attacker in STATUS_EFFECTS
@@ -7435,6 +7457,13 @@ class DamageCalculator:
             return 4
         return 3
 
+    # Doubles: the defender's ally's ability counts unless Mold Breaker or a move like Sunsteel Strike ignores it, same as the defender's own.
+    def defender_ally_has(self, ability):
+        if self.defender_ally_ability != ability:
+            return False
+        breaks_abilities = any(breaker in self.attacker_abilities for breaker in ("mold-breaker", "teravolt", "turboblaze")) or self.move_name in ABILITY_IGNORING_MOVES
+        return not (breaks_abilities and ability in BREAKABLE_ABILITIES)
+
     # The move's power after every ability, item, terrain and move effect that changes it. Same order as the games.
     def final_base_power(self, physical, effectiveness, ate_changed, moves_last, makes_contact, attacker_boosts, defender_hp):
         name = self.move_name
@@ -7453,6 +7482,9 @@ class DamageCalculator:
             modifiers.append(2048)
         elif name in ("collision-course", "electro-drift") and effectiveness > 1:
             modifiers.append(5461)
+        # Doubles: Helping Hand from the ally boosts the move by 50%.
+        if self.helping_hand:
+            modifiers.append(6144)
         # Terrain boosts or weakens the move.
         modifiers.append(modifier_from(self.terrain_move_power(), power))
         # Abilities that boost certain kinds of moves by 50%.
@@ -7469,6 +7501,11 @@ class DamageCalculator:
             modifiers.append(modifier_from(new_power, power))
         # Tough Claws goes by whether the move ends up making contact (Punching Glove, Long Reach and Shell Side Arm can change it).
         if makes_contact and "tough-claws" in self.attacker_abilities:
+            modifiers.append(5325)
+        # Doubles: an ally with Battery boosts special moves by 30%, and an ally with Power Spot boosts every move by 30%.
+        if self.attacker_ally_ability == "battery" and not physical:
+            modifiers.append(5325)
+        if self.attacker_ally_ability == "power-spot":
             modifiers.append(5325)
         if ate_changed:
             modifiers.append(4915)
@@ -7514,6 +7551,11 @@ class DamageCalculator:
             modifiers.append(modifier_from(pinch_ability(attacker_hp, self.attacker_stats["hp"]), power))
         for new_power in (self.steelworker_ability_attacker(), self.dragons_maw_ability_attacker(), self.rocky_payload_ability_attacker(), self.fire_mane_ability_attacker(), self.transistor_ability_attacker(), self.water_bubble_power_attacker()):
             modifiers.append(modifier_from(new_power, power))
+        # Doubles: an ally's Flower Gift boosts Attack by 50% in sun, and an ally's Steely Spirit boosts Steel moves by 50%.
+        if physical and self.attacker_ally_ability == "flower-gift" and "flower-gift" not in self.attacker_abilities and self.current_weather() in ("sun", "extreme-sun"):
+            modifiers.append(6144)
+        if self.attacker_ally_ability == "steely-spirit" and self.move_type == "steel":
+            modifiers.append(6144)
         # The defender's abilities that weaken the attacker's attacking stat.
         for new_power in (self.thick_fat_ability_defender(), self.water_bubble_ability_defender(), self.purifying_salt_ability_defender(), self.heatproof_ability_defender()):
             modifiers.append(modifier_from(new_power, power))
@@ -7552,7 +7594,12 @@ class DamageCalculator:
             for new_stat in (self.marvel_scale_ability_defender(), self.grass_pelt_ability_defender(), self.fur_coat_ability_defender(), self.sword_of_ruin_ability_attacker(), eviolite[0], self.metal_powder_item_defender()):
                 modifiers.append(modifier_from(new_stat, base_stat))
         else:
-            for new_stat in (self.flower_gift_ability_defender()[1], self.beads_of_ruin_ability_attacker(), eviolite[1], self.assault_vest_item_defender(), self.deep_sea_scale_item_defender()):
+            flower_gift = modifier_from(self.flower_gift_ability_defender()[1], base_stat)
+            # Doubles: an ally's Flower Gift boosts Sp. Def by 50% in sun, unless the defender's own Flower Gift already does.
+            if flower_gift == 4096 and self.defender_ally_has("flower-gift") and self.current_weather() in ("sun", "extreme-sun"):
+                flower_gift = 6144
+            modifiers.append(flower_gift)
+            for new_stat in (self.beads_of_ruin_ability_attacker(), eviolite[1], self.assault_vest_item_defender(), self.deep_sea_scale_item_defender()):
                 modifiers.append(modifier_from(new_stat, base_stat))
         if self.paradox_boosted_stat_defender(defender_boosts) == stat:
             modifiers.append(5324)
@@ -7564,7 +7611,9 @@ class DamageCalculator:
         # Reflect, Light Screen and Aurora Veil halve the dmg, unless it's a crit, the attacker has Infiltrator or the move breaks screens.
         screen_up = aurora_veil or (reflect and physical) or (light_screen and not physical)
         if screen_up and not critical_hit and self.move_name not in ("brick-break", "psychic-fangs", "raging-bull"):
-            modifiers.append(to_4096(self.infiltrator_ability_attacker(True)))
+            screen = to_4096(self.infiltrator_ability_attacker(True))
+            # In doubles, screens only cut the dmg by about a third.
+            modifiers.append(2732 if self.doubles and screen != 4096 else screen)
         if "neuroforce" in self.attacker_abilities and effectiveness > 1:
             modifiers.append(5120)
         if critical_hit and "sniper" in self.attacker_abilities:
@@ -7584,6 +7633,9 @@ class DamageCalculator:
             modifiers.append(2048)
         if effectiveness > 1 and ("filter" in self.defender_abilities or "solid-rock" in self.defender_abilities or "prism-armor" in self.defender_abilities):
             modifiers.append(3072)
+        # Doubles: an ally's Friend Guard cuts the dmg by 25%.
+        if self.defender_ally_has("friend-guard"):
+            modifiers.append(3072)
         if "fluffy" in self.defender_abilities and self.move_type == "fire":
             modifiers.append(8192)
         # Items.
@@ -7599,9 +7651,15 @@ class DamageCalculator:
     # Works out the dmg the attacker's move does to the defender. Returns a dict with all 16 dmg rolls, the % of the defender's HP, the KO chance and the details used.
     # critical_hit = True to calc a crit. attacker_boosts and defender_boosts = stat stages, like {"attack": 2, "speed": -1}. -> all defense boosts are ignored for crits
     # attacker_hp and defender_hp = current HP (full HP if not given). reflect, light_screen and aurora_veil = screens on the defender's side.
-    def calculate(self, critical_hit=False, attacker_boosts=None, defender_boosts=None, attacker_hp=None, defender_hp=None, reflect=False, light_screen=False, aurora_veil=False):
-        saved = {name: getattr(self, name) for name in ("attacker", "defender", "attacker_stats", "defender_stats", "attacker_types_data", "defender_types_data", "attacker_abilities", "defender_abilities", "move_type", "move_power")}
+    # Doubles: doubles = True for doubles screens, spread = True if the move hits more than one target, helping_hand = True if the ally used Helping Hand,
+    # attacker_ally_ability and defender_ally_ability = each side's ally's ability, for Battery, Power Spot, Steely Spirit, Flower Gift and Friend Guard.
+    def calculate(self, critical_hit=False, attacker_boosts=None, defender_boosts=None, attacker_hp=None, defender_hp=None, reflect=False, light_screen=False, aurora_veil=False,
+                  doubles=False, spread=False, helping_hand=False, attacker_ally_ability=None, defender_ally_ability=None):
+        saved = {name: getattr(self, name) for name in ("attacker", "defender", "attacker_stats", "defender_stats", "attacker_types_data", "defender_types_data", "attacker_abilities", "defender_abilities", "move_type", "move_power",
+                                                        "doubles", "spread", "helping_hand", "attacker_ally_ability", "defender_ally_ability")}
         try:
+            self.doubles, self.spread, self.helping_hand = doubles, spread, helping_hand
+            self.attacker_ally_ability, self.defender_ally_ability = attacker_ally_ability, defender_ally_ability
             return self.damage_steps(critical_hit, attacker_boosts or {}, defender_boosts or {}, attacker_hp, defender_hp, reflect, light_screen, aurora_veil)
         finally:
             for name, value in saved.items():
@@ -7700,6 +7758,9 @@ class DamageCalculator:
                 if result["base_power"] is None:
                     result["base_power"] = power
                 base_damage = (2 * self.attacker_level // 5 + 2) * power * attack // defense // 50 + 2
+                # Doubles: a move that hits more than one target does 75% dmg to each.
+                if self.spread:
+                    base_damage = poke_round(base_damage * 3072 / 4096)
                 # Rain and sun boost or weaken the move. Hydro Steam gets boosted in sun instead.
                 weather_modifier = modifier_from(self.weather_move_power(), hit_power)
                 if self.move_name == "hydro-steam" and self.current_weather() == "sun" and self.held_item_attacker() != "utility-umbrella":

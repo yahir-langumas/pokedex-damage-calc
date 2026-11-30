@@ -1,0 +1,123 @@
+{# The script for pages with team set cards: live updates, readable names and EV limits. The team builder and the doubles calc both use it. #}
+<script>
+  (function () {
+    const form = document.getElementById("team-form");
+    const MAX_TOTAL_EVS = 510;
+    let timer = null;
+    let latest = 0;
+
+    // Turns names people read back into database names for the link, like "Iron Valiant" into "iron-valiant".
+    function slug(name) {
+      return name.trim().toLowerCase().replaceAll(" ", "-");
+    }
+
+    // Shows a typed name the way people read it, like "choice-scarf" as "Choice Scarf".
+    function pretty(name) {
+      return slug(name).replaceAll("-", " ").replace(/\b\w/g, function (letter) { return letter.toUpperCase(); });
+    }
+
+    // The team's link. Uses database names and leaves out empty boxes and boxes left at their default, so links stay short.
+    function teamParams(newSlot) {
+      const params = new URLSearchParams(new FormData(form));
+      form.querySelectorAll("[data-slug]").forEach(function (box) {
+        if (params.has(box.name)) params.set(box.name, slug(params.get(box.name)));
+      });
+      form.querySelectorAll("[data-default]").forEach(function (box) {
+        if (params.get(box.name) === box.dataset.default) params.delete(box.name);
+      });
+      Array.from(params.keys()).forEach(function (name) {
+        if (!params.get(name).trim()) params.delete(name);
+      });
+      // A new Pokémon starts with its own first ability and no moves.
+      if (newSlot) {
+        ["ability_", "move1_", "move2_", "move3_", "move4_"].forEach(function (name) { params.delete(name + newSlot); });
+      }
+      return params.toString();
+    }
+
+    // Reloads the team without reloading the page. A slot with a new Pokémon gets swapped in whole, and the rest just get new stats and errors.
+    async function update(newSlot) {
+      const params = teamParams(newSlot);
+      const query = params ? "?" + params : "";
+      const request = ++latest;
+      const response = await fetch(form.action + query);
+      if (request !== latest) return;
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      document.querySelectorAll("[data-species]").forEach(function (slot) {
+        const fresh = page.getElementById(slot.id);
+        if (fresh && (fresh.dataset.species !== slot.dataset.species || slot.id === "slot-" + newSlot)) {
+          slot.innerHTML = fresh.innerHTML;
+          slot.dataset.species = fresh.dataset.species;
+        }
+      });
+      document.querySelectorAll("[data-live]").forEach(function (element) {
+        const fresh = page.getElementById(element.id);
+        if (fresh) element.innerHTML = fresh.innerHTML;
+      });
+      history.replaceState(null, "", form.action + query);
+      if (matchups) loadMatchups(query);
+    }
+
+    const matchups = document.getElementById("matchups");
+    let latestMatchups = 0;
+    let matchupRequest = null;
+
+    // Loads the matchup grid on its own, so the rest of the page doesn't wait for every damage calc. Only the newest grid is kept. Only the team builder has one.
+    async function loadMatchups(query) {
+      const request = ++latestMatchups;
+      if (matchupRequest) matchupRequest.abort();
+      matchupRequest = new AbortController();
+      matchups.classList.add("loading");
+      try {
+        const response = await fetch(matchups.dataset.url + query, { signal: matchupRequest.signal });
+        const html = await response.text();
+        if (request !== latestMatchups) return;
+        matchups.innerHTML = html;
+        matchups.classList.remove("loading");
+      } catch (error) {
+        if (error.name !== "AbortError") throw error;
+      }
+    }
+
+    if (matchups) loadMatchups(location.search);
+
+    // Keeps a number box between its min and max (252 for EVs, 31 for IVs, etc.) and keeps each Pokémon's EVs at 510 total or less.
+    function keepInLimits(input) {
+      if (input.value === "") return;
+      let value = Math.round(Number(input.value));
+      if (input.min !== "") value = Math.max(value, Number(input.min));
+      if (input.max !== "") value = Math.min(value, Number(input.max));
+      const ev = input.name.match(/^ev_[a-z]+_(\w+)$/);
+      if (ev) {
+        let others = 0;
+        form.querySelectorAll("input[name^='ev_'][name$='_" + ev[1] + "']").forEach(function (box) {
+          if (box !== input) others += Number(box.value) || 0;
+        });
+        value = Math.min(value, Math.max(0, MAX_TOTAL_EVS - others));
+      }
+      if (String(value) !== input.value) input.value = value;
+    }
+
+    form.addEventListener("change", function (event) {
+      const name = event.target.name || "";
+      if (event.target.hasAttribute("data-slug")) event.target.value = pretty(event.target.value);
+      if (name.startsWith("pokemon_")) update(name.split("_")[1]);
+      else if (event.target.type !== "number") update();
+    });
+    form.addEventListener("input", function (event) {
+      if (event.target.type === "number") {
+        keepInLimits(event.target);
+        clearTimeout(timer);
+        timer = setTimeout(function () { update(); }, 250);
+      }
+    });
+
+    // The × button empties its slot.
+    form.addEventListener("click", function (event) {
+      const button = event.target.closest(".slot-clear");
+      if (!button) return;
+      document.getElementById(button.dataset.slot).value = "";
+      update(button.dataset.number);
+    });
+  })();
+</script>

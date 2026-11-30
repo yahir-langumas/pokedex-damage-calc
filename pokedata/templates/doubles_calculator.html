@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% include "team_styles.html" %}
+<style>
+  .doubles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .field-card, .attacker-card { background: #ffffff; border: 1px solid #eee; border-radius: 14px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); min-width: 0; }
+  .field-card select { width: 100%; padding: 0.55rem 0.65rem; font: inherit; font-size: 0.92rem; color: #222; background: #fff; border: 2px solid #e5e5e5; border-radius: 10px; outline: none; }
+  .field-card select:focus { border-color: #6890F0; }
+  .field-top { max-width: 32rem; }
+  .side-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 0.4rem; }
+  .side-options fieldset { margin: 0; padding: 0.75rem 1rem 0.5rem; border: 2px solid #f0f0f3; border-radius: 12px; }
+  .side-options fieldset.enemy { border-color: #f6dcd9; }
+  .side-options legend { padding: 0 0.35rem; font-size: 0.75rem; font-weight: 800; color: #777; text-transform: uppercase; letter-spacing: 0.04em; }
+  .check { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0 1rem 0.5rem 0; font-size: 0.88rem; font-weight: 600; color: #333; cursor: pointer; }
+  .check input { width: 1rem; height: 1rem; accent-color: #6890F0; }
+  .doubles-effects { margin: 0 0 1rem; padding: 0.75rem 1rem 0.75rem 2rem; background: #f4f6fb; border-radius: 12px; color: #34405a; font-size: 0.88rem; line-height: 1.5; }
+  .attacker-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
+  .attacker-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+  .attacker-head img { width: 48px; height: 48px; object-fit: contain; }
+  .attacker-head h3 { margin: 0; font-size: 1.05rem; font-weight: 800; color: #222; }
+  .enemy-card .attacker-head h3 { color: #b3261e; }
+  .hits-scroll { overflow-x: auto; }
+  .hits-table { width: 100%; border-collapse: separate; border-spacing: 0.3rem; font-size: 0.8rem; }
+  .hits-table thead th { font-size: 0.7rem; font-weight: 700; color: #888; text-align: left; vertical-align: bottom; }
+  .hits-table tbody th { text-align: left; font-weight: 800; color: #222; white-space: nowrap; }
+  .hits-table td { min-width: 7.5rem; vertical-align: top; }
+  .ally-tag, .spread-tag { display: inline-block; margin-left: 0.3rem; padding: 0.05rem 0.4rem; border-radius: 999px; font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; vertical-align: middle; }
+  .ally-tag { background: #fff1d6; color: #7a5200; }
+  .spread-tag { background: #e8ecfb; color: #2a4bb0; }
+  .hit-cell { display: block; padding: 0.35rem 0.5rem; border-radius: 8px; background: #f6f7f9; color: #333; line-height: 1.35; }
+  .hit-range { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hit-ko { display: block; font-size: 0.72rem; opacity: 0.85; }
+  .hit-cell.yours.ko-1 { background: #cdebd5; color: #155a2a; }
+  .hit-cell.yours.ko-2 { background: #e7f5ea; color: #1f6634; }
+  .hit-cell.theirs.ko-1 { background: #f9d3ce; color: #7d1a15; }
+  .hit-cell.theirs.ko-2 { background: #fdecea; color: #8c1d18; }
+  .hit-cell.ally.ko-1, .hit-cell.ally.ko-2 { background: #fff1d6; color: #7a5200; }
+  .hit-none { display: block; padding: 0.35rem 0.5rem; color: #bbb; font-weight: 700; }
+  .doubles-empty { display: flex; align-items: center; justify-content: center; min-height: 100px; margin: 0; padding: 1rem; background: #fff; border: 1px solid #eee; border-radius: 14px; color: #aaa; font-weight: 600; font-size: 0.92rem; text-align: center; }
+  .hits-empty { margin: 0; color: #aaa; font-weight: 600; font-size: 0.88rem; }
+
+  @media (max-width: 900px) {
+    .attacker-grid, .side-options { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 700px) {
+    .doubles-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+
+<div class="team-wrap">
+  <h1>Doubles Calculator</h1>
+  <p class="team-note">Set up two Pokémon on each side to see every hit in a 2v2 battle. Spread moves, Intimidate, Helping Hand, doubles screens and allies' abilities like Friend Guard all count. The link in your address bar saves the battle, so you can share it.</p>
+
+  <form id="team-form" method="get" action="{% url 'doubles_calculator' %}">
+    <section class="team-section">
+      <div class="team-header"><h2>Your Side</h2></div>
+      <div class="team-grid doubles-grid">
+        {% for slot in your_slots %}
+        {% include "team_slot.html" %}
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="team-section enemy-section">
+      <div class="team-header"><h2>Enemy Side</h2></div>
+      <div class="team-grid doubles-grid">
+        {% for slot in enemy_slots %}
+        {% include "team_slot.html" %}
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="team-section">
+      <div class="team-header"><h2>Field</h2></div>
+      <div class="field-card">
+        <div class="field-row field-top">
+          <label class="field">
+            <span>Weather</span>
+            {{ form.weather }}
+          </label>
+          <label class="field">
+            <span>Terrain</span>
+            {{ form.terrain }}
+          </label>
+        </div>
+        <div class="side-options">
+          <fieldset>
+            <legend>Your side</legend>
+            <label class="check">{{ form.reflect_yours }} Reflect</label>
+            <label class="check">{{ form.light_screen_yours }} Light Screen</label>
+            <label class="check">{{ form.aurora_veil_yours }} Aurora Veil</label>
+            <br>
+            <label class="check">{{ form.helping_hand_1 }} Helping Hand on slot 1</label>
+            <label class="check">{{ form.helping_hand_2 }} Helping Hand on slot 2</label>
+          </fieldset>
+          <fieldset class="enemy">
+            <legend>Enemy side</legend>
+            <label class="check">{{ form.reflect_enemy }} Reflect</label>
+            <label class="check">{{ form.light_screen_enemy }} Light Screen</label>
+            <label class="check">{{ form.aurora_veil_enemy }} Aurora Veil</label>
+            <br>
+            <label class="check">{{ form.helping_hand_e1 }} Helping Hand on slot 1</label>
+            <label class="check">{{ form.helping_hand_e2 }} Helping Hand on slot 2</label>
+          </fieldset>
+        </div>
+      </div>
+    </section>
+
+    <section class="team-section">
+      <div class="team-header"><h2>Damage</h2></div>
+      <div id="doubles-results" data-live>
+        {% if results.attackers %}
+        {% if results.effects %}
+        <ul class="doubles-effects">
+          {% for effect in results.effects %}<li>{{ effect }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        <div class="attacker-grid">
+          {% for attacker in results.attackers %}
+          <div class="attacker-card{% if attacker.enemy %} enemy-card{% endif %}">
+            <div class="attacker-head">
+              <img src="{{ attacker.species.sprite }}" alt="" width="48" height="48" onerror="this.style.visibility='hidden'">
+              <h3>{{ attacker.label }}</h3>
+            </div>
+            {% if not attacker.moves %}
+            <p class="hits-empty">No damaging moves picked.</p>
+            {% elif not attacker.targets %}
+            <p class="hits-empty">Nothing on the field for it to hit.</p>
+            {% else %}
+            <div class="hits-scroll">
+              <table class="hits-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Move</th>
+                    {% for target in attacker.targets %}<th scope="col">{{ target.label }}{% if target.ally %}<span class="ally-tag">Ally</span>{% endif %}</th>{% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for move in attacker.moves %}
+                  <tr>
+                    <th scope="row">{{ move.name }}{% if move.spread %}<span class="spread-tag">Spread</span>{% endif %}</th>
+                    {% for cell in move.cells %}
+                    <td>
+                      {% if cell %}
+                      <span class="hit-cell {{ cell.kind }} {{ cell.ko }}">
+                        <span class="hit-range">{{ cell.result.min_percent|floatformat:"-1" }}–{{ cell.result.max_percent|floatformat:"-1" }}%</span>
+                        <span class="hit-ko">{{ cell.result.ko_chance }}</span>
+                      </span>
+                      {% else %}
+                      <span class="hit-none" title="This move can't hit it">—</span>
+                      {% endif %}
+                    </td>
+                    {% endfor %}
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="doubles-empty">Pick Pokémon on either side to see the damage.</p>
+        {% endif %}
+      </div>
+    </section>
+  </form>
+</div>
+
+<datalist id="pokemon-names">
+  {% for name in species_names %}<option value="{{ name }}"></option>{% endfor %}
+</datalist>
+<datalist id="item-names">
+  {% for name in items %}<option value="{{ name }}"></option>{% endfor %}
+</datalist>
+
+{% include "team_script.html" %}
+{% endblock %}

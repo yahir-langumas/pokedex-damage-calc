@@ -21,6 +21,7 @@ The damage formula is based on [Smogon's open-source damage calculator](https://
 - **Damage engine:** the Gen 9 damage formula with all 314 abilities and 218 held items, including multi-hit moves, moves whose power changes, and battle forms.
 - **Team builder:** pick your team and an enemy team of up to six Pokémon each, and set each one's ability, item, level, nature, EVs, IVs, and moves, with its real stats updating as you go. Both teams are saved in the link, so you can share them.
 - **Team matchups:** a grid of your team against the enemy team. Each square shows your Pokémon's best hit on that enemy and its best hit back, colored when it can KO, and links to that calc.
+- **Doubles calculator:** set up two Pokémon on each side and see every hit in a 2v2 battle. It covers spread moves (Earthquake also hits your ally), Intimidate, Helping Hand, doubles screens, and allies' abilities like Friend Guard, Battery, Power Spot, Steely Spirit, and Flower Gift.
 - **Pokédex:** search all 1,025 Pokémon, with links to each one's Bulbapedia, Smogon, and Limitless VGC pages.
 - **Moves page:** every move with its type, category, power, accuracy, and PP.
 
@@ -81,13 +82,14 @@ python manage.py test
 
 Make sure `DJANGO_DEBUG` is set in your terminal first (see Getting Started).
 
-There are 400 tests covering:
+There are 430 tests covering:
 
 - **Damage engine:** type matchups, weather, terrain, abilities, held items, stats, and each step of the damage formula. I checked the full damage results against Smogon's calculator.
 - **Calculator page:** the results, form checks, and the endpoint that loads each Pokémon's abilities and moves.
 - **Team builder:** picking Pokémon, each one's set and real stats, EV and IV limits, learnable moves, and no repeats on the same team.
 - **Enemy team:** the same checks for the enemy team, plus keeping the two teams separate.
 - **Team matchups:** each square's best hit for both sides, matching the calculator page, with each set's ability, item, nature, EVs, and level counted.
+- **Doubles:** the doubles rules in the engine, with their damage checked roll for roll against Smogon's calculator, plus who each move hits, Intimidate and the abilities that block it, and the doubles page.
 - **Names:** every Pokémon, move, and item shows the way people read it (like "Choice Scarf"), and typing either form works.
 - **Home page and nav bar**
 - **PokeAPI import commands:** the API is faked, so the tests never make real requests.
@@ -110,11 +112,12 @@ Actively in progress.
 - [x] Damage engine: the full Gen 9 damage formula, all 314 abilities, and all 218 held items
 - [x] Damage calculator page with live results and shareable links
 - [x] Pokédex and moves page
-- [x] 400 tests running on every push with GitHub Actions
+- [x] 430 tests running on every push with GitHub Actions
 - [x] **Going live:** running in Docker on AWS Lightsail, with the link at the top of this page
 - [x] **Team builder:** pick a team of six Pokémon
 - [x] **Team sets:** pick each team member's ability, item, nature, EVs, IVs, and moves
 - [x] **Enemy team:** build an enemy team the same way as your own
 - [x] **Team matchups:** check your team against the enemy team with the damage calculator
+- [x] **Doubles calculator:** 2v2 damage with spread moves, Intimidate, Helping Hand, doubles screens, and allies' abilities
 - [ ] **Multi-hit moves:** pick how many times 2–5 hit moves hit (they count as 3 hits for now)
 - [ ] **Accounts and saved teams:** sign up and log in to save your teams and come back to them
