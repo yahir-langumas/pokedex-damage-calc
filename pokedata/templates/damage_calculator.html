@@ -2,116 +2,70 @@
 
 {% block content %}
 <style>
-  .calc-wrap { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
-  .calc-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 1.5rem; }
-  .calc-header h1 { font-size: 1.9rem; font-weight: 800; color: #222; margin: 0; }
-  .calc-sub { font-size: 0.9rem; color: #888; font-weight: 600; }
-  .calc-card { background: #ffffff; border: 1px solid #eee; border-radius: 14px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); min-width: 0; }
+  .calc-card { padding: 20px; }
 
   /* Result */
-  .result-card { margin-bottom: 1.5rem; }
-  .result-line { margin: 0 0 1rem; color: #444; font-size: 0.95rem; line-height: 1.5; overflow-wrap: anywhere; }
-  .result-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
-  .result-percent { font-size: 2.2rem; font-weight: 800; color: #202020; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .result-damage { color: #777; font-weight: 600; font-size: 0.95rem; margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
-  .ko-chip { display: inline-block; font-weight: 800; font-size: 0.95rem; padding: 0.45rem 0.9rem; border-radius: 999px; background: #f0f0f3; color: #555; }
-  .ko-chip.ohko { background: #fde8e6; color: #b3261e; }
-  .ko-chip.multi { background: #fff3dc; color: #8a5300; }
-  .hp-bar { display: flex; height: 14px; background: #ececf0; border-radius: 999px; overflow: hidden; margin: 1.1rem 0 0.4rem; }
-  .hp-fill { height: 100%; }
-  .hp-fill.green { background: #4caf50; } .hp-fill.yellow { background: #e0b400; } .hp-fill.red { background: #e0533d; }
-  .hp-fill.range { opacity: 0.4; }
-  .hp-caption { font-size: 0.8rem; color: #888; font-weight: 600; }
-  .result-meta { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1rem; }
-  .meta-chip { font-size: 0.75rem; font-weight: 700; color: #555; background: #f4f4f6; padding: 0.25rem 0.65rem; border-radius: 999px; text-transform: capitalize; }
-  .result-note { margin: 1rem 0 0; padding: 0.7rem 0.9rem; background: #f4f6fd; border-radius: 10px; color: #33467a; font-weight: 600; font-size: 0.9rem; }
-  .rolls { margin-top: 1rem; }
-  .rolls summary { cursor: pointer; font-weight: 700; font-size: 0.85rem; color: #2a5db0; }
-  .roll-list { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; font-variant-numeric: tabular-nums; }
-  .roll-list span { font-size: 0.8rem; font-weight: 700; color: #444; background: #f4f4f6; padding: 0.2rem 0.5rem; border-radius: 6px; }
-  .calc-errors { margin: 0; padding: 0.8rem 1rem 0.8rem 2rem; background: #fdecea; color: #8c1d18; border-radius: 10px; font-weight: 600; font-size: 0.9rem; }
-  .calc-errors li + li { margin-top: 0.25rem; }
+  .result-card { margin-bottom: 24px; }
+  .result-line { margin: 0 0 16px; font-family: var(--mono); font-size: 13px; color: var(--text-2); line-height: 1.6; overflow-wrap: anywhere; }
+  .result-main { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+  .result-percent { font-size: 40px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .result-damage { margin-top: 4px; color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ko-chip { display: inline-block; font-weight: 500; font-size: 15px; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-2); }
+  .ko-chip.ohko { background: var(--bad-bg-2); color: var(--bad); }
+  .ko-chip.multi { background: var(--warn-bg); color: var(--warn); }
+  .result-card .hp-bar { height: 12px; border-radius: 6px; margin: 20px 0 8px; }
+  .hp-caption { font-family: var(--mono); font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .result-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 16px; font-size: 13px; color: var(--text-2); }
+  .meta-item.category { text-transform: capitalize; }
+  .meta-item + .meta-item::before { content: "·"; margin-right: 12px; color: var(--text-3); }
+  .result-note { margin: 16px 0 0; padding: 12px 16px; background: var(--accent-soft); border-radius: var(--r-md); color: #23397a; font-size: 14px; }
+  .rolls { margin-top: 16px; }
+  .rolls summary { cursor: pointer; width: fit-content; font-weight: 500; font-size: 14px; color: var(--accent); }
+  .roll-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .roll-list span { font-size: 13px; color: var(--text-2); background: var(--surface-2); padding: 2px 8px; border-radius: var(--r-sm); }
+  .calc-errors { margin: 0; padding: 12px 16px 12px 32px; background: var(--bad-bg-2); color: var(--bad); border-radius: var(--r-md); font-size: 14px; }
+  .calc-errors li + li { margin-top: 4px; }
+  .calc-empty { display: flex; align-items: center; justify-content: center; min-height: 104px; margin: 0; color: var(--text-3); font-size: 14px; text-align: center; }
 
   /* Form */
-  .calc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
-  .side-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 72px; margin-bottom: 0.75rem; }
-  .side-head h2, .field-card h2 { font-size: 1.15rem; font-weight: 800; color: #222; margin: 0; }
-  .side-info { display: flex; align-items: center; gap: 0.6rem; }
-  .side-info img { width: 72px; height: 72px; object-fit: contain; }
-  .dex-number { font-size: 0.75rem; font-weight: 700; color: #aaa; letter-spacing: 0.03em; margin-bottom: 0.3rem; }
-  .type-badges { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-  .type-badge { color: #fff; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.22rem 0.6rem; border-radius: 999px; }
-  .field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.75rem; min-width: 0; }
-  .field > span { font-size: 0.75rem; font-weight: 700; color: #777; text-transform: uppercase; letter-spacing: 0.04em; }
-  .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
-  .level-row { grid-template-columns: 5rem minmax(0, 1fr); }
-  .calc-card input, .calc-card select { width: 100%; padding: 0.55rem 0.65rem; font: inherit; font-size: 0.92rem; color: #222; background: #fff; border: 2px solid #e5e5e5; border-radius: 10px; outline: none; transition: border-color 0.15s ease; }
-  .calc-card input:focus, .calc-card select:focus { border-color: #6890F0; }
-  .calc-card input[type="checkbox"] { width: auto; accent-color: #6890F0; }
-  .stat-table { width: 100%; border-collapse: collapse; margin-top: 0.4rem; font-variant-numeric: tabular-nums; }
-  .stat-table th, .stat-table td { padding: 0.2rem 0.15rem; text-align: center; font-size: 0.85rem; }
-  .stat-table thead th { font-size: 0.68rem; font-weight: 700; color: #999; text-transform: uppercase; letter-spacing: 0.04em; }
-  .stat-table tbody th { text-align: left; font-weight: 700; color: #555; }
-  .stat-table td.base { color: #888; }
-  .stat-table td.total { font-weight: 800; color: #222; }
-  .stat-table .up { color: #c03028; } .stat-table .down { color: #2a5db0; }
-  .stat-table input, .stat-table select { padding: 0.3rem 0.2rem; font-size: 0.85rem; text-align: center; border-radius: 8px; }
-  .stat-table input { max-width: 3.6rem; }
-  .stat-table select { max-width: 3.8rem; }
-  .muted { color: #bbb; }
-  .ev-total { text-align: right; font-size: 0.78rem; font-weight: 700; color: #999; margin-top: 0.4rem; min-height: 1em; }
-  .ev-total .over { color: #b3261e; }
-  .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.92rem; font-weight: 600; color: #333; margin-bottom: 0.55rem; cursor: pointer; }
-  .field-card h3 { font-size: 0.75rem; font-weight: 700; color: #777; text-transform: uppercase; letter-spacing: 0.04em; margin: 1rem 0 0.6rem; }
-  .field-card h2 { margin-bottom: 1rem; }
-  .calc-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 1.25rem; }
-  .btn { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 10px; font: inherit; font-weight: 700; font-size: 0.95rem; text-decoration: none; cursor: pointer; border: 0; }
-  .btn-secondary { background: #ffffff; color: #333; border: 2px solid #e5e5e5; }
+  .calc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .side-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 96px; margin-bottom: 8px; }
+  .side-head h2, .field-card h2 { font-size: 17px; margin: 0; }
+  .side-info { display: flex; align-items: center; gap: 12px; }
+  .side-info .sprite { width: 96px; height: 96px; }
+  .side-info .dex-number { margin-bottom: 4px; }
+  .field-card h2 { margin-bottom: 16px; }
+  .field-card h3 { font-size: 13px; font-weight: 500; color: var(--text-2); margin: 16px 0 4px; }
 
   @media (max-width: 960px) {
     .calc-grid { grid-template-columns: minmax(0, 1fr); }
     .field-card { order: 3; }
   }
   @media (max-width: 480px) {
-    .calc-wrap { padding: 1.25rem 1rem 3rem; }
-    .calc-card { padding: 1rem; }
-    .result-percent { font-size: 1.8rem; }
+    .calc-card { padding: 16px; }
+    .result-percent { font-size: 32px; }
   }
-
-  /* Official Pokemon type colors */
-  .type-normal   { background: #A8A878; }
-  .type-fire     { background: #F08030; }
-  .type-water    { background: #6890F0; }
-  .type-electric { background: #F8D030; color: #4a3f00; }
-  .type-grass    { background: #78C850; }
-  .type-ice      { background: #98D8D8; color: #14514f; }
-  .type-fighting { background: #C03028; }
-  .type-poison   { background: #A040A0; }
-  .type-ground   { background: #E0C068; color: #4a3a00; }
-  .type-flying   { background: #A890F0; }
-  .type-psychic  { background: #F85888; }
-  .type-bug      { background: #A8B820; }
-  .type-rock     { background: #B8A038; }
-  .type-ghost    { background: #705898; }
-  .type-dragon   { background: #7038F8; }
-  .type-dark     { background: #705848; }
-  .type-steel    { background: #B8B8D0; color: #3a3a48; }
-  .type-fairy    { background: #EE99AC; color: #5c1f2c; }
-  .type-typeless { background: #9a9aa6; }
 </style>
 
-<div class="calc-wrap">
-  <div class="calc-header">
+<div class="page">
+  <div class="page-head">
     <h1>Damage Calculator</h1>
-    <span class="calc-sub">Gen 9 singles · Level 50 by default</span>
+    <div class="page-tools">
+      <span class="page-meta">Gen 9 singles · Level 50 by default</span>
+      <a class="btn btn-secondary" href="{% url 'damage_calculator' %}?empty=1">Reset</a>
+    </div>
   </div>
 
-  <section class="calc-card result-card" id="calc-result" data-live aria-live="polite">
-    {% if form.errors %}
+  <section class="card calc-card result-card" id="calc-result" data-live aria-live="polite">
+    {% with errors=form.error_list %}
+    {% if errors %}
     <ul class="calc-errors">
-      {% for error in form.error_list %}<li>{{ error }}</li>{% endfor %}
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
     </ul>
+    {% elif not result %}
+    <p class="calc-empty">Pick an attacker, a defender and a move to see the damage.</p>
     {% endif %}
+    {% endwith %}
     {% if result %}
     <p class="result-line">{{ description }}</p>
     <div class="result-main">
@@ -121,8 +75,7 @@
       </div>
       <span class="ko-chip{% if 'OHKO' in result.ko_chance %} ohko{% elif result.ko_chance != 'No damage' %} multi{% endif %}">{{ result.ko_chance }}</span>
     </div>
-        <div class="hp-bar" role="img" aria-label="{{ hp_bar.after_max }}% to {{ hp_bar.after_min }}% HP left after the hit">
-    
+    <div class="hp-bar" role="img" aria-label="{{ hp_bar.after_max }}% to {{ hp_bar.after_min }}% HP left after the hit">
         {# djlint:off H021 #}
         <div class="hp-fill {{ hp_bar.color }}" style="width: {{ hp_bar.after_max }}%"></div>
         <div class="hp-fill range {{ hp_bar.color }}" style="width: {{ hp_bar.range }}%"></div>
@@ -131,15 +84,15 @@
     <div class="hp-caption">{{ hp_bar.after_max }}% – {{ hp_bar.after_min }}% HP left</div>
     <div class="result-meta">
       <span class="type-badge type-{{ result.move_type }}">{{ result.move_type }}</span>
-      <span class="meta-chip">{{ result.category }}</span>
-      {% if result.base_power %}<span class="meta-chip">{{ result.base_power }} BP</span>{% endif %}
-      <span class="meta-chip">{{ effectiveness }}</span>
-      {% if result.hits > 1 %}<span class="meta-chip">{{ result.hits }} hits</span>{% endif %}
-      {% if result.critical_hit %}<span class="meta-chip">Critical hit</span>{% endif %}
+      <span class="meta-item category">{{ result.category }}</span>
+      {% if result.base_power %}<span class="meta-item">{{ result.base_power }} BP</span>{% endif %}
+      <span class="meta-item">{{ effectiveness }}</span>
+      {% if result.hits > 1 %}<span class="meta-item">{{ result.hits }} hits</span>{% endif %}
+      {% if result.critical_hit %}<span class="meta-item">Critical hit</span>{% endif %}
     </div>
     {% if result.note %}<p class="result-note">{{ result.note }}</p>{% endif %}
     <details class="rolls">
-      <summary>All 16 damage rolls</summary>
+      <summary>See all 16 rolls</summary>
       <div class="roll-list">{% for roll in result.rolls %}<span>{{ roll }}</span>{% endfor %}</div>
     </details>
     {% endif %}
@@ -149,7 +102,7 @@
     <div class="calc-grid">
       {% include "calc_side.html" with side="attacker" title="Attacker" details=attacker %}
 
-      <section class="calc-card field-card">
+      <section class="card calc-card field-card">
         <h2>Field</h2>
         <label class="field">
           <span>Weather</span>
@@ -168,9 +121,6 @@
       </section>
 
       {% include "calc_side.html" with side="defender" title="Defender" details=defender %}
-    </div>
-    <div class="calc-actions">
-      <a class="btn btn-secondary" href="{% url 'damage_calculator' %}">Reset</a>
     </div>
   </form>
 </div>

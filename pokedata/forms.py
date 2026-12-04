@@ -46,6 +46,18 @@ BOOST_CHOICES = [(stage, f"{stage:+d}" if stage else "0") for stage in range(6, 
 # The matchup the page shows before anything is picked.
 DEFAULT_MATCHUP = {"attacker_pokemon": "garchomp", "defender_pokemon": "snorlax", "move": "earthquake"}
 
+# The battle the doubles calc opens with: Groudon and Rayquaza against Bronzong and Kyogre, a classic restricted VGC matchup.
+# Rayquaza's Air Lock cancels Groudon's Drought and Kyogre's Drizzle, so there's no weather. Bronzong's Levitate dodges Precipice Blades,
+# and its 0 Speed IVs (for Trick Room) make Gyro Ball hit harder.
+DEFAULT_BATTLE = {"pokemon_1": "groudon", "ability_1": "drought", "item_1": "clear-amulet", "nature_1": "adamant", "ev_hp_1": 252, "ev_atk_1": 252,
+                  "move1_1": "precipice-blades", "move2_1": "rock-slide", "move3_1": "heat-crash", "move4_1": "protect",
+                  "pokemon_2": "rayquaza", "ability_2": "air-lock", "item_2": "life-orb", "nature_2": "jolly", "ev_atk_2": 252, "ev_spe_2": 252,
+                  "move1_2": "dragon-ascent", "move2_2": "extreme-speed", "move3_2": "dragon-claw", "move4_2": "protect",
+                  "pokemon_e1": "bronzong", "ability_e1": "levitate", "item_e1": "leftovers", "nature_e1": "relaxed", "ev_hp_e1": 252, "ev_def_e1": 252, "iv_spe_e1": 0,
+                  "move1_e1": "gyro-ball", "move2_e1": "body-press", "move3_e1": "trick-room", "move4_e1": "protect",
+                  "pokemon_e2": "kyogre", "ability_e2": "drizzle", "item_e2": "mystic-water", "nature_e2": "modest", "ev_hp_e2": 252, "ev_spa_e2": 252,
+                  "move1_e2": "origin-pulse", "move2_e2": "water-spout", "move3_e2": "ice-beam", "move4_e2": "protect"}
+
 
 # Turns database names into names people read, like "choice-scarf" into "Choice Scarf".
 def pretty(name):
@@ -98,11 +110,11 @@ class DamageCalcForm(forms.Form):
                 if key != "hp":
                     self.fields[f"{side}_boost_{key}"] = forms.TypedChoiceField(label=f"{label} stage", choices=BOOST_CHOICES, coerce=int, initial=0, empty_value=0, required=False)
 
-    # The starting values for every field, with the default matchup filled in.
+    # The starting values for every field, with the default matchup filled in unless matchup=False (for a blank calc).
     @classmethod
-    def default_data(cls):
+    def default_data(cls, matchup=True):
         defaults = {name: field.initial for name, field in cls().fields.items() if field.initial is not None}
-        return {**defaults, **DEFAULT_MATCHUP}
+        return {**defaults, **DEFAULT_MATCHUP} if matchup else defaults
 
     # Checks the Pokémon, move, abilities, items and builds. Adds the Species, Moves and full builds to cleaned_data.
     def clean(self):
@@ -127,19 +139,23 @@ class DamageCalcForm(forms.Form):
                 data[f"{side}_build"] = make_build(self.build(side, data))
             except ValueError as error:
                 self.add_error(None, f"{side.title()}: {error}")
-        move = Moves.objects.filter(name=(data.get("move") or "").strip().lower()).first()
-        if move is None or move.damage_class == "status":
+        typed_move = (data.get("move") or "").strip().lower()
+        move = Moves.objects.filter(name=typed_move).first()
+        if typed_move and (move is None or move.damage_class == "status"):
             self.add_error("move", "Pick a move that does damage.")
         else:
             data["move_data"] = move
         return data
 
     # Every error with the field it's for, like "Attacker Spe EVs: Ensure this value is less than or equal to 252."
+    # A box that hasn't been filled in yet isn't a mistake, so "This field is required" is left out. The page asks for the missing picks instead.
     def error_list(self):
         messages = []
-        for name, errors in self.errors.items():
+        for name, errors in self.errors.as_data().items():
             label = self.fields[name].label if name in self.fields else None
-            messages += [f"{label}: {error}" if label else error for error in errors]
+            for error in errors:
+                if error.code != "required":
+                    messages += [f"{label}: {message}" if label else message for message in error.messages]
         return messages
 
     # One side's level, nature, EVs and IVs, in the format make_build takes. Blank fields use the defaults.
@@ -204,6 +220,37 @@ def learnable_moves(species):
     return Moves.objects.filter(name__in=learnset.moves)
 
 
+# The teams the team builder opens with: the 2016 World Championships final. Your team is Wolfe Glick's (1st, limitlessvgc.com/teams/1)
+# and the enemy team is Jonathan Evans' (2nd, limitlessvgc.com/teams/212).
+# Megas play as their regular forms since the calc doesn't have them: Gengar gets Cursed Body, and Gengarite and Manectite are left off.
+# Blue Orb and Red Orb still make Kyogre and Groudon Primal. Left off for now: Rayquaza's Focus Sash, Raichu's Fake Out (a Pichu egg move)
+# and Hidden Power Water on Evans' Gengar and Manectric (the learnsets are from games after Hidden Power was removed). Their Hidden Power IVs stay.
+DEFAULT_TEAM = {"pokemon_1": "rayquaza", "ability_1": "air-lock", "nature_1": "jolly", "ev_hp_1": 4, "ev_atk_1": 252, "ev_spe_1": 252,
+                "move1_1": "dragon-ascent", "move2_1": "protect", "move3_1": "swords-dance", "move4_1": "extreme-speed",
+                "pokemon_2": "kyogre", "ability_2": "drizzle", "item_2": "blue-orb", "nature_2": "modest", "ev_hp_2": 204, "ev_def_2": 204, "ev_spa_2": 44, "ev_spd_2": 4, "ev_spe_2": 52,
+                "move1_2": "origin-pulse", "move2_2": "ice-beam", "move3_2": "water-spout", "move4_2": "protect",
+                "pokemon_3": "gengar", "ability_3": "cursed-body", "nature_3": "timid", "ev_hp_3": 92, "ev_def_3": 20, "ev_spa_3": 172, "ev_spd_3": 4, "ev_spe_3": 220,
+                "move1_3": "protect", "move2_3": "taunt", "move3_3": "sludge-bomb", "move4_3": "will-o-wisp",
+                "pokemon_4": "hitmontop", "ability_4": "intimidate", "item_4": "eject-button", "nature_4": "adamant", "ev_hp_4": 252, "ev_atk_4": 132, "ev_def_4": 76, "ev_spd_4": 44, "ev_spe_4": 4,
+                "move1_4": "wide-guard", "move2_4": "fake-out", "move3_4": "close-combat", "move4_4": "feint",
+                "pokemon_5": "raichu", "ability_5": "lightning-rod", "item_5": "assault-vest", "nature_5": "timid", "ev_hp_5": 36, "ev_def_5": 204, "ev_spa_5": 20, "ev_spd_5": 68, "ev_spe_5": 180,
+                "move1_5": "volt-switch", "move2_5": "endeavor", "move3_5": "nuzzle",
+                "pokemon_6": "bronzong", "ability_6": "levitate", "item_6": "lum-berry", "nature_6": "sassy", "ev_hp_6": 252, "ev_def_6": 68, "ev_spd_6": 188,
+                "move1_6": "safeguard", "move2_6": "gyro-ball", "move3_6": "skill-swap", "move4_6": "trick-room",
+                "pokemon_e1": "gengar", "ability_e1": "cursed-body", "nature_e1": "timid", "ev_hp_e1": 76, "ev_def_e1": 240, "ev_spd_e1": 4, "ev_spe_e1": 188,
+                "iv_atk_e1": 0, "iv_def_e1": 30, "iv_spa_e1": 30, "move1_e1": "sludge-bomb", "move2_e1": "will-o-wisp", "move3_e1": "protect",
+                "pokemon_e2": "kyogre", "ability_e2": "drizzle", "item_e2": "blue-orb", "nature_e2": "modest", "ev_hp_e2": 252, "ev_def_e2": 252, "ev_spa_e2": 4,
+                "iv_atk_e2": 0, "iv_spe_e2": 0, "move1_e2": "origin-pulse", "move2_e2": "ice-beam", "move3_e2": "thunder", "move4_e2": "protect",
+                "pokemon_e3": "bronzong", "ability_e3": "levitate", "item_e3": "lum-berry", "nature_e3": "relaxed", "ev_hp_e3": 252, "ev_def_e3": 188, "ev_spd_e3": 68,
+                "iv_spe_e3": 4, "move1_e3": "gyro-ball", "move2_e3": "trick-room", "move3_e3": "skill-swap", "move4_e3": "safeguard",
+                "pokemon_e4": "groudon", "ability_e4": "drought", "item_e4": "red-orb", "nature_e4": "quiet", "ev_hp_e4": 188, "ev_atk_e4": 44, "ev_spa_e4": 156, "ev_spd_e4": 68, "ev_spe_e4": 52,
+                "move1_e4": "eruption", "move2_e4": "precipice-blades", "move3_e4": "fire-punch", "move4_e4": "protect",
+                "pokemon_e5": "manectric", "ability_e5": "lightning-rod", "nature_e5": "timid", "ev_hp_e5": 36, "ev_def_e5": 80, "ev_spa_e5": 168, "ev_spd_e5": 4, "ev_spe_e5": 220,
+                "iv_atk_e5": 0, "iv_def_e5": 30, "iv_spa_e5": 30, "move1_e5": "volt-switch", "move2_e5": "thunder", "move3_e5": "protect",
+                "pokemon_e6": "talonflame", "ability_e6": "gale-wings", "item_e6": "chesto-berry", "nature_e6": "jolly", "ev_hp_e6": 252, "ev_atk_e6": 108, "ev_def_e6": 76, "ev_spd_e6": 20, "ev_spe_e6": 52,
+                "move1_e6": "brave-bird", "move2_e6": "taunt", "move3_e6": "tailwind", "move4_e6": "will-o-wisp"}
+
+
 # Your team's six slots and the enemy team's six slots. Each slot has a Pokémon, its ability, item, level, nature, EVs, IVs and moves.
 class TeamForm(forms.Form):
     # Each side's slots and what errors call them. The doubles calc uses the same form with two slots a side.
@@ -211,6 +258,8 @@ class TeamForm(forms.Form):
     ENEMY_SLOTS = team_slots(ENEMY)
     YOUR_NAME = "your team"
     ENEMY_NAME = "the enemy team"
+    # What the page opens with when the link is empty. ?empty=1 opens it blank instead.
+    DEFAULT = DEFAULT_TEAM
 
     # Adds the same fields for each slot. Field names end with the slot, like ev_atk_3 for your team or ev_atk_e3 for the enemy team.
     def __init__(self, *args, **kwargs):
@@ -323,6 +372,7 @@ class DoublesForm(TeamForm):
     ENEMY_SLOTS = [f"{ENEMY}1", f"{ENEMY}2"]
     YOUR_NAME = "your side"
     ENEMY_NAME = "the enemy side"
+    DEFAULT = DEFAULT_BATTLE
 
     # Adds the weather, terrain, each side's screens and Helping Hand for each Pokémon.
     def __init__(self, *args, **kwargs):

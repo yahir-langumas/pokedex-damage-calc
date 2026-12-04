@@ -1,5 +1,5 @@
 from urllib.parse import urlencode
-from django.http import JsonResponse
+from django.http import JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from .damage_calculator import ALL_SPREAD_MOVES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator
@@ -20,7 +20,29 @@ def species_names():
 
 def home(request):
     counts = {"species_count": Species.objects.count(), "moves_count": Moves.objects.count(), "items_count": len(ITEMS)}
-    return render(request, "home.html", {name: f"{count:,}" for name, count in counts.items()})
+    context = {name: f"{count:,}" for name, count in counts.items()}
+    context["battle"] = example_battle()
+    return render(request, "home.html", context)
+
+
+# The doubles battle on the home page: Choice Specs Flutter Mane's Dazzling Gleam hitting both foes, next to an Intimidate Incineroar.
+EXAMPLE_BATTLE = {"pokemon_1": "flutter-mane", "item_1": "choice-specs", "nature_1": "timid", "ev_spa_1": 252, "move1_1": "dazzling-gleam",
+                  "pokemon_2": "incineroar", "ability_2": "intimidate", "move1_2": "flare-blitz",
+                  "pokemon_e1": "chien-pao", "ev_hp_e1": 4, "pokemon_e2": "rillaboom", "ev_hp_e2": 252}
+
+
+# Runs the home page's battle through the doubles calc, so its numbers are real. None if the Pokémon or moves aren't in the database.
+def example_battle():
+    form = form_from_query(QueryDict(urlencode(EXAMPLE_BATTLE)), DoublesForm)
+    attackers = doubles_results(form)["attackers"]
+    if len(attackers) != 4 or not attackers[0]["moves"]:
+        return None
+    data = form.cleaned_data
+    gleam = attackers[0]["moves"][0]
+    hits = [{"species": data[f"species_{target['slot']}"], "name": pretty(data[f"species_{target['slot']}"].name), **cell}
+            for target, cell in zip(attackers[0]["targets"], gleam["cells"]) if cell]
+    return {"yours": [data["species_1"], data["species_2"]], "attacker": pretty(data["species_1"].name), "move": gleam["name"], "spread": gleam["spread"],
+            "hits": hits, "link": f"{reverse('doubles_calculator')}?{urlencode(EXAMPLE_BATTLE)}"}
 
 
 def pokemon_table(request):
@@ -31,15 +53,16 @@ def pokemon_table(request):
 # The team builder page. Pick up to six Pokémon for your team and six for the enemy team, and set each one's ability, item, nature, EVs, IVs and moves.
 # The URL saves both teams so they can be shared.
 def team_builder(request):
-    form = team_form(request)
+    query = team_query(request, TeamForm)
+    form = form_from_query(query, TeamForm)
     team, enemy_team = form.cleaned_data["team"], form.cleaned_data["enemy_team"]
     context = {
         "slots": [team_slot(form, slot, species) for slot, species in zip(team_slots(), team)],
         "enemy_slots": [team_slot(form, slot, species) for slot, species in zip(team_slots(ENEMY), enemy_team)],
         "team_count": sum(species is not None for species in team),
         "enemy_count": sum(species is not None for species in enemy_team),
-        "clear_team_link": team_link(request.GET, keep_enemy=True),
-        "clear_enemy_link": team_link(request.GET, keep_enemy=False),
+        "clear_team_link": team_link(query, keep_enemy=True),
+        "clear_enemy_link": team_link(query, keep_enemy=False),
         "team_size": TEAM_SIZE,
         "species_names": species_names(),
         "items": [pretty(item) for item in ITEMS],
@@ -49,8 +72,18 @@ def team_builder(request):
 
 # Both teams from the URL, checked. The team builder page, the matchup grid and the doubles calc use this.
 def team_form(request, form_class=TeamForm):
+    return form_from_query(team_query(request, form_class), form_class)
+
+
+# The page's query. With nothing in the link it's the form's example (Wolfe's 2016 team, or the doubles battle). Reset and clearing everything send ?empty=1 for a blank page.
+def team_query(request, form_class):
+    return request.GET or QueryDict(urlencode(form_class.DEFAULT))
+
+
+# The same form from any query, like the home page's example battle.
+def form_from_query(query, form_class):
     names = [f"{field}_{slot}" for slot in form_class.YOUR_SLOTS + form_class.ENEMY_SLOTS for field in ("pokemon", "item", *[f"move{move}" for move in range(1, MOVE_SLOTS + 1)])]
-    form = form_class(display_names(form_class.with_defaults(request.GET), names))
+    form = form_class(display_names(form_class.with_defaults(query), names))
     form.is_valid()
     return form
 
@@ -93,6 +126,7 @@ def best_hit(data, attacker, defender):
             best = {"move": pretty(move.name), "result": result, "link": calc_link(data, attacker, defender, move)}
     if best is not None:
         best["ko"] = ko_class(best["result"]["ko_chance"])
+        best["bar"] = hp_bar_widths(best["result"])
     return best
 
 
@@ -126,10 +160,10 @@ def ko_class(ko_chance):
     return ""
 
 
-# A link to the team builder that keeps only one team, for the Clear buttons.
+# A link to the team builder that keeps only one team, for the Clear buttons. Clearing the last team gives ?empty=1, so the example team doesn't come back.
 def team_link(query, keep_enemy):
-    kept = {name: value for name, value in query.items() if name.rsplit("_", 1)[-1].startswith(ENEMY) == keep_enemy}
-    return f"{reverse('team_builder')}?{urlencode(kept)}" if kept else reverse("team_builder")
+    kept = {name: value for name, value in query.items() if "_" in name and name.rsplit("_", 1)[-1].startswith(ENEMY) == keep_enemy}
+    return f"{reverse('team_builder')}?{urlencode(kept) if kept else 'empty=1'}"
 
 
 # Everything one team slot shows: the Pokémon, its fields, its real stats and its errors.
@@ -154,6 +188,7 @@ def team_slot(form, number, species):
 
 
 # The doubles calc page. Two Pokémon a side with full sets, and every hit each one can make with doubles rules.
+# With nothing in the link it opens on DEFAULT_BATTLE to show how it works. Reset and clearing every slot go to ?empty=1 for a blank battle.
 def doubles_calculator(request):
     form = team_form(request, DoublesForm)
     data = form.cleaned_data
@@ -287,7 +322,7 @@ def doubles_hit(data, attacker, defender, move, targets, boosts, on_field):
                             doubles=True, spread=spread, helping_hand=data[f"helping_hand_{attacker}"],
                             attacker_ally_ability=ally_ability(data, attacker, on_field), defender_ally_ability=ally_ability(data, defender, on_field))
     kind = "ally" if side == ("enemy" if attacker.startswith(ENEMY) else "yours") else "theirs" if attacker.startswith(ENEMY) else "yours"
-    return {"result": result, "ko": ko_class(result["ko_chance"]), "spread": spread, "kind": kind}
+    return {"result": result, "ko": ko_class(result["ko_chance"]), "spread": spread, "kind": kind, "bar": hp_bar_widths(result)}
 
 
 def moves(request):
@@ -297,7 +332,7 @@ def moves(request):
 
 # The damage calculator page. Reads the form from the URL, runs calculate() and shows the dmg rolls, % and KO chance.
 def damage_calculator(request):
-    data = DamageCalcForm.default_data()
+    data = DamageCalcForm.default_data(matchup="empty" not in request.GET)
     data.update(request.GET.dict())
     form = DamageCalcForm(display_names(data, [f"{side}_{field}" for side in ("attacker", "defender") for field in ("pokemon", "item")]))
     result = description = hp_bar = None

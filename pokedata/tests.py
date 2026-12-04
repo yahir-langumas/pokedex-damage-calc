@@ -1882,6 +1882,22 @@ class CalcPageTests(TestCase):
         sun = self.get(attacker_pokemon="charizard", move="flamethrower", defender_pokemon="venusaur", weather="sun", critical_hit="on", attacker_boost_spa=1, attacker_level=30)
         self.assertEqual(sun.context["description"], "+1 0 SpA Lvl 30 Charizard Flamethrower vs. 0 HP / 0 SpD Venusaur in Sun on a critical hit: 146-174 (94.1 - 112.2%) -- 68.8% chance to OHKO")
 
+    # Reset opens a blank calc: no Garchomp or Snorlax, no errors for the empty boxes, just a note asking for the picks.
+    def test_blank_calc(self):
+        response = self.get(empty=1)
+        self.assertIsNone(response.context["result"])
+        self.assertEqual(response.context["form"].error_list(), [])
+        self.assertEqual((response.context["form"]["attacker_pokemon"].value(), response.context["form"]["defender_pokemon"].value()), (None, None))
+        self.assertContains(response, "Pick an attacker, a defender and a move to see the damage.")
+        self.assertNotContains(response, "is required")
+
+    # A half-filled calc still asks for the missing picks instead of showing errors, and the attacker's moves load.
+    def test_half_filled_calc(self):
+        response = self.client.get(reverse("damage_calculator"), {"empty": 1, "attacker_pokemon": "garchomp", "defender_pokemon": "", "move": ""})
+        self.assertEqual(response.context["form"].error_list(), [])
+        self.assertContains(response, "Pick an attacker, a defender and a move to see the damage.")
+        self.assertIn(("earthquake", "Earthquake"), response.context["moves"])
+
     # Pokémon, moves and items that don't exist show an error instead of a result.
     def test_bad_names(self):
         for values in ({"attacker_pokemon": "notamon"}, {"move": "growl"}, {"attacker_item": "banana"}):
@@ -1936,6 +1952,22 @@ class HomePageTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, f'href="{reverse("team_builder")}"', count=2)
         self.assertNotContains(response, "Coming soon")
+
+
+# The singles calc, the doubles calc and the team builder each have a Reset button in the same spot, at the top right of the page header.
+class ResetButtonTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # Each page's Reset link, inside the header tools, opens the page blank.
+    def test_reset_buttons(self):
+        pages = {"damage_calculator": "?empty=1", "doubles_calculator": "?empty=1", "team_builder": "?empty=1"}
+        for page, query in pages.items():
+            with self.subTest(page=page):
+                html = self.client.get(reverse(page)).content.decode()
+                tools = html[html.index('<div class="page-tools">'):]
+                tools = tools[:tools.index("</div>")]
+                self.assertIn(f'<a class="btn btn-secondary" href="{reverse(page)}{query}">Reset</a>', tools)
+                self.assertEqual(html.count(">Reset</a>"), 1)
 
 
 class HealthCheckTests(TestCase):
@@ -2033,7 +2065,7 @@ class NameFormatTests(TestCase):
     # The name boxes are marked so the page's links use database names and stay short. The team builder has six for each team.
     def test_name_boxes_marked_for_links(self):
         for page, boxes in (("damage_calculator", 4), ("team_builder", 12)):
-            html = self.client.get(reverse(page)).content.decode()
+            html = self.client.get(reverse(page), {"empty": 1}).content.decode()
             self.assertEqual(len(re.findall(r"<input[^>]*data-slug", html)), boxes)
 
 
@@ -2058,11 +2090,27 @@ class TeamBuilderTests(TestCase):
 
     # With nothing picked, the page shows six empty slots.
     def test_empty_team(self):
-        response = self.get()
+        response = self.get(empty=1)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.team_names(response), [None] * 6)
         self.assertContains(response, "0 / 6 Pokémon")
         self.assertContains(response, "Empty slot", count=6)
+
+    # With nothing in the link, the team builder opens on the 2016 World Championships final: Wolfe Glick's team against Jonathan Evans', with every set valid.
+    def test_default_team(self):
+        response = self.get()
+        self.assertEqual(self.team_names(response), ["rayquaza", "kyogre", "gengar", "hitmontop", "raichu", "bronzong"])
+        self.assertEqual([slot["species"].name for slot in response.context["enemy_slots"]], ["gengar", "kyogre", "bronzong", "groudon", "manectric", "talonflame"])
+        self.assertTrue(all(not slot["errors"] for slot in response.context["slots"] + response.context["enemy_slots"]))
+        self.assertContains(response, "6 / 6 Pokémon", count=2)
+        self.assertNotContains(response, "Empty enemy slot")
+        kyogre = response.context["slots"][1]
+        self.assertEqual(kyogre["fields"]["item"].value(), "Blue Orb")
+        self.assertEqual([move.value() for move in kyogre["moves"]], ["Origin Pulse", "Ice Beam", "Water Spout", "Protect"])
+
+    # Any slot in the link turns the default team off.
+    def test_link_skips_default_team(self):
+        self.assertEqual(self.team_names(self.get(pokemon_1="garchomp")), ["garchomp", None, None, None, None, None])
 
     # Picked Pokémon show up in their slots.
     def test_picks_pokemon(self):
@@ -2264,9 +2312,9 @@ class EnemyTeamTests(TestCase):
     def errors(self, response, slot=1):
         return response.context["enemy_slots"][slot - 1]["errors"]
 
-    # With nothing picked, the page shows six empty enemy slots.
+    # A blank page (Reset) shows six empty enemy slots.
     def test_empty_enemy_team(self):
-        response = self.get()
+        response = self.get(empty=1)
         self.assertEqual(self.enemy_names(response), [None] * 6)
         self.assertContains(response, "Empty enemy slot", count=6)
         self.assertEqual(response.context["enemy_count"], 0)
@@ -2439,6 +2487,15 @@ class EnemyTeamTests(TestCase):
         self.assertEqual(response.context["clear_team_link"], reverse("team_builder") + "?pokemon_e1=heatran&ev_spa_e1=252")
         self.assertEqual(response.context["clear_enemy_link"], reverse("team_builder") + "?pokemon_1=garchomp&ev_atk_1=252")
 
+    # Clearing the only team left gives a blank page, not the default team. On the default teams, each Clear keeps the other player's team.
+    def test_clear_last_team(self):
+        self.assertEqual(self.get(pokemon_1="garchomp").context["clear_team_link"], reverse("team_builder") + "?empty=1")
+        default = self.get()
+        self.assertIn("pokemon_e1=gengar", default.context["clear_team_link"])
+        self.assertNotIn("pokemon_1=", default.context["clear_team_link"])
+        self.assertIn("pokemon_1=rayquaza", default.context["clear_enemy_link"])
+        self.assertNotIn("pokemon_e1=", default.context["clear_enemy_link"])
+
 
 class MatchupGridTests(TestCase):
     fixtures = ["pokedata"]
@@ -2480,8 +2537,16 @@ class MatchupGridTests(TestCase):
 
     # With no Pokémon picked, the grid says to pick both teams.
     def test_no_teams(self):
-        response = self.get()
+        response = self.get(empty=1)
         self.assertContains(response, "Pick Pokémon for both teams to see the matchups.")
+
+    # With nothing in the link, the grid uses the default teams like the page does: 6 by 6, with Primal Kyogre's Water Spout OHKOing Evans' Groudon.
+    def test_default_team_grid(self):
+        response = self.get()
+        rows = response.context["rows"]
+        self.assertEqual((len(rows), len(response.context["enemies"])), (6, 6))
+        kyogre_on_groudon = rows[1]["cells"][3]["yours"]
+        self.assertEqual((kyogre_on_groudon["move"], kyogre_on_groudon["ko"]), ("Water Spout", "ko-1"))
 
     # With only your team, the grid asks for enemies.
     def test_only_your_team(self):
@@ -2780,7 +2845,46 @@ class DoublesPageTests(TestCase):
         self.assertContains(response, f'<a href="{reverse("doubles_calculator")}">Doubles Calculator</a>')
         for name in ("pokemon_1", "pokemon_2", "pokemon_e1", "pokemon_e2", "weather", "terrain", "reflect_enemy", "helping_hand_e1"):
             self.assertContains(response, f'name="{name}"')
+
+    # With nothing in the link, the page opens on Groudon and Rayquaza against Bronzong and Kyogre, with every set valid.
+    def test_default_battle(self):
+        response = self.get()
+        names = [slot["species"].name for slot in response.context["your_slots"] + response.context["enemy_slots"]]
+        self.assertEqual(names, ["groudon", "rayquaza", "bronzong", "kyogre"])
+        self.assertTrue(all(not slot["errors"] for slot in response.context["your_slots"] + response.context["enemy_slots"]))
+        self.assertEqual([attacker["label"] for attacker in response.context["results"]["attackers"]],
+                         ["Your Groudon", "Your Rayquaza", "Enemy Bronzong", "Enemy Kyogre"])
+        self.assertEqual(response.context["form"].cleaned_data["weather"], "")
+
+    # The default battle shows doubles rules: Precipice Blades and Origin Pulse are spread moves that hit both foes, and Bronzong's Levitate dodges Precipice Blades.
+    def test_default_battle_spread_moves(self):
+        results = self.get().context["results"]
+        for label, move, targets in (("Your Groudon", "Precipice Blades", ["Enemy Bronzong", "Enemy Kyogre"]), ("Enemy Kyogre", "Origin Pulse", ["Your Groudon", "Your Rayquaza"])):
+            attacker = self.attacker(results, label)
+            row = next(row for row in attacker["moves"] if row["name"] == move)
+            self.assertTrue(row["spread"])
+            self.assertEqual([target["label"] for target in attacker["targets"]], targets)
+            self.assertTrue(all(cell and cell["spread"] for cell in row["cells"]))
+        blades = self.cell(results, "Your Groudon", "Precipice Blades", "Enemy Bronzong")
+        self.assertEqual((blades["result"]["max_damage"], blades["result"]["ko_chance"]), (0, "No damage"))
+
+    # Any field in the link turns the default battle off, so only what's in the link is on the field.
+    def test_link_skips_default_battle(self):
+        response = self.get(pokemon_1="garchomp")
+        self.assertEqual(response.context["your_slots"][0]["species"].name, "garchomp")
+        self.assertIsNone(response.context["your_slots"][1]["species"])
+        self.assertContains(response, "Empty enemy slot", count=2)
+
+    # Clearing every slot sends ?empty=1, which keeps the page empty instead of bringing the default battle back.
+    def test_empty_page(self):
+        response = self.get(empty=1)
         self.assertContains(response, "Pick Pokémon on either side to see the damage.")
+        self.assertContains(response, "Empty slot", count=2)
+        self.assertContains(response, "Empty enemy slot", count=2)
+
+    # The Reset button opens a blank battle, not the default one. It sits in the page header like on the singles calc and the team builder.
+    def test_reset_button(self):
+        self.assertContains(self.get(**self.BATTLE), f'<a class="btn btn-secondary" href="{reverse("doubles_calculator")}?empty=1">Reset</a>')
 
     # The squares match the engine with the doubles rules: Earthquake is a spread move, Intimidate drops Garchomp's Atk, and Clefairy's Friend Guard protects Garchomp.
     def test_squares_match_engine(self):

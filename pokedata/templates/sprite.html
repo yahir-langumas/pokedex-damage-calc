@@ -1,0 +1,3 @@
+<picture class="sprite">{% if not only_still %}<source srcset="{{ animated }}" media="(prefers-reduced-motion: no-preference)">
+    {% endif %}<img src="{{ still }}" alt="{{ alt }}" loading="lazy" onerror="this.onerror=null; this.parentNode.querySelectorAll('source').forEach(function (source) { source.remove(); });
+     this.classList.add('art'); this.src='{{ fallback }}';"></picture>

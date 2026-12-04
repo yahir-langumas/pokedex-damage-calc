@@ -1,3 +1,4 @@
+{% load names %}
 <section class="slot-card{% if slot.enemy %} enemy-card{% endif %}">
   <label class="slot-label" for="{{ slot.field.id_for_label }}">{{ slot.title }}</label>
   <div class="slot-input">
@@ -9,7 +10,7 @@
   <div id="slot-{{ slot.number }}" data-species="{{ slot.species.name|default:'' }}">
     {% if slot.species %}
     <div class="slot-info">
-      <img src="{{ slot.species.sprite }}" alt="{{ slot.name }}" width="72" height="72" onerror="this.style.visibility='hidden'">
+      {% if slot.enemy %}{% sprite slot.species alt=slot.name %}{% else %}{% sprite slot.species back=True alt=slot.name %}{% endif %}
       <div>
         <div class="slot-name">{{ slot.name }}</div>
         <div class="dex-number">#{{ slot.species.pokedex_id }} · Base stat total: {{ slot.species.total_stats }}</div>

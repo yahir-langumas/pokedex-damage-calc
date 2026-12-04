@@ -28,6 +28,8 @@
       Array.from(params.keys()).forEach(function (name) {
         if (!params.get(name).trim()) params.delete(name);
       });
+      // The doubles calc opens on an example battle when the link is empty, so an emptied page says so in the link.
+      if (!params.toString() && form.dataset.emptyParam) params.set(form.dataset.emptyParam, "1");
       // A new Pokémon starts with its own first ability and no moves.
       if (newSlot) {
         ["ability_", "move1_", "move2_", "move3_", "move4_"].forEach(function (name) { params.delete(name + newSlot); });

@@ -1,44 +1,43 @@
 {% extends "base.html" %}
+{% load names %}
 
 {% block content %}
 {% include "team_styles.html" %}
 <style>
   .doubles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .field-card, .attacker-card { background: #ffffff; border: 1px solid #eee; border-radius: 14px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); min-width: 0; }
-  .field-card select { width: 100%; padding: 0.55rem 0.65rem; font: inherit; font-size: 0.92rem; color: #222; background: #fff; border: 2px solid #e5e5e5; border-radius: 10px; outline: none; }
-  .field-card select:focus { border-color: #6890F0; }
-  .field-top { max-width: 32rem; }
-  .side-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 0.4rem; }
-  .side-options fieldset { margin: 0; padding: 0.75rem 1rem 0.5rem; border: 2px solid #f0f0f3; border-radius: 12px; }
-  .side-options fieldset.enemy { border-color: #f6dcd9; }
-  .side-options legend { padding: 0 0.35rem; font-size: 0.75rem; font-weight: 800; color: #777; text-transform: uppercase; letter-spacing: 0.04em; }
-  .check { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0 1rem 0.5rem 0; font-size: 0.88rem; font-weight: 600; color: #333; cursor: pointer; }
-  .check input { width: 1rem; height: 1rem; accent-color: #6890F0; }
-  .doubles-effects { margin: 0 0 1rem; padding: 0.75rem 1rem 0.75rem 2rem; background: #f4f6fb; border-radius: 12px; color: #34405a; font-size: 0.88rem; line-height: 1.5; }
-  .attacker-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
-  .attacker-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
-  .attacker-head img { width: 48px; height: 48px; object-fit: contain; }
-  .attacker-head h3 { margin: 0; font-size: 1.05rem; font-weight: 800; color: #222; }
-  .enemy-card .attacker-head h3 { color: #b3261e; }
+  .field-card, .attacker-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px; min-width: 0; }
+  .attacker-card.enemy-card { box-shadow: inset 0 3px 0 var(--bad-bg); }
+  .field-top { max-width: 512px; }
+  .side-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 4px; }
+  .side-options fieldset { margin: 0; padding: 8px 16px 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+  .side-options legend { padding: 0 4px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+  .side-options fieldset.enemy legend { color: var(--bad); }
+  .side-options .check { display: inline-flex; margin: 0 16px 4px 0; }
+  .doubles-effects { margin: 0 0 16px; padding: 12px 16px 12px 32px; background: var(--accent-soft); border-radius: var(--r-md); color: #23397a; font-size: 14px; }
+  .attacker-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .attacker-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .attacker-head .sprite { width: 64px; height: 64px; }
+  .attacker-head h3 { margin: 0; font-size: 17px; }
+  .enemy-card .attacker-head h3 { color: var(--bad); }
   .hits-scroll { overflow-x: auto; }
-  .hits-table { width: 100%; border-collapse: separate; border-spacing: 0.3rem; font-size: 0.8rem; }
-  .hits-table thead th { font-size: 0.7rem; font-weight: 700; color: #888; text-align: left; vertical-align: bottom; }
-  .hits-table tbody th { text-align: left; font-weight: 800; color: #222; white-space: nowrap; }
-  .hits-table td { min-width: 7.5rem; vertical-align: top; }
-  .ally-tag, .spread-tag { display: inline-block; margin-left: 0.3rem; padding: 0.05rem 0.4rem; border-radius: 999px; font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; vertical-align: middle; }
-  .ally-tag { background: #fff1d6; color: #7a5200; }
-  .spread-tag { background: #e8ecfb; color: #2a4bb0; }
-  .hit-cell { display: block; padding: 0.35rem 0.5rem; border-radius: 8px; background: #f6f7f9; color: #333; line-height: 1.35; }
-  .hit-range { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .hit-ko { display: block; font-size: 0.72rem; opacity: 0.85; }
-  .hit-cell.yours.ko-1 { background: #cdebd5; color: #155a2a; }
-  .hit-cell.yours.ko-2 { background: #e7f5ea; color: #1f6634; }
-  .hit-cell.theirs.ko-1 { background: #f9d3ce; color: #7d1a15; }
-  .hit-cell.theirs.ko-2 { background: #fdecea; color: #8c1d18; }
-  .hit-cell.ally.ko-1, .hit-cell.ally.ko-2 { background: #fff1d6; color: #7a5200; }
-  .hit-none { display: block; padding: 0.35rem 0.5rem; color: #bbb; font-weight: 700; }
-  .doubles-empty { display: flex; align-items: center; justify-content: center; min-height: 100px; margin: 0; padding: 1rem; background: #fff; border: 1px solid #eee; border-radius: 14px; color: #aaa; font-weight: 600; font-size: 0.92rem; text-align: center; }
-  .hits-empty { margin: 0; color: #aaa; font-weight: 600; font-size: 0.88rem; }
+  .hits-table { width: 100%; border-collapse: separate; border-spacing: 4px; font-size: 13px; }
+  .hits-table thead th { font-size: 12px; font-weight: 500; color: var(--text-3); text-align: left; vertical-align: bottom; }
+  .hits-table tbody th { text-align: left; font-weight: 500; color: var(--text); white-space: nowrap; }
+  .hits-table td { min-width: 120px; vertical-align: top; }
+  .ally-tag, .spread-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 500; line-height: 18px; vertical-align: 1px; }
+  .ally-tag { background: var(--warn-bg); color: var(--warn); }
+  .spread-tag { background: var(--accent-soft); color: var(--accent); }
+  .hit-cell { display: block; padding: 6px 8px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-2); line-height: 1.4; }
+  .hit-range { display: block; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
+  .hit-ko { display: block; font-size: 12px; }
+  .hit-cell.yours.ko-1 { background: var(--good-bg); color: var(--good); }
+  .hit-cell.yours.ko-2 { background: var(--good-bg-2); color: var(--good); }
+  .hit-cell.theirs.ko-1 { background: var(--bad-bg); color: var(--bad); }
+  .hit-cell.theirs.ko-2 { background: var(--bad-bg-2); color: var(--bad); }
+  .hit-cell.ally.ko-1, .hit-cell.ally.ko-2 { background: var(--warn-bg); color: var(--warn); }
+  .hit-none { display: block; padding: 6px 8px; color: var(--text-3); }
+  .doubles-empty { display: flex; align-items: center; justify-content: center; min-height: 104px; margin: 0; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); color: var(--text-3); font-size: 14px; text-align: center; }
+  .hits-empty { margin: 0; color: var(--text-3); font-size: 14px; }
 
   @media (max-width: 900px) {
     .attacker-grid, .side-options { grid-template-columns: minmax(0, 1fr); }
@@ -48,13 +47,19 @@
   }
 </style>
 
-<div class="team-wrap">
-  <h1>Doubles Calculator</h1>
-  <p class="team-note">Set up two Pokémon on each side to see every hit in a 2v2 battle. Spread moves, Intimidate, Helping Hand, doubles screens and allies' abilities like Friend Guard all count. The link in your address bar saves the battle, so you can share it.</p>
+<div class="page">
+  <div class="page-head">
+    <h1>Doubles Calculator</h1>
+    <div class="page-tools">
+      <span class="page-meta">Gen 9 doubles · Level 50 by default</span>
+      <a class="btn btn-secondary" href="{% url 'doubles_calculator' %}?empty=1">Reset</a>
+    </div>
+  </div>
+  <p class="team-note">Two on two, the way VGC plays it. Set up both sides to see every hit on the field. Spread moves, Intimidate, Helping Hand, doubles screens and allies' abilities like Friend Guard all count, and the battle lives in the link so you can share it.</p>
 
-  <form id="team-form" method="get" action="{% url 'doubles_calculator' %}">
+  <form id="team-form" method="get" action="{% url 'doubles_calculator' %}" data-empty-param="empty">
     <section class="team-section">
-      <div class="team-header"><h2>Your Side</h2></div>
+      <div class="team-header"><h2><span class="side-dot"></span>Your side</h2></div>
       <div class="team-grid doubles-grid">
         {% for slot in your_slots %}
         {% include "team_slot.html" %}
@@ -63,7 +68,7 @@
     </section>
 
     <section class="team-section enemy-section">
-      <div class="team-header"><h2>Enemy Side</h2></div>
+      <div class="team-header"><h2><span class="side-dot"></span>Enemy side</h2></div>
       <div class="team-grid doubles-grid">
         {% for slot in enemy_slots %}
         {% include "team_slot.html" %}
@@ -120,13 +125,13 @@
           {% for attacker in results.attackers %}
           <div class="attacker-card{% if attacker.enemy %} enemy-card{% endif %}">
             <div class="attacker-head">
-              <img src="{{ attacker.species.sprite }}" alt="" width="48" height="48" onerror="this.style.visibility='hidden'">
+              {% if attacker.enemy %}{% sprite attacker.species %}{% else %}{% sprite attacker.species back=True %}{% endif %}
               <h3>{{ attacker.label }}</h3>
             </div>
             {% if not attacker.moves %}
-            <p class="hits-empty">No damaging moves picked.</p>
+            <p class="hits-empty">No damaging moves picked</p>
             {% elif not attacker.targets %}
-            <p class="hits-empty">Nothing on the field for it to hit.</p>
+            <p class="hits-empty">Nothing on the field for it to hit</p>
             {% else %}
             <div class="hits-scroll">
               <table class="hits-table">
@@ -146,6 +151,7 @@
                       <span class="hit-cell {{ cell.kind }} {{ cell.ko }}">
                         <span class="hit-range">{{ cell.result.min_percent|floatformat:"-1" }}–{{ cell.result.max_percent|floatformat:"-1" }}%</span>
                         <span class="hit-ko">{{ cell.result.ko_chance }}</span>
+                        <span class="hp-bar mini" aria-hidden="true"><span class="hp-fill {{ cell.bar.color }}" style="width: {{ cell.bar.after_max }}%"></span><span class="hp-fill range {{ cell.bar.color }}" style="width: {{ cell.bar.range }}%"></span></span>
                       </span>
                       {% else %}
                       <span class="hit-none" title="This move can't hit it">—</span>

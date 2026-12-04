@@ -1,72 +1,35 @@
-{# Styles for the team set cards. The team builder and the doubles calc both use them. #}
+{# Styles for the team set cards. The team builder and the doubles calc both use them. The shared pieces live in base.html. #}
 <style>
-  .team-wrap { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
-  .team-wrap h1 { font-size: 1.9rem; font-weight: 800; color: #222; margin: 0 0 0.4rem; }
-  .team-note { margin: 0 0 1.5rem; color: #666; font-size: 0.92rem; line-height: 1.5; }
-  .team-section + .team-section { margin-top: 2.5rem; }
-  .team-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.9rem; }
-  .team-header h2 { font-size: 1.4rem; font-weight: 800; color: #222; margin: 0; }
-  .enemy-section .team-header h2 { color: #b3261e; }
-  .enemy-card { border-color: #f3c9c4; }
-  .team-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
-  .slot-card { background: #ffffff; border: 1px solid #eee; border-radius: 14px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); min-width: 0; }
-  .slot-label, .field > span, .moves-label { display: block; font-size: 0.75rem; font-weight: 700; color: #777; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.35rem; }
-  .slot-input { display: flex; gap: 0.5rem; }
-  .slot-card input, .slot-card select { width: 100%; min-width: 0; padding: 0.55rem 0.65rem; font: inherit; font-size: 0.92rem; color: #222; background: #fff; border: 2px solid #e5e5e5; border-radius: 10px; outline: none; transition: border-color 0.15s ease; }
-  .slot-card input:focus, .slot-card select:focus { border-color: #6890F0; }
-  .slot-clear { flex: none; width: 2.4rem; font: inherit; font-size: 1.2rem; font-weight: 700; color: #888; background: #f4f4f6; border: 0; border-radius: 10px; cursor: pointer; }
-  .slot-clear:hover { color: #b3261e; background: #fde8e6; }
+  .team-note { margin: 0 0 24px; color: var(--text-2); font-size: 15px; max-width: 72ch; }
+  .team-section + .team-section { margin-top: 48px; }
+  .team-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
+  .team-header h2 { display: flex; align-items: center; gap: 8px; font-size: 20px; margin: 0; }
+  .side-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .enemy-section .side-dot { background: var(--bad); }
+  .team-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .slot-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px; min-width: 0; }
+  .slot-card.enemy-card { box-shadow: inset 0 3px 0 var(--bad-bg); }
+  .slot-label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+  .moves-label { display: block; margin: 12px 0 4px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+  .slot-input { display: flex; gap: 8px; }
+  .slot-clear { flex: none; width: 36px; height: 36px; font: inherit; font-size: 18px; color: var(--text-3); background: var(--surface-2); border: 0; border-radius: var(--r-md); cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+  .slot-clear:hover { color: var(--bad); background: var(--bad-bg-2); }
   .slot-errors:empty { display: none; }
-  .slot-errors { margin: 0.75rem 0 0; padding: 0.55rem 0.75rem 0.55rem 1.6rem; background: #fdecea; color: #8c1d18; border-radius: 10px; font-weight: 600; font-size: 0.85rem; }
-  .slot-errors li + li { margin-top: 0.2rem; }
-  .slot-empty { display: flex; align-items: center; justify-content: center; min-height: 160px; margin: 0.75rem 0 0; border: 2px dashed #e5e5e5; border-radius: 12px; color: #aaa; font-weight: 600; font-size: 0.9rem; }
-  .slot-info { display: flex; align-items: center; gap: 0.75rem; margin: 0.75rem 0; }
-  .slot-info img { width: 72px; height: 72px; object-fit: contain; }
-  .slot-name { font-size: 1.05rem; font-weight: 800; color: #222; margin-bottom: 0.15rem; }
-  .dex-number { font-size: 0.75rem; font-weight: 700; color: #aaa; letter-spacing: 0.03em; margin-bottom: 0.35rem; }
-  .type-badges { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-  .type-badge { color: #fff; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.22rem 0.6rem; border-radius: 999px; }
-  .field { display: flex; flex-direction: column; margin-bottom: 0.65rem; min-width: 0; }
-  .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; }
-  .level-row { grid-template-columns: 4.5rem minmax(0, 1fr); }
-  .stat-table { width: 100%; border-collapse: collapse; margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
-  .stat-table th, .stat-table td { padding: 0.2rem 0.15rem; text-align: center; font-size: 0.85rem; }
-  .stat-table thead th { font-size: 0.68rem; font-weight: 700; color: #999; text-transform: uppercase; letter-spacing: 0.04em; }
-  .stat-table tbody th { text-align: left; font-weight: 700; color: #555; }
-  .stat-table td.base { color: #888; }
-  .stat-table td.total { font-weight: 800; color: #222; }
-  .stat-table .up { color: #c03028; } .stat-table .down { color: #2a5db0; }
-  .stat-table input { max-width: 3.6rem; padding: 0.3rem 0.2rem; font-size: 0.85rem; text-align: center; border-radius: 8px; }
-  .ev-total { text-align: right; font-size: 0.78rem; font-weight: 700; color: #999; margin: 0.35rem 0 0.75rem; min-height: 1em; }
-  .ev-total .over { color: #b3261e; }
-  .move-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; }
+  .slot-errors { margin: 12px 0 0; padding: 8px 12px 8px 28px; background: var(--bad-bg-2); color: var(--bad); border-radius: var(--r-md); font-size: 13px; }
+  .slot-errors li + li { margin-top: 4px; }
+  .slot-empty { display: flex; align-items: center; justify-content: center; min-height: 160px; margin: 12px 0 0; border: 1px dashed var(--line-2); border-radius: var(--r-md); color: var(--text-3); font-size: 14px; }
+  .slot-info { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+  .slot-info .sprite { width: 80px; height: 80px; }
+  .slot-name { font-size: 17px; font-weight: 600; color: var(--text); }
+  .slot-info .dex-number { margin-bottom: 4px; }
+  .ev-total { margin: 4px 0 0; }
+  .move-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 
   @media (max-width: 1100px) {
     .team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 700px) {
-    .team-wrap { padding: 1.25rem 1rem 3rem; }
     .team-grid { grid-template-columns: minmax(0, 1fr); }
-    .slot-card { padding: 1rem; }
+    .slot-card { padding: 16px; }
   }
-
-  /* Official Pokemon type colors */
-  .type-normal   { background: #A8A878; }
-  .type-fire     { background: #F08030; }
-  .type-water    { background: #6890F0; }
-  .type-electric { background: #F8D030; color: #4a3f00; }
-  .type-grass    { background: #78C850; }
-  .type-ice      { background: #98D8D8; color: #14514f; }
-  .type-fighting { background: #C03028; }
-  .type-poison   { background: #A040A0; }
-  .type-ground   { background: #E0C068; color: #4a3a00; }
-  .type-flying   { background: #A890F0; }
-  .type-psychic  { background: #F85888; }
-  .type-bug      { background: #A8B820; }
-  .type-rock     { background: #B8A038; }
-  .type-ghost    { background: #705898; }
-  .type-dragon   { background: #7038F8; }
-  .type-dark     { background: #705848; }
-  .type-steel    { background: #B8B8D0; color: #3a3a48; }
-  .type-fairy    { background: #EE99AC; color: #5c1f2c; }
 </style>

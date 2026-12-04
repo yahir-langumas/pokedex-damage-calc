@@ -5,23 +5,157 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pokédex Damage Calculator</title>
   <style>
+    :root {
+      /* Graphite neutrals. The color lives in the type badges, the sprites and the HP bars. */
+      --bg: #f1f2f4;
+      --surface: #ffffff;
+      --surface-2: #f6f7f9;
+      --surface-3: #eceef1;
+      --line: rgba(20, 22, 28, 0.09);
+      --line-2: rgba(20, 22, 28, 0.16);
+      --text: #17191e;
+      --text-2: #50555f;
+      --text-3: #80858f;
+      --nav: #1a1c22;
+      --accent: #2c59d0;
+      --accent-hover: #2349b3;
+      --accent-soft: #e9eefb;
+
+      /* Meaning only: you can KO it, it can KO you, ally damage. */
+      --good: #1f6b3d; --good-bg: #d9efe1; --good-bg-2: #ecf7f0;
+      --bad: #a3231c; --bad-bg: #f8d9d5; --bad-bg-2: #fcedeb;
+      --warn: #7a5000; --warn-bg: #faefd7;
+
+      /* HP bar colors, like the in-game bar */
+      --hp-green: #3a9f5a; --hp-yellow: #dca514; --hp-red: #d8493a;
+
+      --r-sm: 6px; --r-md: 8px; --r-lg: 14px;
+      --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+      --fast: 120ms; --base: 200ms;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, Menlo, monospace;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; background: #eceef2; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    nav { background: #24242f; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.75rem; padding: 1rem 1.5rem; }
-    nav a { color: #d8d8e0; text-decoration: none; font-weight: 600; font-size: 0.95rem; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+    h1, h2, h3 { font-weight: 600; color: var(--text); }
+    a { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    nav { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; min-height: 52px; padding: 0 24px; background: var(--nav); }
+    nav a { display: flex; align-items: center; height: 52px; color: #a9adb7; text-decoration: none; font-weight: 500; font-size: 14px; box-shadow: inset 0 -2px 0 transparent; transition: color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
     nav a:hover { color: #ffffff; }
+    nav a:focus-visible { outline-offset: -2px; }
+
+    /* Pages */
+    .page { max-width: 1240px; margin: 0 auto; padding: 32px 24px 64px; }
+    .page-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 24px; }
+    .page-head h1 { font-size: 28px; line-height: 1.2; margin: 0; }
+    .page-sub { margin: 4px 0 0; color: var(--text-2); max-width: 64ch; }
+    .page-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+    .page-meta { font-family: var(--mono); font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px; min-width: 0; }
+
+    /* Form controls */
+    /* :where() keeps these low priority, so each page can size its own boxes */
+    main :where(input:not([type="checkbox"]):not([type="radio"]), select) {
+      width: 100%; min-width: 0; height: 36px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--text);
+      background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-md); outline: none;
+      transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+    }
+    main :where(select) { padding-right: 8px; }
+    main :where(input, select):hover { border-color: rgba(20, 22, 28, 0.28); }
+    main :where(input, select):focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    main :where(input)::placeholder { color: var(--text-3); }
+    main :where(input[type="checkbox"]) { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; min-width: 0; }
+    .field > span, .label { font-size: 13px; font-weight: 500; color: var(--text-2); }
+    .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+    .level-row { grid-template-columns: 72px minmax(0, 1fr); }
+    .check { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 14px; color: var(--text); cursor: pointer; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 16px; border-radius: var(--r-md); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--accent); color: #ffffff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--line-2); }
+    .btn-secondary:hover { background: var(--surface-2); }
+
+    /* Stat tables */
+    .stat-table { width: 100%; border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .stat-table th, .stat-table td { padding: 2px; text-align: center; font-size: 13px; }
+    .stat-table thead th { font-size: 12px; font-weight: 500; color: var(--text-3); padding-bottom: 4px; }
+    .stat-table tbody th { text-align: left; font-weight: 500; color: var(--text-2); }
+    .stat-table td.base { color: var(--text-3); }
+    .stat-table td.total { font-weight: 600; color: var(--text); }
+    .stat-table .up { color: var(--bad); } .stat-table .down { color: var(--accent); }
+    .stat-table input, .stat-table select { height: 28px; padding: 0 4px; font-size: 13px; text-align: center; border-radius: var(--r-sm); }
+    .stat-table input { max-width: 56px; }
+    .stat-table select { max-width: 60px; }
+    .muted { color: var(--text-3); }
+    .ev-total { text-align: right; font-family: var(--mono); font-size: 12px; color: var(--text-3); margin-top: 4px; min-height: 18px; font-variant-numeric: tabular-nums; }
+    .ev-total .over { color: var(--bad); }
+
+    /* Pokémon */
+    .dex-number { font-family: var(--mono); font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+    .sprite { display: flex; align-items: flex-end; justify-content: center; flex: none; }
+    .sprite img { display: block; max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+    .sprite img.art { image-rendering: auto; width: 100%; height: 100%; object-fit: contain; }
+    .type-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+    .type-badge { display: inline-block; color: #fff; background: #9a9aa6; font-size: 12px; font-weight: 500; line-height: 20px; padding: 0 8px; border-radius: var(--r-sm); text-transform: capitalize; }
+
+    /* The HP bar: what's left for sure is solid, what the rolls might leave is hatched */
+    .hp-bar { display: flex; height: 10px; background: var(--surface-3); border-radius: 5px; overflow: hidden; }
+    .hp-bar.mini { height: 4px; border-radius: 2px; margin-top: 4px; }
+    .hp-fill { height: 100%; background: var(--hp); transition: width var(--base) var(--ease); }
+    .hp-fill.range { background: repeating-linear-gradient(135deg, var(--hp) 0 3px, transparent 3px 6px); opacity: 0.55; }
+    .green { --hp: var(--hp-green); } .yellow { --hp: var(--hp-yellow); } .red { --hp: var(--hp-red); }
+
+    /* Official Pokémon type colors */
+    .type-normal   { background: #A8A878; }
+    .type-fire     { background: #F08030; }
+    .type-water    { background: #6890F0; }
+    .type-electric { background: #F8D030; color: #4a3f00; }
+    .type-grass    { background: #78C850; color: #1f4410; }
+    .type-ice      { background: #98D8D8; color: #14514f; }
+    .type-fighting { background: #C03028; }
+    .type-poison   { background: #A040A0; }
+    .type-ground   { background: #E0C068; color: #4a3a00; }
+    .type-flying   { background: #A890F0; }
+    .type-psychic  { background: #F85888; }
+    .type-bug      { background: #A8B820; color: #2f3500; }
+    .type-rock     { background: #B8A038; color: #3a3000; }
+    .type-ghost    { background: #705898; }
+    .type-dragon   { background: #7038F8; }
+    .type-dark     { background: #705848; }
+    .type-steel    { background: #B8B8D0; color: #3a3a48; }
+    .type-fairy    { background: #EE99AC; color: #5c1f2c; }
+    .type-typeless { background: #9a9aa6; }
+
+    @media (max-width: 600px) {
+      nav { flex-wrap: nowrap; gap: 0 16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+      nav a { flex: none; }
+      .page { padding: 20px 16px 48px; }
+      .page-head h1 { font-size: 24px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+    }
   </style>
+  {# The page you're on gets a white link with a line under it #}
+  <style>nav a[href="{{ request.path }}"] { color: #ffffff; box-shadow: inset 0 -2px 0 #ffffff; }</style>
 </head>
 <body>
   <nav>
     <a href="{% url 'home' %}">Home</a>
     <a href="{% url 'damage_calculator' %}">Damage Calculator</a>
     <a href="{% url 'doubles_calculator' %}">Doubles Calculator</a>
-    <a href="{% url 'pokemon_table' %}">Pokémon Table</a>
     <a href="{% url 'team_builder' %}">Team Builder</a>
+    <a href="{% url 'pokemon_table' %}">Pokédex</a>
   </nav>
 
+  <main>
   {% block content %}
   {% endblock %}
+  </main>
 </body>
 </html>

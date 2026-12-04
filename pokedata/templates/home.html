@@ -1,67 +1,168 @@
 {% extends "base.html" %}
+{% load names %}
 
 {% block content %}
 <style>
-  .home-wrap { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem 4rem; }
-  .hero { text-align: center; padding: 4.5rem 1rem 3rem; }
-  .hero h1 { font-size: 2.6rem; font-weight: 800; color: #202020; margin: 0 0 0.9rem; line-height: 1.15; }
-  .hero p { font-size: 1.1rem; color: #5c5c66; max-width: 600px; margin: 0 auto 2rem; line-height: 1.6; }
-  .hero-actions { display: flex; justify-content: center; gap: 0.9rem; flex-wrap: wrap; }
-  .btn { display: inline-block; padding: 0.8rem 1.6rem; border-radius: 10px; font-weight: 700; font-size: 0.95rem; text-decoration: none; transition: transform 0.15s ease, box-shadow 0.15s ease; }
-  .btn:hover { transform: translateY(-2px); }
-  .btn-primary { background: #6890F0; color: #ffffff; box-shadow: 0 4px 14px rgba(104, 144, 240, 0.35); }
-  .btn-secondary { background: #ffffff; color: #333; border: 2px solid #dcdfe6; }
-  .hero-facts { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 2rem; }
-  .fact { font-size: 0.82rem; font-weight: 700; color: #555; background: #ffffff; border: 1px solid #e0e2e8; padding: 0.35rem 0.8rem; border-radius: 999px; }
-  .fact strong { color: #6890F0; }
-  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; }
-  .feature-card { display: flex; flex-direction: column; background: #ffffff; border: 1px solid #e3e5ea; border-radius: 16px; padding: 1.75rem 1.5rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); text-decoration: none; color: inherit; transition: transform 0.15s ease, box-shadow 0.15s ease; }
-  a.feature-card:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.1); }
-  .feature-card h2 { margin: 0 0 0.6rem; font-size: 1.15rem; font-weight: 800; color: #222; }
-  .feature-card p { margin: 0 0 1.1rem; color: #666; font-size: 0.92rem; line-height: 1.6; flex-grow: 1; }
-  .feature-link { font-weight: 700; font-size: 0.9rem; color: #2a5db0; }
-  @media (max-width: 480px) {
-    .hero { padding: 3rem 0 2.25rem; }
-    .hero h1 { font-size: 2rem; }
-    .home-wrap { padding: 0 1rem 3rem; }
+  .home { max-width: 1240px; margin: 0 auto; padding: 0 24px 80px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px; align-items: center; min-height: min(720px, calc(100vh - 52px)); padding: 48px 0; }
+  .hero h1 { font-size: 48px; line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 16px; }
+  .hero-lede { font-size: 17px; color: var(--text-2); max-width: 46ch; margin: 0 0 32px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .hero-facts { margin: 32px 0 0; font-family: var(--mono); font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .hero-facts strong { color: var(--text); font-weight: 500; }
+
+  /* The battle: a live doubles calc drawn as a field */
+  .battle { display: block; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; color: inherit; text-decoration: none; box-shadow: 0 12px 32px -16px rgba(20, 22, 28, 0.18); transition: border-color var(--fast) var(--ease); }
+  .battle:hover { border-color: var(--line-2); }
+  .battle-field { position: relative; height: 340px; overflow: hidden; background: linear-gradient(180deg, #d7e5f2 0%, #e9f0f5 50%, #d9e6cc 50%, #c9dbb8 100%); }
+  .platform { position: absolute; border-radius: 50%; background: #b5cc9e; box-shadow: inset 0 -6px 0 #a3bd8a, inset 0 3px 0 #c8dbb4; }
+  .platform.far { right: 20px; top: 176px; width: 320px; height: 48px; }
+  .platform.near { left: -32px; bottom: -40px; width: 380px; height: 88px; }
+  .side { position: absolute; display: flex; align-items: flex-end; }
+  .side .sprite { align-items: flex-end; }
+  .side .sprite img { max-width: none; max-height: none; transform-origin: 50% 100%; }
+  .side.far { right: 36px; top: 0; height: 204px; gap: 8px; }
+  .side.far .sprite { width: 144px; height: 120px; }
+  .side.far .sprite img { transform: scale(1.5); }
+  .side.near { left: 16px; bottom: -8px; gap: 16px; }
+  .side.near .sprite { width: 148px; height: 160px; }
+  .side.near .sprite img { transform: scale(2); }
+  .readouts { position: absolute; left: 16px; top: 16px; z-index: 1; display: flex; flex-direction: column; gap: 8px; }
+  .readout { width: 168px; padding: 8px 10px; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--line); border-radius: var(--r-md); }
+  .readout-name { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .readout-name span { font-family: var(--mono); font-size: 12px; color: var(--text-3); font-weight: 400; }
+  .readout .hp-bar { height: 6px; border-radius: 3px; margin-top: 6px; }
+  .readout-left { margin-top: 4px; font-family: var(--mono); font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .battle-log { padding: 16px 20px 20px; border-top: 1px solid var(--line); }
+  .log-move { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0 0 12px; font-size: 15px; }
+  .log-move strong { font-weight: 600; }
+  .log-tag { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+  .log-hits { list-style: none; margin: 0; padding: 0; }
+  .log-hits li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .log-hits li:first-child { border-top: 0; }
+  .log-range { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
+  .log-ko { min-width: 128px; text-align: right; color: var(--text-2); }
+  .log-ko.ko-1 { color: var(--good); font-weight: 500; }
+  .log-open { display: block; margin-top: 12px; font-size: 14px; font-weight: 500; color: var(--accent); }
+  .battle:hover .log-open { color: var(--accent-hover); }
+
+  /* Tools */
+  .tools-head { margin: 0 0 16px; font-size: 20px; }
+  .tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .tool { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 16px; align-items: center; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); color: inherit; text-decoration: none; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+  .tool:hover { border-color: var(--line-2); }
+  .tool h3 { margin: 0 0 4px; font-size: 17px; }
+  .tool p { margin: 0 0 12px; color: var(--text-2); font-size: 14px; }
+  .tool-link { font-size: 14px; font-weight: 500; color: var(--accent); }
+  .tool .sprite { width: 96px; height: 96px; }
+
+  @media (max-width: 980px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; min-height: 0; padding: 40px 0 56px; }
+    .hero h1 { font-size: 40px; }
+  }
+  @media (max-width: 640px) {
+    .home { padding: 0 16px 56px; }
+    .hero h1 { font-size: 32px; }
+    .tools { grid-template-columns: minmax(0, 1fr); }
+    .battle-field { height: 300px; }
+    .readout { width: 144px; }
+    .side.far { right: 8px; height: 196px; gap: 0; }
+    .side.far .sprite { width: 104px; height: 96px; }
+    .side.far .sprite img { transform: scale(1.25); }
+    .platform.far { right: 0; top: 172px; width: 224px; height: 40px; }
+    .side.near .sprite { width: 104px; height: 120px; }
+    .side.near .sprite img { transform: scale(1.5); }
+    .log-ko { min-width: 0; }
   }
 </style>
 
-<div class="home-wrap">
-  <div class="hero">
-    <h1>Calculate any Pokémon matchup</h1>
-    <p>
-      Pick an attacker, a defender and a move to see all 16 damage rolls, how much
-      HP it takes and the chance to KO, using real Gen 9 stats, abilities, items,
-      weather and terrain.
-    </p>
-    <div class="hero-actions">
-      <a class="btn btn-primary" href="{% url 'damage_calculator' %}">Open the Damage Calculator</a>
-      <a class="btn btn-secondary" href="{% url 'pokemon_table' %}">Browse the Pokédex</a>
+<div class="home">
+  <section class="hero">
+    <div>
+      <h1>Will it KO? Know before you click</h1>
+      <p class="hero-lede">
+        All 16 damage rolls and the exact KO chance for any Gen 9 matchup, in singles or doubles.
+        Real stats, abilities, items, weather and terrain, checked roll for roll against Smogon's calc.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="{% url 'damage_calculator' %}">Open the damage calc</a>
+        <a class="btn btn-secondary" href="{% url 'pokemon_table' %}">Browse the Pokédex</a>
+      </div>
+      <p class="hero-facts"><strong>{{ species_count }}</strong> Pokémon · <strong>{{ moves_count }}</strong> moves · <strong>{{ items_count }}</strong> held items</p>
     </div>
-    <div class="hero-facts">
-      <span class="fact"><strong>{{ species_count }}</strong> Pokémon</span>
-      <span class="fact"><strong>{{ moves_count }}</strong> moves</span>
-      <span class="fact"><strong>{{ items_count }}</strong> held items</span>
-      <span class="fact">Tested against Smogon's calc</span>
-    </div>
-  </div>
 
-  <div class="features">
-    <a class="feature-card" href="{% url 'damage_calculator' %}">
-      <h2>Damage Calculator</h2>
-      <p>Set levels, EVs, IVs, natures, abilities, items, stat stages, weather, terrain and screens. The result updates as you change things, and every calc has its own link you can share.</p>
-      <span class="feature-link">Open the calculator →</span>
+    {% if battle %}
+    <a class="battle" href="{{ battle.link }}" aria-label="Open this battle in the doubles calculator">
+      <div class="battle-field" aria-hidden="true">
+        <div class="platform far"></div>
+        <div class="platform near"></div>
+        <div class="readouts">
+          {% for hit in battle.hits %}
+          <div class="readout">
+            <div class="readout-name">{{ hit.name }} <span>Lv50</span></div>
+            <div class="hp-bar">
+              {# djlint:off H021 #}
+              <div class="hp-fill {{ hit.bar.color }}" style="width: {{ hit.bar.after_max }}%"></div>
+              <div class="hp-fill range {{ hit.bar.color }}" style="width: {{ hit.bar.range }}%"></div>
+              {# djlint:on #}
+            </div>
+            <div class="readout-left">{% if hit.bar.after_min == 0 %}Knocked out{% else %}{{ hit.bar.after_max }}–{{ hit.bar.after_min }}% left{% endif %}</div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="side far">
+          {% for hit in battle.hits %}{% sprite hit.species %}{% endfor %}
+        </div>
+        <div class="side near">
+          {% for species in battle.yours %}{% sprite species back=True %}{% endfor %}
+        </div>
+      </div>
+      <div class="battle-log">
+        <p class="log-move"><span>{{ battle.attacker }} used <strong>{{ battle.move }}</strong></span>{% if battle.spread %}<span class="log-tag">Hits both foes at 75% power</span>{% endif %}</p>
+        <ul class="log-hits">
+          {% for hit in battle.hits %}
+          <li><span>{{ hit.name }}</span><span class="log-range">{{ hit.result.min_percent }}–{{ hit.result.max_percent }}%</span><span class="log-ko {{ hit.ko }}">{{ hit.result.ko_chance }}</span></li>
+          {% endfor %}
+        </ul>
+        <span class="log-open">Open this battle in the doubles calc →</span>
+      </div>
     </a>
-    <a class="feature-card" href="{% url 'pokemon_table' %}">
-      <h2>Pokédex</h2>
-      <p>Search all {{ species_count }} Pokémon by name to see their types and base stat totals. Click any Pokémon for quick links to its Bulbapedia page, its Smogon sets and its Limitless VGC tournament results.</p>
-      <span class="feature-link">Browse the Pokédex →</span>
+    {% endif %}
+  </section>
+
+  <h2 class="tools-head">Pick a tool</h2>
+  <div class="tools">
+    <a class="tool" href="{% url 'damage_calculator' %}">
+      <div>
+        <h3>Damage Calculator</h3>
+        <p>Does Earthquake OHKO? Set EVs, natures, items, stat stages, weather, terrain and screens and the rolls update as you go. Every calc gets a link you can drop in chat.</p>
+        <span class="tool-link">Run a calc</span>
+      </div>
+      {% sprite 445 %}
     </a>
-        <a class="feature-card" href="{% url 'team_builder' %}">
-      <h2>Team Builder</h2>
-      <p>Pick a team of six Pokémon and see each one's types and base stats. Your team is saved in the link, so you can share it.</p>
-      <span class="feature-link">Build a team →</span>
+    <a class="tool" href="{% url 'doubles_calculator' %}">
+      <div>
+        <h3>Doubles Calculator</h3>
+        <p>Two on two, the way VGC plays it. Spread moves, Intimidate, Helping Hand, Friend Guard and doubles screens all count.</p>
+        <span class="tool-link">Set up a battle</span>
+      </div>
+      {% sprite 727 %}
+    </a>
+    <a class="tool" href="{% url 'team_builder' %}">
+      <div>
+        <h3>Team Builder</h3>
+        <p>Six against six. Build both teams and get a grid of every matchup, with each side's best hit and who can KO whom.</p>
+        <span class="tool-link">Build a team</span>
+      </div>
+      {% sprite 983 %}
+    </a>
+    <a class="tool" href="{% url 'pokemon_table' %}">
+      <div>
+        <h3>Pokédex</h3>
+        <p>All {{ species_count }} Pokémon, searchable. Jump to Bulbapedia, Smogon sets or Limitless tournament results from any card.</p>
+        <span class="tool-link">Browse the Pokédex</span>
+      </div>
+      {% sprite 479 %}
     </a>
   </div>
 </div>

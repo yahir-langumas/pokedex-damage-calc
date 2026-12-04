@@ -1,9 +1,10 @@
-<section class="calc-card side-card">
+{% load names %}
+<section class="card calc-card side-card">
   <div class="side-head">
     <h2>{{ title }}</h2>
     <div class="side-info" id="{{ side }}-info" data-live>
       {% if details.species %}
-      <img src="{{ details.species.sprite }}" alt="{{ details.name }}" width="72" height="72" onerror="this.style.visibility='hidden'">
+      {% if side == "attacker" %}{% sprite details.species back=True alt=details.name %}{% else %}{% sprite details.species alt=details.name %}{% endif %}
       <div>
         <div class="dex-number">#{{ details.species.pokedex_id }}</div>
         <div class="type-badges">
