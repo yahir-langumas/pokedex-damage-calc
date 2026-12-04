@@ -4,7 +4,7 @@
 
 A full-stack Django web app for calculating Pokémon battle damage, building teams, and browsing the Pokédex, built on [PokeAPI](https://pokeapi.co/) data. Pick an attacker, a defender and a move to see all 16 damage rolls, how much HP it takes and the chance to KO, using real Gen 9 battle mechanics.
 
-**Live site:** [pokecalc.0fq2cg9mvkzy8.us-east-2.cs.amazonlightsail.com](https://pokecalc.0fq2cg9mvkzy8.us-east-2.cs.amazonlightsail.com/)
+**[Try the live site](https://pokecalc.0fq2cg9mvkzy8.us-east-2.cs.amazonlightsail.com/)**
 
 ![The damage calculator updating live as Life Orb, a critical hit and a new defender are picked](docs/images/damage-calculator.gif)
 
@@ -27,7 +27,27 @@ The damage formula is based on [Smogon's open-source damage calculator](https://
 
 Next up: picking how many times 2–5 hit moves hit (see the [roadmap](#roadmap)).
 
+## Screenshots
+
+**Home page:** a live doubles calc. Flutter Mane's Dazzling Gleam hits both foes at 75% power.
+
+![The home page, with Flutter Mane's Dazzling Gleam hitting Chien-Pao and Rillaboom](docs/images/home.png)
+
+**Damage calculator:** Life Orb Garchomp's Earthquake against Kingambit, with the summary line, the HP left and the KO chance.
+
 ![The damage calculator showing Life Orb Garchomp's Earthquake against Kingambit](docs/images/damage-calculator.png)
+
+**Doubles calculator:** every hit in its example battle, Groudon and Rayquaza against Bronzong and Kyogre. Spread moves are marked, and Bronzong's Levitate stops Precipice Blades.
+
+![The doubles calculator's damage tables for Groudon, Rayquaza, Bronzong and Kyogre](docs/images/doubles-calculator.png)
+
+**Team matchups:** the 2016 World Championships final, Wolfe Glick's team against Jonathan Evans'. Each square shows your best hit and their best hit back.
+
+![The matchup grid for Wolfe Glick's team against Jonathan Evans' team](docs/images/team-matchups.png)
+
+**Pokédex:** all 1,025 Pokémon with their types and base stat totals.
+
+![The Pokédex grid](docs/images/pokedex.png)
 
 ## Tech Stack
 
@@ -82,7 +102,7 @@ python manage.py test
 
 Make sure `DJANGO_DEBUG` is set in your terminal first (see Getting Started).
 
-There are 430 tests covering:
+There are 452 tests covering:
 
 - **Damage engine:** type matchups, weather, terrain, abilities, held items, stats, and each step of the damage formula. I checked the full damage results against Smogon's calculator.
 - **Calculator page:** the results, form checks, and the endpoint that loads each Pokémon's abilities and moves.
@@ -112,7 +132,7 @@ Actively in progress.
 - [x] Damage engine: the full Gen 9 damage formula, all 314 abilities, and all 218 held items
 - [x] Damage calculator page with live results and shareable links
 - [x] Pokédex and moves page
-- [x] 430 tests running on every push with GitHub Actions
+- [x] 452 tests running on every push with GitHub Actions
 - [x] **Going live:** running in Docker on AWS Lightsail, with the link at the top of this page
 - [x] **Team builder:** pick a team of six Pokémon
 - [x] **Team sets:** pick each team member's ability, item, nature, EVs, IVs, and moves
