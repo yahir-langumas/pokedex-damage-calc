@@ -1774,7 +1774,12 @@ class ImportLearnsetTests(TestCase):
     def setUpTestData(cls):
         pikachu = fake_pokemon(25, "pikachu", moves=[("thunderbolt", ["scarlet-violet", "sword-shield"]), ("volt-tackle", ["scarlet-violet"]), ("thunder-punch", ["sword-shield"])])
         garchomp = fake_pokemon(445, "garchomp", moves=[("earthquake", ["scarlet-violet", "scarlet-violet"]), ("dragon-claw", ["scarlet-violet"])])
-        cls.requests_made = run_import("import_learnset", fake_pokemon, {"25": fake_response(pikachu), "445": fake_response(garchomp)})
+        alakazam = fake_pokemon(65, "alakazam", moves=[("psychic", ["champions", "sword-shield"]), ("psybeam", ["sword-shield"]), ("shadow-ball", ["legends-za"])])
+        ferrothorn = fake_pokemon(598, "ferrothorn", moves=[("power-whip", ["sword-shield", "x-y"]), ("gyro-ball", ["x-y"])])
+        rattata = fake_pokemon(19, "rattata", moves=[("super-fang", ["legends-arceus", "lets-go-pikachu-lets-go-eevee", "brilliant-diamond-shining-pearl"]), ("tackle", ["legends-arceus"])])
+        cls.pikachu = fake_response(pikachu)
+        cls.requests_made = run_import("import_learnset", fake_pokemon, {"25": cls.pikachu, "445": fake_response(garchomp), "65": fake_response(alakazam),
+                                                                         "598": fake_response(ferrothorn), "19": fake_response(rattata)})
 
     # A learnset gets saved for all 1025 Pokémon.
     def test_saves_all_learnsets(self):
@@ -1802,6 +1807,24 @@ class ImportLearnsetTests(TestCase):
     def test_run_twice(self):
         run_import("import_learnset", fake_pokemon)
         self.assertEqual(Learnset.objects.count(), 1025)
+
+    # A Pokémon that isn't in Scarlet and Violet gets its Pokémon Champions moves.
+    def test_champions_next(self):
+        self.assertEqual(Learnset.objects.get(species_id=65).moves, ["psychic"])
+
+    # Without Scarlet and Violet or Champions, it gets the moves from the newest main game it's in. Sword and Shield beats X and Y.
+    def test_newest_main_game_next(self):
+        self.assertEqual(Learnset.objects.get(species_id=598).moves, ["power-whip"])
+
+    # Legends Arceus and Let's Go are skipped, since their moves don't work like the main games.
+    def test_skips_legends_and_lets_go(self):
+        self.assertEqual(Learnset.objects.get(species_id=19).moves, ["super-fang"])
+
+    # Running it again updates a learnset that's out of date.
+    def test_updates_old_learnset(self):
+        Learnset.objects.filter(species_id=25).update(moves=["splash"])
+        run_import("import_learnset", fake_pokemon, {"25": self.pikachu})
+        self.assertEqual(Learnset.objects.get(species_id=25).moves, ["thunderbolt", "volt-tackle"])
 
 
 # Tests for the damage calculator page and the endpoint that fills in its dropdowns.
@@ -2159,12 +2182,12 @@ class TeamBuilderTests(TestCase):
         self.assertIn("Swords Dance", options)
         self.assertNotIn("Thunderbolt", options)
 
-    # A Pokémon with no learnset can pick from every move.
+    # A Pokémon with no learnset can't pick any move.
     def test_moves_without_learnset(self):
         Learnset.objects.filter(species_id=445).delete()
         response = self.get(pokemon_1="garchomp", move1_1="thunderbolt")
-        self.assertEqual(len(response.context["slots"][0]["move_options"]), Moves.objects.count())
-        self.assertEqual(self.errors(response), [])
+        self.assertEqual(response.context["slots"][0]["move_options"], [])
+        self.assertEqual(self.errors(response), ["Move 1: Garchomp can't learn Thunderbolt."])
 
     # A move the Pokémon can't learn shows an error.
     def test_unlearnable_move(self):
@@ -2854,3 +2877,50 @@ class DoublesPageTests(TestCase):
         response = self.get(pokemon_1="garchomp", pokemon_2="garchomp", pokemon_e1="garchomp")
         self.assertContains(response, "Garchomp is already on your side.")
         self.assertNotContains(response, "Garchomp is already on the enemy side.")
+
+
+class LearnsetTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # The moves in a Pokémon's learnset that are in the database, as readable names.
+    def learnset(self, name):
+        learnset = Learnset.objects.get(species_id=Species.objects.get(name=name).pokedex_id)
+        return sorted(pretty(move.name) for move in Moves.objects.filter(name__in=learnset.moves))
+
+    # Every Pokémon has moves it can learn, including the ones that aren't in Scarlet and Violet.
+    def test_every_pokemon_has_moves(self):
+        moves = set(Moves.objects.values_list("name", flat=True))
+        learnsets = {learnset.species_id: learnset.moves for learnset in Learnset.objects.all()}
+        empty = [species.name for species in Species.objects.all() if not set(learnsets.get(species.pokedex_id, [])) & moves]
+        self.assertEqual(empty, [])
+
+    # On the doubles page, Alakazam's move list only has its own moves.
+    def test_move_list_only_learnable(self):
+        options = self.client.get(reverse("doubles_calculator"), {"pokemon_1": "alakazam"}).context["your_slots"][0]["move_options"]
+        self.assertEqual(options, self.learnset("alakazam"))
+        self.assertNotIn("Earthquake", options)
+
+    # A move Alakazam can't learn gets an error, and Alakazam is left out of the damage until it's fixed.
+    def test_unlearnable_move(self):
+        response = self.client.get(reverse("doubles_calculator"), {"pokemon_1": "alakazam", "move1_1": "earthquake", "pokemon_e1": "garchomp"})
+        self.assertContains(response, "Alakazam can&#x27;t learn Earthquake.")
+        self.assertEqual([attacker["label"] for attacker in response.context["results"]["attackers"]], ["Enemy Garchomp"])
+
+    # A move from Alakazam's own learnset works on the doubles page.
+    def test_learnable_move_works(self):
+        results = self.client.get(reverse("doubles_calculator"), {"pokemon_1": "alakazam", "move1_1": "psychic", "pokemon_e1": "garchomp"}).context["results"]
+        alakazam = results["attackers"][0]
+        self.assertEqual((alakazam["label"], alakazam["moves"][0]["name"]), ("Your Alakazam", "Psychic"))
+
+    # Smeargle can Sketch almost any move, but not the ones Sketch can't copy.
+    def test_smeargle_sketch(self):
+        response = self.client.get(reverse("team_builder"), {"pokemon_1": "smeargle", "move1_1": "earthquake", "move2_1": "dark-void"})
+        self.assertNotContains(response, "Smeargle can&#x27;t learn Earthquake.")
+        self.assertContains(response, "Smeargle can&#x27;t learn Dark Void.")
+
+    # The calc page's move dropdown for Alakazam only has its own damaging moves.
+    def test_calc_page_moves(self):
+        moves = [move["label"] for move in self.client.get(reverse("pokemon_options", args=["alakazam"])).json()["moves"]]
+        self.assertTrue(set(moves) <= set(self.learnset("alakazam")))
+        self.assertIn("Psychic", moves)
+        self.assertNotIn("Earthquake", moves)

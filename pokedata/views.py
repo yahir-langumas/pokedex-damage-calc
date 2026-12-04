@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from .damage_calculator import ALL_SPREAD_MOVES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator
 from .forms import ENEMY, ITEMS, MOVE_SLOTS, SCREENS, STAT_KEYS, STAT_LABELS, TEAM_SIZE, DamageCalcForm, DoublesForm, TeamForm, learnable_moves, pretty, slug, team_slots
-from .models import Learnset, Moves, Species
+from .models import Moves, Species
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_IV, NATURES, calculate_stats
 
 
@@ -331,11 +331,10 @@ def pokemon_options(request, name):
     return JsonResponse({"name": species.name, "abilities": abilities, "moves": moves})
 
 
-# The damaging moves a Pokémon can learn, sorted by name. Falls back to every damaging move if it has none.
+# The damaging moves a Pokémon can learn, sorted by name. Falls back to every damaging move if it has none, like Ditto, which copies the foe's moves.
 def damaging_moves(species):
     moves = Moves.objects.exclude(damage_class="status").order_by("name")
-    learnset = Learnset.objects.filter(species_id=species.pokedex_id).first()
-    learned = moves.filter(name__in=learnset.moves) if learnset else moves.none()
+    learned = learnable_moves(species).exclude(damage_class="status").order_by("name")
     return learned if learned.exists() else moves
 
 

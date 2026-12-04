@@ -190,11 +190,18 @@ def team_slots(prefix=""):
     return [f"{prefix}{number}" for number in range(1, TEAM_SIZE + 1)]
 
 
-# Every move a Pokémon can learn. Falls back to every move if it has no learnset.
+# Moves Smeargle's Sketch can't copy. Taken from Pokémon Showdown's move data.
+NO_SKETCH_MOVES = {"blazing-torque", "combat-torque", "dark-void", "hyperspace-fury", "magical-torque", "noxious-torque", "revival-blessing", "struggle", "tera-starstorm", "wicked-torque"}
+
+
+# Every move a Pokémon can learn. Smeargle can learn almost any move with Sketch. A Pokémon with no learnset can't learn anything.
 def learnable_moves(species):
     learnset = Learnset.objects.filter(species_id=species.pokedex_id).first()
-    learned = Moves.objects.filter(name__in=learnset.moves) if learnset else Moves.objects.none()
-    return learned if learned.exists() else Moves.objects.all()
+    if learnset is None:
+        return Moves.objects.none()
+    if "sketch" in learnset.moves:
+        return Moves.objects.exclude(name__in=NO_SKETCH_MOVES)
+    return Moves.objects.filter(name__in=learnset.moves)
 
 
 # Your team's six slots and the enemy team's six slots. Each slot has a Pokémon, its ability, item, level, nature, EVs, IVs and moves.
