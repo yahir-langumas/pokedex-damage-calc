@@ -3030,12 +3030,12 @@ class LearnsetTests(TestCase):
         self.assertNotIn("Earthquake", moves)
 
 
-# A fake Pokémon in Smogon's chaos stats. Each option is {smogon id: weight}.
+# A fake Pokémon in Smogon's stats.
 def smogon_entry(usage, abilities=None, items=None, spreads=None, moves=None):
     return {"usage": usage, "Abilities": abilities or {}, "Items": items or {}, "Spreads": spreads or {"Adamant:252/252/0/0/4/0": 1}, "Moves": moves or {}}
 
 
-# Runs import_sets with Smogon's files faked. stats = {format: {name: entry}}. Returns every (url, timeout) it asked for.
+# Runs import_sets with Smogon faked. Returns every (url, timeout).
 def run_import_sets(stats, *args):
     with patch("pokedata.management.commands.import_sets.requests.get") as get:
         get.side_effect = lambda url, timeout: fake_response({"data": stats.get(url.rsplit("/", 1)[-1].removesuffix(".json"), {})})
@@ -3050,15 +3050,15 @@ class ImportSetsTests(TestCase):
                             spreads={"Jolly:4/252/0/0/0/252": 70, "Adamant:252/252/0/0/4/0": 30},
                             moves={"earthquake": 90, "protect": 80, "dragonclaw": 70, "rockslide": 60, "swordsdance": 10})
 
-    # Each test starts with no sets, so only the faked stats count.
+    # Starts with no sets.
     def setUp(self):
         CommonSet.objects.all().delete()
 
-    # Runs the import with one format of fake stats.
+    # Runs the import with one fake format.
     def run_one(self, data, *args):
         return run_import_sets({"gen9doublesou-1500": data}, "--month", "2026-11", *args)
 
-    # Garchomp gets its most used ability, item, nature, EVs and top 4 moves.
+    # Garchomp gets its top ability, item, nature, EVs and 4 moves.
     def test_saves_top_set(self):
         self.run_one({"Garchomp": self.GARCHOMP})
         garchomp = CommonSet.objects.get(name="garchomp")
@@ -3066,83 +3066,83 @@ class ImportSetsTests(TestCase):
         self.assertEqual(garchomp.evs, {"hp": 4, "atk": 252, "def": 0, "spa": 0, "spd": 0, "spe": 252})
         self.assertEqual(garchomp.moves, ["earthquake", "protect", "dragon-claw", "rock-slide"])
 
-    # Smogon writes "chienpao", the database has "chien-pao".
+    # "Chien-Pao" matches chien-pao.
     def test_matches_smogon_names(self):
         self.run_one({"Chien-Pao": smogon_entry(0.4, abilities={"swordofruin": 1})})
         self.assertEqual(CommonSet.objects.get(name="chien-pao").ability, "sword-of-ruin")
 
-    # "Urshifu" means the default form, saved as urshifu-single-strike.
+    # "Urshifu" matches urshifu-single-strike.
     def test_default_form(self):
         self.run_one({"Urshifu": smogon_entry(0.3)})
         self.assertTrue(CommonSet.objects.filter(name="urshifu-single-strike").exists())
 
-    # Forms the database doesn't have, like Mega Charizard Y, are skipped and don't overwrite Charizard.
+    # Mega Charizard Y is skipped.
     def test_skips_unknown_forms(self):
         self.run_one({"Charizard-Mega-Y": smogon_entry(0.9, items={"charizarditey": 1}), "Charizard": smogon_entry(0.1, items={"heavydutyboots": 1, "lifeorb": 1})})
         self.assertEqual(CommonSet.objects.count(), 1)
         self.assertEqual(CommonSet.objects.get(name="charizard").item, "life-orb")
 
-    # When two entries point at the same Pokémon, the more used one wins.
+    # The more used entry wins.
     def test_higher_usage_wins(self):
         self.run_one({"Urshifu": smogon_entry(0.1, spreads={"Jolly:0/252/0/0/4/252": 1}), "Urshifu-Single-Strike": smogon_entry(0.6, spreads={"Adamant:0/252/0/0/4/252": 1})})
         self.assertEqual(CommonSet.objects.get(name="urshifu-single-strike").nature, "adamant")
 
-    # An ability the Pokémon can't have is skipped for the next one.
+    # Skips abilities it can't have.
     def test_skips_wrong_ability(self):
         self.run_one({"Garchomp": smogon_entry(0.5, abilities={"levitate": 90, "sandveil": 10})})
         self.assertEqual(CommonSet.objects.get(name="garchomp").ability, "sand-veil")
 
-    # With no usable ability, it gets its first one.
+    # Falls back to its first ability.
     def test_ability_fallback(self):
         self.run_one({"Garchomp": smogon_entry(0.5, abilities={"levitate": 1})})
         self.assertEqual(CommonSet.objects.get(name="garchomp").ability, "sand-veil")
 
-    # Items the calc doesn't handle, like Heavy-Duty Boots or "nothing", are skipped. No usable item means no item.
+    # Skips items the calc doesn't have.
     def test_items(self):
         self.run_one({"Garchomp": smogon_entry(0.5, items={"heavydutyboots": 90, "": 5, "focussash": 1}), "Snorlax": smogon_entry(0.4, items={"nothing": 1})})
         self.assertEqual(CommonSet.objects.get(name="garchomp").item, "focus-sash")
         self.assertEqual(CommonSet.objects.get(name="snorlax").item, "")
 
-    # Moves the Pokémon can't learn and blank moves are skipped.
+    # Skips moves it can't learn and blank moves.
     def test_skips_illegal_moves(self):
         self.run_one({"Garchomp": smogon_entry(0.5, moves={"moonblast": 99, "": 98, "earthquake": 50, "protect": 40})})
         self.assertEqual(CommonSet.objects.get(name="garchomp").moves, ["earthquake", "protect"])
 
-    # Spreads with too many EVs or a fake nature are skipped for the next one.
+    # Skips illegal spreads.
     def test_skips_bad_spreads(self):
         spreads = {"Jolly:252/252/252/0/0/0": 90, "Fake:4/252/0/0/0/252": 80, "Jolly:0/255/0/0/0/252": 70, "Adamant:4/252/0/0/0/252": 1}
         self.run_one({"Garchomp": smogon_entry(0.5, spreads=spreads)})
         self.assertEqual(CommonSet.objects.get(name="garchomp").nature, "adamant")
 
-    # A Pokémon with no usable spread gets no set.
+    # No legal spread, no set.
     def test_no_spread_no_set(self):
         self.run_one({"Garchomp": smogon_entry(0.5, spreads={"Jolly:252/252/252/0/0/0": 1})})
         self.assertFalse(CommonSet.objects.exists())
 
-    # The first format wins, and later ones only fill in Pokémon it doesn't have.
+    # The first format wins.
     def test_earlier_format_wins(self):
         run_import_sets({"first": {"Garchomp": self.GARCHOMP}, "second": {"Garchomp": smogon_entry(1, items={"choiceband": 1}), "Snorlax": smogon_entry(1)}},
                         "--month", "2026-11", "--formats", "first", "second")
         self.assertEqual(CommonSet.objects.get(name="garchomp").item, "life-orb")
         self.assertTrue(CommonSet.objects.filter(name="snorlax").exists())
 
-    # Running it again updates sets and drops Pokémon nobody used this month.
+    # A rerun updates sets and drops unused ones.
     def test_rerun_updates_and_drops(self):
         self.run_one({"Garchomp": self.GARCHOMP, "Snorlax": smogon_entry(0.4)})
         self.run_one({"Garchomp": smogon_entry(0.5, items={"choicescarf": 1})})
         self.assertEqual(list(CommonSet.objects.values_list("name", "item")), [("garchomp", "choice-scarf")])
 
-    # It asks Smogon for each format's chaos file for the month, with a 60 second timeout. The default formats are Doubles OU, then National Dex Doubles.
+    # Asks Smogon for each default format with a 60 second timeout.
     def test_api_calls(self):
         self.assertEqual(run_import_sets({}, "--month", "2026-11"), [("https://www.smogon.com/stats/2026-11/chaos/gen9doublesou-1500.json", 60),
                                                                      ("https://www.smogon.com/stats/2026-11/chaos/gen9nationaldexdoubles-1500.json", 60)])
 
-    # Champions formats use stat points instead of EVs, so they're refused before asking Smogon.
+    # Champions formats are refused.
     def test_refuses_champions(self):
         with self.assertRaises(CommandError):
             self.assertEqual(run_import_sets({}, "--formats", "gen9championsvgc2026regmc-1500"), [])
 
-    # If Smogon gives an error, the import stops and nothing is saved.
+    # A Smogon error stops the import.
     def test_api_error(self):
         with patch("pokedata.management.commands.import_sets.requests.get", return_value=fake_response({}, error=True)):
             with self.assertRaises(requests.HTTPError):
@@ -3150,11 +3150,11 @@ class ImportSetsTests(TestCase):
         self.assertFalse(CommonSet.objects.exists())
 
 
-# Tests for filling in a Pokémon's most common set when it's picked.
+# Tests for filling in common sets.
 class CommonSetPageTests(TestCase):
     fixtures = ["pokedata"]
 
-    # Fixed sets, so the tests don't change when the usage stats do.
+    # Fixed sets, so new usage stats don't break the tests.
     @classmethod
     def setUpTestData(cls):
         CommonSet.objects.update_or_create(name="garchomp", defaults={"ability": "rough-skin", "item": "life-orb", "nature": "jolly",
@@ -3168,41 +3168,41 @@ class CommonSetPageTests(TestCase):
     def slot(self, page, query, number=0, side="slots"):
         return self.client.get(reverse(page), query).context[side][number]
 
-    # The calc page's options for Garchomp include its common set.
+    # The calc page's options include the set.
     def test_options_have_set(self):
         common = self.client.get(reverse("pokemon_options", args=["garchomp"])).json()["set"]
         self.assertEqual(common, {"ability": "rough-skin", "item": "life-orb", "nature": "jolly", "evs": {"hp": 4, "atk": 252, "def": 0, "spa": 0, "spd": 0, "spe": 252},
                                   "moves": ["protect", "earthquake", "dragon-claw", "rock-slide"]})
 
-    # A Pokémon with no common set gets null.
+    # No set gives null.
     def test_options_no_set(self):
         self.assertIsNone(self.client.get(reverse("pokemon_options", args=["pikachu"])).json()["set"])
 
-    # The calc page's script fills in the set when a Pokémon is picked, only while common sets are on.
+    # The calc page only fills sets while the switch is on.
     def test_calc_page_script(self):
         self.assertContains(self.client.get(reverse("damage_calculator")), 'if (data.set && document.getElementById("common-sets").checked) fillSet(side, data.set);')
 
-    # All three pages have the common sets switch, on by default, and it isn't part of the form, so it never ends up in links.
+    # All three pages have the switch, on by default.
     def test_switch_on_every_page(self):
         for page in ("damage_calculator", "team_builder", "doubles_calculator"):
             response = self.client.get(reverse(page))
             self.assertContains(response, '<input type="checkbox" id="common-sets" checked> Fill in common sets', count=1)
             self.assertNotIn("common-sets", response.context["form"].fields if "form" in response.context else {})
 
-    # The team pages only ask for a common set while the switch is on, and the switch is remembered in the browser.
+    # The team pages only fill sets while the switch is on.
     def test_team_script_uses_switch(self):
         response = self.client.get(reverse("team_builder"))
         self.assertContains(response, 'if (document.getElementById("common-sets").checked) params.set("fill", newSlot);')
         self.assertContains(response, 'localStorage.setItem("commonSets", box.checked ? "on" : "off")')
 
-    # The team builder fills in Garchomp's set when its slot asks with fill=1.
+    # fill=1 fills in Garchomp's set.
     def test_team_builder_fill(self):
         slot = self.slot("team_builder", {"pokemon_1": "garchomp", "fill": "1"})
         self.assertEqual((slot["ability"], slot["fields"]["item"].value(), slot["fields"]["nature"].value()), ("rough-skin", "Life Orb", "jolly"))
         self.assertEqual([row["ev"].value() for row in slot["rows"]], [4, 252, 0, 0, 0, 252])
         self.assertEqual([move.value() for move in slot["moves"]], ["Protect", "Earthquake", "Dragon Claw", "Rock Slide"])
 
-    # The filled set is valid, and its EVs change the real stats.
+    # The filled set is valid.
     def test_filled_set_valid(self):
         slot = self.slot("team_builder", {"pokemon_1": "garchomp", "fill": "1"})
         self.assertEqual(slot["errors"], [])
@@ -3218,7 +3218,7 @@ class CommonSetPageTests(TestCase):
         slot = self.slot("team_builder", {"pokemon_1": "garchomp", "item_1": "leftovers", "nature_1": "modest", "fill": "1"})
         self.assertEqual((slot["fields"]["item"].value(), slot["fields"]["nature"].value()), ("Life Orb", "jolly"))
 
-    # Without fill, the link's values stay, so shared links don't change.
+    # Without fill, the link's values stay.
     def test_no_fill_keeps_link(self):
         slot = self.slot("team_builder", {"pokemon_1": "garchomp", "item_1": "leftovers"})
         self.assertEqual(slot["fields"]["item"].value(), "Leftovers")
@@ -3228,13 +3228,13 @@ class CommonSetPageTests(TestCase):
         slot = self.slot("team_builder", {"pokemon_1": "garchomp", "pokemon_2": "snorlax", "item_2": "leftovers", "fill": "1"}, number=1)
         self.assertEqual((slot["fields"]["item"].value(), slot["ability"]), ("Leftovers", "immunity"))
 
-    # A set with one move leaves the other move slots empty, and no item leaves the item box empty.
+    # A short set leaves the rest empty.
     def test_short_set(self):
         slot = self.slot("team_builder", {"pokemon_1": "snorlax", "fill": "1"})
         self.assertEqual([move.value() for move in slot["moves"]], ["Earthquake", None, None, None])
         self.assertEqual(slot["fields"]["item"].value(), "")
 
-    # A Pokémon with no common set keeps what the slot already had.
+    # No set keeps the slot as it was.
     def test_fill_without_set(self):
         slot = self.slot("team_builder", {"pokemon_1": "pikachu", "item_1": "light-ball", "fill": "1"})
         self.assertEqual((slot["fields"]["item"].value(), slot["ability"]), ("Light Ball", "static"))
@@ -3245,13 +3245,13 @@ class CommonSetPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.context["slots"][0]["fields"]["item"].value())
 
-    # The doubles calc fills in the set too, and Garchomp's set moves show up in the damage.
+    # The doubles calc fills in sets too.
     def test_doubles_fill(self):
         response = self.client.get(reverse("doubles_calculator"), {"pokemon_1": "garchomp", "pokemon_e1": "snorlax", "fill": "1"})
         garchomp = response.context["results"]["attackers"][0]
         self.assertEqual([move["name"] for move in garchomp["moves"]], ["Earthquake", "Dragon Claw", "Rock Slide"])
 
-    # Every saved set in the real data is legal: its ability, item, moves and EVs all work in the calc.
+    # Every real set is legal.
     def test_real_sets_legal(self):
         CommonSet.objects.all().delete()
         call_command("loaddata", "pokedata", verbosity=0)

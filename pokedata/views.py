@@ -84,7 +84,7 @@ def team_query(request, form_class):
 def form_from_query(query, form_class):
     names = [f"{field}_{slot}" for slot in form_class.YOUR_SLOTS + form_class.ENEMY_SLOTS for field in ("pokemon", "item", *[f"move{move}" for move in range(1, MOVE_SLOTS + 1)])]
     data = form_class.with_defaults(query)
-    # A slot with a new Pokémon sends fill=<slot> to get the Pokémon's most common set.
+    # fill=<slot> fills that slot with its common set.
     fill = query.get("fill")
     if fill in form_class.YOUR_SLOTS + form_class.ENEMY_SLOTS:
         data.update(common_set_fields(data.get(f"pokemon_{fill}"), fill))
@@ -93,7 +93,7 @@ def form_from_query(query, form_class):
     return form
 
 
-# A Pokémon's most common set as one slot's form fields, like {"item_1": "choice-specs", "ev_spa_1": 252}. Empty if it has no set.
+# A Pokémon's common set as one slot's form fields.
 def common_set_fields(name, slot):
     common = CommonSet.objects.filter(name=slug(name)).first()
     if common is None:
@@ -374,7 +374,7 @@ def damage_calculator(request):
     return render(request, "damage_calculator.html", context)
 
 
-# A Pokémon's abilities, damaging moves and most common set. The calc page uses this to fill in the side when a Pokémon is picked.
+# A Pokémon's abilities, damaging moves and common set for the calc page.
 def pokemon_options(request, name):
     species = get_object_or_404(Species, name=name.strip().lower())
     abilities = [{"name": ability, "label": pretty(ability)} for ability in species.abilities]

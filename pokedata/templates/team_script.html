@@ -30,7 +30,7 @@
       });
       // The doubles calc opens on an example battle when the link is empty, so an emptied page says so in the link.
       if (!params.toString() && form.dataset.emptyParam) params.set(form.dataset.emptyParam, "1");
-      // A new Pokémon starts with its own first ability and no moves, or its most common set if it has one and common sets are on.
+      // A new Pokémon starts with no moves, or its common set if the switch is on.
       if (newSlot) {
         ["ability_", "move1_", "move2_", "move3_", "move4_"].forEach(function (name) { params.delete(name + newSlot); });
         if (document.getElementById("common-sets").checked) params.set("fill", newSlot);

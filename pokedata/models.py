@@ -46,7 +46,7 @@ class Type(models.Model):
     def __str__(self):
         return self.name
 
-# A Pokémon's most used set on Showdown, from Smogon's monthly usage stats.
+# A Pokémon's most used set, from Smogon's usage stats.
 class CommonSet(models.Model):
     name = models.CharField(max_length=100, unique=True)
     ability = models.CharField(max_length=100)

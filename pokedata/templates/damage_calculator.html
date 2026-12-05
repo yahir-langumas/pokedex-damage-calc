@@ -206,7 +206,7 @@
       if (options.some(function (option) { return option.name === current; })) select.value = current;
     }
 
-    // Fills in a side with the Pokémon's most common set from Smogon's usage stats. The attacker uses the set's first move it has in the dropdown.
+    // Fills in a side with the Pokémon's common set.
     function fillSet(side, set) {
       document.getElementById("id_" + side + "_ability").value = set.ability;
       document.getElementById("id_" + side + "_item").value = pretty(set.item);
@@ -217,7 +217,7 @@
       if (side === "attacker" && move) select.value = move;
     }
 
-    // Loads a Pokémon's abilities (and moves for the attacker) and its common set, then recalculates.
+    // Loads a Pokémon's abilities, moves and common set, then recalculates.
     async function loadPokemon(side) {
       const name = slug(document.getElementById("id_" + side + "_pokemon").value);
       if (pokemonNames.has(name)) {

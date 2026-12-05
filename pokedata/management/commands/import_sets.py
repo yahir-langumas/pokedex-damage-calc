@@ -6,19 +6,19 @@ from pokedata.forms import ITEMS, STAT_KEYS, learnable_moves
 from pokedata.models import CommonSet, Moves, Species
 from pokedata.stats import MAX_EV, NATURES
 
-# Smogon's monthly usage stats. "chaos" files have each Pokémon's abilities, items, spreads and moves, weighted by how often they're used.
+# Smogon's monthly usage stats.
 STATS_URL = "https://www.smogon.com/stats/{month}/chaos/{format}.json"
-# Scarlet/Violet Doubles OU first (the most battles), then National Dex Doubles for Pokémon it doesn't have. Both use real EVs, like the calc.
+# Doubles OU first, then National Dex Doubles for the rest.
 DEFAULT_FORMATS = ["gen9doublesou-1500", "gen9nationaldexdoubles-1500"]
 MAX_TOTAL_EVS = 510
 
 
-# Smogon writes names without spaces or dashes, like "chienpao" for "chien-pao".
+# Smogon's names, like "chienpao" for "chien-pao".
 def to_id(name):
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
-# The most used option first.
+# Most used first.
 def by_usage(options):
     return [name for name, weight in sorted(options.items(), key=lambda option: -option[1])]
 
@@ -31,10 +31,10 @@ class Command(BaseCommand):
         parser.add_argument("--formats", nargs="+", default=DEFAULT_FORMATS, help="Smogon's file names, like gen9doublesou-1500. Earlier ones win.")
 
     def handle(self, *args, **options):
-        # Champions spreads are stat points (32 max), not EVs, so they'd fill the calc wrong.
+        # Champions uses stat points, not EVs.
         if any("champions" in name for name in options["formats"]):
             raise CommandError("Champions formats use stat points instead of EVs. Use a Scarlet/Violet format.")
-        # Default forms are saved with a suffix, like "urshifu-single-strike", so the plain name points at them too.
+        # Plain names point at default forms, like "urshifu-single-strike".
         species = {to_id(pokemon.name): pokemon for pokemon in Species.objects.all()}
         for pokemon in Species.objects.all():
             species.setdefault(to_id(pokemon.name.split("-")[0]), pokemon)
@@ -45,15 +45,15 @@ class Command(BaseCommand):
             response = requests.get(STATS_URL.format(month=options["month"], format=stats_format), timeout=60)
             response.raise_for_status()
             self.save_sets(response.json()["data"], species, items, moves, saved)
-        # Pokémon nobody used this month lose their old set.
+        # Drops sets nobody used this month.
         CommonSet.objects.exclude(name__in=saved).delete()
         self.stdout.write(f"Saved {len(saved)} sets from {', '.join(options['formats'])} ({options['month']}).")
 
-    # Saves the top set of each Pokémon in one format's stats that isn't saved yet.
+    # Saves each new Pokémon's top set from one format.
     def save_sets(self, usage, species, items, moves, saved):
         for name in sorted(usage, key=lambda name: -usage[name]["usage"]):
             pokemon = species.get(to_id(name))
-            # Forms like Mega Charizard aren't in the database, and a Pokémon's top entry beats its other forms.
+            # Skips forms not in the database and Pokémon already saved.
             if pokemon is None or pokemon.name in saved:
                 continue
             stats = usage[name]
@@ -70,7 +70,7 @@ class Command(BaseCommand):
             saved.add(pokemon.name)
 
 
-# "Timid:4/0/0/252/0/252" as ("timid", {"hp": 4, ...}). None if it isn't a real nature and EV spread.
+# "Timid:4/0/0/252/0/252" as a nature and EVs, or None if it's not legal.
 def read_spread(spread):
     nature, _, numbers = spread.partition(":")
     values = [int(value) for value in numbers.split("/") if value.isdigit()]
