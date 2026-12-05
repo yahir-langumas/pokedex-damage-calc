@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from .damage_calculator import ALL_SPREAD_MOVES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator
 from .forms import ENEMY, ITEMS, MOVE_SLOTS, SCREENS, STAT_KEYS, STAT_LABELS, TEAM_SIZE, DamageCalcForm, DoublesForm, TeamForm, learnable_moves, pretty, slug, team_slots
-from .models import Moves, Species
+from .models import CommonSet, Moves, Species
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_IV, NATURES, calculate_stats
 
 
@@ -83,9 +83,25 @@ def team_query(request, form_class):
 # The same form from any query, like the home page's example battle.
 def form_from_query(query, form_class):
     names = [f"{field}_{slot}" for slot in form_class.YOUR_SLOTS + form_class.ENEMY_SLOTS for field in ("pokemon", "item", *[f"move{move}" for move in range(1, MOVE_SLOTS + 1)])]
-    form = form_class(display_names(form_class.with_defaults(query), names))
+    data = form_class.with_defaults(query)
+    # A slot with a new Pokémon sends fill=<slot> to get the Pokémon's most common set.
+    fill = query.get("fill")
+    if fill in form_class.YOUR_SLOTS + form_class.ENEMY_SLOTS:
+        data.update(common_set_fields(data.get(f"pokemon_{fill}"), fill))
+    form = form_class(display_names(data, names))
     form.is_valid()
     return form
+
+
+# A Pokémon's most common set as one slot's form fields, like {"item_1": "choice-specs", "ev_spa_1": 252}. Empty if it has no set.
+def common_set_fields(name, slot):
+    common = CommonSet.objects.filter(name=slug(name)).first()
+    if common is None:
+        return {}
+    fields = {f"ability_{slot}": common.ability, f"item_{slot}": common.item, f"nature_{slot}": common.nature}
+    fields.update({f"ev_{key}_{slot}": common.evs[key] for key in STAT_KEYS})
+    fields.update({f"move{number}_{slot}": move for number, move in enumerate(common.moves, 1)})
+    return fields
 
 
 # The matchup grid for the team builder. It loads on its own after the page, since it runs a damage calc for every pair of Pokémon.
@@ -358,12 +374,14 @@ def damage_calculator(request):
     return render(request, "damage_calculator.html", context)
 
 
-# A Pokémon's abilities and damaging moves. The calc page uses this to fill in the dropdowns when a Pokémon is picked.
+# A Pokémon's abilities, damaging moves and most common set. The calc page uses this to fill in the side when a Pokémon is picked.
 def pokemon_options(request, name):
     species = get_object_or_404(Species, name=name.strip().lower())
     abilities = [{"name": ability, "label": pretty(ability)} for ability in species.abilities]
     moves = [{"name": move.name, "label": pretty(move.name)} for move in damaging_moves(species)]
-    return JsonResponse({"name": species.name, "abilities": abilities, "moves": moves})
+    common = CommonSet.objects.filter(name=species.name).first()
+    common_set = {"ability": common.ability, "item": common.item, "nature": common.nature, "evs": common.evs, "moves": common.moves} if common else None
+    return JsonResponse({"name": species.name, "abilities": abilities, "moves": moves, "set": common_set})
 
 
 # The damaging moves a Pokémon can learn, sorted by name. Falls back to every damaging move if it has none, like Ditto, which copies the foe's moves.

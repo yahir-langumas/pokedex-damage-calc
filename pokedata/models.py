@@ -45,3 +45,14 @@ class Type(models.Model):
     type_data = models.JSONField()
     def __str__(self):
         return self.name
+
+# A Pokémon's most used set on Showdown, from Smogon's monthly usage stats.
+class CommonSet(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    ability = models.CharField(max_length=100)
+    item = models.CharField(max_length=100, blank=True)
+    nature = models.CharField(max_length=20)
+    evs = models.JSONField()
+    moves = models.JSONField()
+    def __str__(self):
+        return self.name

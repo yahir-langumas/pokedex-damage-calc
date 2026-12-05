@@ -1,0 +1,9 @@
+{# The common sets switch. When it's on, picking a Pokémon fills in its most used set. Turn it off to type in your own. The choice is remembered in this browser. #}
+<label class="check" title="Fill in a Pokémon's most used set from Smogon's usage stats when you pick it"><input type="checkbox" id="common-sets" checked> Fill in common sets</label>
+<script>
+  (function () {
+    const box = document.getElementById("common-sets");
+    box.checked = localStorage.getItem("commonSets") !== "off";
+    box.addEventListener("change", function () { localStorage.setItem("commonSets", box.checked ? "on" : "off"); });
+  })();
+</script>

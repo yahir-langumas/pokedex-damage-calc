@@ -52,6 +52,7 @@
     <h1>Damage Calculator</h1>
     <div class="page-tools">
       <span class="page-meta">Gen 9 singles · Level 50 by default</span>
+      {% include "common_sets_toggle.html" %}
       <a class="btn btn-secondary" href="{% url 'damage_calculator' %}?empty=1">Reset</a>
     </div>
   </div>
@@ -205,7 +206,18 @@
       if (options.some(function (option) { return option.name === current; })) select.value = current;
     }
 
-    // Loads a Pokémon's abilities (and moves for the attacker), then recalculates.
+    // Fills in a side with the Pokémon's most common set from Smogon's usage stats. The attacker uses the set's first move it has in the dropdown.
+    function fillSet(side, set) {
+      document.getElementById("id_" + side + "_ability").value = set.ability;
+      document.getElementById("id_" + side + "_item").value = pretty(set.item);
+      document.getElementById("id_" + side + "_nature").value = set.nature;
+      Object.keys(set.evs).forEach(function (key) { document.getElementById("id_" + side + "_ev_" + key).value = set.evs[key]; });
+      const select = document.getElementById("id_move");
+      const move = set.moves.find(function (name) { return Array.from(select.options).some(function (option) { return option.value === name; }); });
+      if (side === "attacker" && move) select.value = move;
+    }
+
+    // Loads a Pokémon's abilities (and moves for the attacker) and its common set, then recalculates.
     async function loadPokemon(side) {
       const name = slug(document.getElementById("id_" + side + "_pokemon").value);
       if (pokemonNames.has(name)) {
@@ -214,6 +226,7 @@
           const data = await response.json();
           fillSelect(document.getElementById("id_" + side + "_ability"), data.abilities);
           if (side === "attacker") fillSelect(document.getElementById("id_move"), data.moves);
+          if (data.set && document.getElementById("common-sets").checked) fillSet(side, data.set);
         }
       }
       recalculate();
