@@ -6,7 +6,7 @@ A Pokémon damage calculator built with Django. Pick an attacker, a defender and
 
 **[Try the live site](https://pokecalc.0fq2cg9mvkzy8.us-east-2.cs.amazonlightsail.com/)**
 
-![Typing "Life Orb Garchomp Earthquake on Kingambit" into Quick calc opens the calculator filled in, then a critical hit and a new defender are picked](docs/images/damage-calculator.gif)
+![The home page, with Flutter Mane's Dazzling Gleam hitting Chien-Pao and Rillaboom](docs/images/home.png)
 
 ## About
 
@@ -24,13 +24,13 @@ The damage formula follows [Smogon's open-source damage calculator](https://gith
 
 ## Screenshots
 
-**Damage calculator:** Life Orb Garchomp's Earthquake against Kingambit, typed into Quick calc.
+**Damage calculator:** Life Orb Garchomp's Earthquake against Kingambit.
 
-![The damage calculator with "Life Orb Garchomp Earthquake on Kingambit" typed into Quick calc, showing a 56.2% chance to OHKO](docs/images/damage-calculator.png)
+![The damage calculator showing Life Orb Garchomp's Earthquake against Kingambit, a 56.2% chance to OHKO](docs/images/damage-calculator.png)
 
-**Home page:** a live doubles calc, with Flutter Mane's Dazzling Gleam hitting both foes.
+**Quick calc:** typing the battle opens the calculator filled in, then a critical hit and a new defender are picked.
 
-![The home page, with Flutter Mane's Dazzling Gleam hitting Chien-Pao and Rillaboom](docs/images/home.png)
+![Typing "Life Orb Garchomp Earthquake on Kingambit" into Quick calc opens the calculator filled in, then a critical hit and a new defender are picked](docs/images/damage-calculator.gif)
 
 **Doubles calculator:** Groudon and Rayquaza against Bronzong and Kyogre.
 
