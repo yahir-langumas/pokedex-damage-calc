@@ -18,6 +18,7 @@ The damage formula is based on [Smogon's open-source damage calculator](https://
 - **Damage engine:** the Gen 9 formula with all 314 abilities and 218 held items, including multi-hit moves, moves whose power changes, and battle forms.
 - **Team builder:** build your team and an enemy team of up to six, with full sets and real stats. Both teams are saved in the link.
 - **Team matchups:** a grid of each Pokémon's best hit on each enemy and its best hit back, linking to that calc.
+- **Quick calc:** type a battle like "Flutter Mane Moonblast on Kingambit" and the calculator opens filled in. An AI (Gemini, Claude or OpenAI, whichever has a key) turns the sentence into inputs, every name, move, item and ability is checked against the database, and the damage engine does the math. Anything you don't say comes from the common sets.
 - **Common sets:** picking a Pokémon fills in its most used ability, item, nature, EVs, and moves from Smogon's monthly usage stats, in every calculator and the team builder. Running your own set? Turn off **Fill in common sets** and picking a Pokémon leaves your set alone.
 - **Doubles calculator:** every hit in a 2v2 battle, with spread moves, Intimidate, Helping Hand, doubles screens, and allies' abilities like Friend Guard.
 - **Pokédex and moves:** search all 1,025 Pokémon, with links to Bulbapedia, Smogon, and Limitless VGC, plus every move's stats.
@@ -47,6 +48,7 @@ The damage formula is based on [Smogon's open-source damage calculator](https://
 ## Tech Stack
 
 - **Backend:** Django (Python) with SQLite, and [PokeAPI](https://pokeapi.co/) data loaded with `requests`
+- **AI:** [Gemini](https://aistudio.google.com/), the [Claude API](https://platform.claude.com/) and the [OpenAI API](https://platform.openai.com/), all with structured JSON output, for Quick calc. It tries them in that order and moves on when one fails.
 - **Frontend:** server-rendered HTML/CSS and vanilla JavaScript, with no frontend framework
 - **Testing & CI:** Django's test framework, with GitHub Actions running the tests, Ruff, and a coverage report on every push and pull request
 - **Deployment:** Docker (Gunicorn + WhiteNoise) on AWS Lightsail Containers
@@ -66,7 +68,7 @@ python manage.py loaddata pokedata
 python manage.py runserver
 ```
 
-Then visit `http://127.0.0.1:8000/`. To refresh the data from PokeAPI instead of the saved copy, run `import_types`, `import_moves`, `import_species`, and `import_learnset` with `python manage.py` (this takes a while). Then run `import_sets` to get last month's common sets from Smogon, or `import_sets --month 2026-11` for a given month.
+Then visit `http://127.0.0.1:8000/`. Quick calc only shows up with an AI key: set any of `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (in `.env` for Docker) before `runserver`. Gemini has a free tier. To refresh the data from PokeAPI instead of the saved copy, run `import_types`, `import_moves`, `import_species`, and `import_learnset` with `python manage.py` (this takes a while). Then run `import_sets` to get last month's common sets from Smogon, or `import_sets --month 2026-11` for a given month.
 
 ## Running Tests
 
@@ -74,7 +76,9 @@ Then visit `http://127.0.0.1:8000/`. To refresh the data from PokeAPI instead of
 python manage.py test
 ```
 
-With `DJANGO_DEBUG` set, this runs 484 tests covering the damage engine, the calculator, team builder, matchup and doubles pages, common sets, and the PokeAPI and Smogon imports (with both faked). Full damage results are checked roll for roll against Smogon's calculator.
+With `DJANGO_DEBUG` set, this runs 525 tests covering the damage engine, the calculator, team builder, matchup and doubles pages, common sets, Quick calc, and the PokeAPI and Smogon imports (with every AI, PokeAPI and Smogon faked).
+
+To check Quick calc against a real AI, run `python manage.py evaluate_quick_calc`. It runs 51 typed battles and prints how many came out right. Each run costs a few cents, or nothing on Gemini's free tier. Full damage results are checked roll for roll against Smogon's calculator.
 
 ## Credits & Attribution
 

@@ -10,4 +10,5 @@ urlpatterns = [
     path('damage-calculator/', views.damage_calculator, name='damage_calculator'),
     path('damage-calculator/pokemon/<str:name>/', views.pokemon_options, name='pokemon_options'),
     path('doubles-calculator/', views.doubles_calculator, name='doubles_calculator'),
+    path('quick-calc/', views.quick_calc, name='quick_calc'),
 ]

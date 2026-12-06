@@ -1,15 +1,20 @@
 import importlib
+import json
 import re
+from urllib.parse import parse_qsl, urlsplit
+import anthropic
+import httpx2
 from unittest.mock import Mock, patch
 import requests
 from django.core.management import CommandError, call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import clear_url_caches, reverse
 import config.urls
 from pokedata.models import CommonSet, Learnset, Moves, Species, Type
 from pokedata.damage_calculator import DamageCalculator, apply_stage, chain_modifiers, damage_rolls, ko_chance_text, modifier_from, poke_round, to_4096
-from pokedata.stats import calculate_stats, make_build
+from pokedata.stats import DEFAULT_NATURE, calculate_stats, make_build
 from pokedata.forms import ITEMS, learnable_moves, pretty, slug
+from pokedata.quick_calc import BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, OPENAI_MODEL, UNREADABLE, QuickCalcError, build_link, read_battle
 
 # Builds a DamageCalculator from Pokémon and move names.
 def make_calc(attacker, defender, move, attacker_ability=None, defender_ability=None, attacker_item=None, defender_item=None, weather=None, attacker_build=None, defender_build=None):
@@ -3262,4 +3267,332 @@ class CommonSetPageTests(TestCase):
             self.assertIn(common.item, ITEMS + [""], common.name)
             self.assertLessEqual(sum(common.evs.values()), 510, common.name)
             self.assertLessEqual(set(common.moves), set(learnable_moves(species).values_list("name", flat=True)) or set(common.moves), common.name)
+
+
+# One Pokémon the way Claude sends it back.
+def said(name, item="", ability="", nature="", moves=()):
+    return {"name": name, "item": item, "ability": ability, "nature": nature, "moves": list(moves)}
+
+
+# A whole battle the way Claude sends it back.
+def battle(yours, enemy, attacker="", move="", target="", format="singles"):
+    return {"format": format, "yours": yours, "enemy": enemy, "attacker": attacker, "move": move, "target": target}
+
+
+# A link's page and its params.
+def link_parts(url):
+    parts = urlsplit(url)
+    return parts.path, dict(parse_qsl(parts.query, keep_blank_values=True))
+
+
+# Fakes the Claude client so it replies with the battle as JSON.
+def fake_claude(reply=None, stop_reason="end_turn"):
+    client = Mock()
+    client.messages.create.return_value = Mock(stop_reason=stop_reason, content=[Mock(type="text", text=json.dumps(reply))])
+    return patch("pokedata.quick_calc.anthropic.Anthropic", return_value=client)
+
+
+class QuickCalcCheckTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # Fixed sets, so new usage stats don't break the tests.
+    @classmethod
+    def setUpTestData(cls):
+        CommonSet.objects.all().delete()
+        CommonSet.objects.create(name="garchomp", ability="rough-skin", item="life-orb", nature="jolly", evs={"hp": 4, "atk": 252, "spe": 252},
+                                 moves=["protect", "earthquake", "dragon-claw", "rock-slide"])
+        CommonSet.objects.create(name="kingambit", ability="defiant", item="black-glasses", nature="adamant", evs={"hp": 252, "atk": 252},
+                                 moves=["kowtow-cleave", "iron-head", "protect"])
+
+    # Builds the link and splits it up.
+    def build(self, *args, **kwargs):
+        return link_parts(build_link(battle(*args, **kwargs)))
+
+    # The message for a battle that doesn't check out.
+    def problem(self, *args, **kwargs):
+        with self.assertRaises(QuickCalcError) as caught:
+            build_link(battle(*args, **kwargs))
+        return str(caught.exception)
+
+    # A singles battle opens the damage calculator with both Pokémon and the move.
+    def test_singles_link(self):
+        path, params = self.build([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake")
+        self.assertEqual(path, reverse("damage_calculator"))
+        self.assertEqual((params["attacker_pokemon"], params["defender_pokemon"], params["move"]), ("garchomp", "kingambit", "earthquake"))
+
+    # Anything not said comes from the common set.
+    def test_common_set_fills_gaps(self):
+        params = self.build([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake")[1]
+        self.assertEqual((params["attacker_item"], params["attacker_nature"], params["attacker_ev_atk"]), ("life-orb", "jolly", "252"))
+        self.assertEqual((params["defender_ability"], params["defender_ev_hp"]), ("defiant", "252"))
+
+    # What the user said beats the common set.
+    def test_said_beats_set(self):
+        params = self.build([said("Garchomp", item="Choice Band", nature="Adamant")], [said("Kingambit", ability="Supreme Overlord")], "Garchomp", "Earthquake")[1]
+        self.assertEqual((params["attacker_item"], params["attacker_nature"], params["defender_ability"]), ("choice-band", "adamant", "supreme-overlord"))
+
+    # Misspelled names still match, like "Garchmop" and "Chien Pow".
+    def test_fuzzy_names(self):
+        params = self.build([said("Garchmop")], [said("Chien Pow")], "Garchmop", "Earthquake")[1]
+        self.assertEqual((params["attacker_pokemon"], params["defender_pokemon"]), ("garchomp", "chien-pao"))
+
+    # "Urshifu" means the default form.
+    def test_default_form(self):
+        self.assertEqual(self.build([said("Garchomp")], [said("Urshifu")], "Garchomp", "Earthquake")[1]["defender_pokemon"], "urshifu-single-strike")
+
+    # An unknown Pokémon is an error.
+    def test_unknown_pokemon(self):
+        self.assertEqual(self.problem([said("Garchomp")], [said("Bobmon")], "Garchomp", "Earthquake"), 'Couldn\'t find a Pokémon called "Bobmon".')
+
+    # A misspelled item matches, and a made-up one is an error.
+    def test_items(self):
+        self.assertEqual(self.build([said("Garchomp", item="Choice Specks")], [said("Kingambit")], move="Earthquake")[1]["attacker_item"], "choice-specs")
+        self.assertIn('Couldn\'t find an item called "Magic Rock".', self.problem([said("Garchomp", item="Magic Rock")], [said("Kingambit")], move="Earthquake"))
+
+    # An ability the Pokémon can't have is an error.
+    def test_wrong_ability(self):
+        self.assertEqual(self.problem([said("Garchomp", ability="Levitate")], [said("Kingambit")], move="Earthquake"), "Garchomp can't have Levitate.")
+
+    # A nature that doesn't exist is an error.
+    def test_bad_nature(self):
+        self.assertEqual(self.problem([said("Garchomp", nature="Angry")], [said("Kingambit")], move="Earthquake"), '"Angry" isn\'t a nature.')
+
+    # A move the Pokémon can't learn is an error.
+    def test_unlearnable_move(self):
+        self.assertEqual(self.problem([said("Garchomp")], [said("Kingambit")], "Garchomp", "Moonblast"), "Garchomp can't learn Moonblast.")
+
+    # Every problem shows up in one message.
+    def test_problems_together(self):
+        message = self.problem([said("Garchomp", item="Magic Rock")], [said("Bobmon")], "Garchomp", "Earthquake")
+        self.assertIn("Magic Rock", message)
+        self.assertIn("Bobmon", message)
+
+    # Without a move, it uses the set's first damaging move.
+    def test_first_damaging_move(self):
+        self.assertEqual(self.build([said("Garchomp")], [said("Kingambit")])[1]["move"], "earthquake")
+
+    # With no move named and none in a set, it asks which move.
+    def test_no_move(self):
+        self.assertEqual(self.problem([said("Snorlax")], [said("Kingambit")]), "Which move does Snorlax use?")
+
+    # No common set gives its first ability and the default nature.
+    def test_no_common_set(self):
+        params = self.build([said("Snorlax")], [said("Kingambit")], move="Body Slam")[1]
+        self.assertEqual((params["attacker_ability"], params["attacker_nature"], params["attacker_item"]), ("immunity", DEFAULT_NATURE, ""))
+
+    # Both sides need a Pokémon.
+    def test_needs_both_sides(self):
+        self.assertEqual(self.problem([said("Garchomp")], [], move="Earthquake"), "Name at least one Pokémon on each side.")
+
+    # An attacker on the enemy side swaps the sides.
+    def test_attacker_side_swapped(self):
+        params = self.build([said("Kingambit")], [said("Garchomp")], "Garchomp", "Earthquake")[1]
+        self.assertEqual((params["attacker_pokemon"], params["defender_pokemon"]), ("garchomp", "kingambit"))
+
+    # The target picks which enemy gets hit.
+    def test_target(self):
+        params = self.build([said("Garchomp")], [said("Kingambit"), said("Rillaboom")], "Garchomp", "Earthquake", "Rillaboom")[1]
+        self.assertEqual(params["defender_pokemon"], "rillaboom")
+
+    # Doubles opens the doubles calc with two Pokémon a side.
+    def test_doubles_link(self):
+        path, params = self.build([said("Flutter Mane"), said("Chien-Pao"), said("Snorlax")], [said("Rillaboom"), said("Kingambit")], format="doubles")
+        self.assertEqual(path, reverse("doubles_calculator"))
+        self.assertEqual([params.get(f"pokemon_{slot}") for slot in ("1", "2", "e1", "e2")], ["flutter-mane", "chien-pao", "rillaboom", "kingambit"])
+        self.assertNotIn("snorlax", params.values())
+
+    # The attacker's named move goes first.
+    def test_doubles_move_first(self):
+        params = self.build([said("Garchomp")], [said("Kingambit")], "Garchomp", "Rock Slide", format="doubles")[1]
+        self.assertEqual([params[f"move{number}_1"] for number in range(1, 5)], ["rock-slide", "protect", "earthquake", "dragon-claw"])
+
+    # A second-slot attacker moves to slot 1.
+    def test_doubles_attacker_first(self):
+        params = self.build([said("Pelipper"), said("Archaludon")], [said("Kingambit")], "Archaludon", "Electro Shot", format="doubles")[1]
+        self.assertEqual((params["pokemon_1"], params["pokemon_2"], params["move1_1"]), ("archaludon", "pelipper", "electro-shot"))
+
+    # Said moves go before the set's moves.
+    def test_said_moves_first(self):
+        params = self.build([said("Garchomp", moves=["Swords Dance"])], [said("Kingambit")], format="doubles")[1]
+        self.assertEqual([params[f"move{number}_1"] for number in range(1, 5)], ["swords-dance", "protect", "earthquake", "dragon-claw"])
+
+    # The doubles link fills in the common set's items and EVs.
+    def test_doubles_common_set(self):
+        params = self.build([said("Garchomp")], [said("Kingambit")], format="doubles")[1]
+        self.assertEqual((params["item_1"], params["ev_spe_1"], params["item_e1"]), ("life-orb", "252", "black-glasses"))
+
+
+@override_settings(QUICK_CALC_KEYS={"anthropic": "test-key"})
+class QuickCalcClaudeTests(TestCase):
+
+    # It asks Claude Haiku 5.5 with the text, a JSON schema and low effort.
+    def test_request(self):
+        with fake_claude(battle([], [])) as client:
+            read_battle("Garchomp Earthquake on Kingambit")
+        request = client.return_value.messages.create.call_args.kwargs
+        self.assertEqual((request["model"], CLAUDE_MODEL), ("claude-haiku-5-5", "claude-haiku-5-5"))
+        self.assertEqual(request["messages"], [{"role": "user", "content": "Garchomp Earthquake on Kingambit"}])
+        self.assertEqual((request["output_config"]["effort"], request["output_config"]["format"]["type"]), ("low", "json_schema"))
+
+    # Claude's JSON comes back as a dict.
+    def test_reply(self):
+        reply = battle([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake")
+        with fake_claude(reply):
+            self.assertEqual(read_battle("Garchomp Earthquake on Kingambit"), reply)
+
+    # A refusal or a cut-off reply is an error.
+    def test_bad_stop(self):
+        for stop_reason in ("refusal", "max_tokens"):
+            with fake_claude(stop_reason=stop_reason), self.assertRaises(QuickCalcError):
+                read_battle("Garchomp Earthquake on Kingambit")
+
+    # API errors turn into messages the user can read.
+    def test_api_errors(self):
+        request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+        for error, message in ((anthropic.RateLimitError("busy", response=httpx2.Response(429, request=request), body=None), "Quick calc is busy. Try again in a minute."),
+                               (anthropic.APIConnectionError(request=request), "Quick calc isn't working right now. Try again later.")):
+            with patch("pokedata.quick_calc.anthropic.Anthropic") as client:
+                client.return_value.messages.create.side_effect = error
+                with self.assertRaises(QuickCalcError) as caught:
+                    read_battle("Garchomp Earthquake on Kingambit")
+            self.assertEqual(str(caught.exception), message)
+
+
+# A fake HTTP reply from Gemini or OpenAI.
+def fake_post(status=200, reply=None):
+    return Mock(status_code=status, ok=status < 400, json=Mock(return_value=reply))
+
+
+# Gemini's reply with the given JSON text.
+def gemini_reply(text, finish="STOP"):
+    return {"candidates": [{"finishReason": finish, "content": {"parts": [{"text": text}]}}]}
+
+
+# OpenAI's reply with the given JSON text.
+def openai_reply(text, finish="stop", refusal=None):
+    return {"choices": [{"finish_reason": finish, "message": {"content": text, "refusal": refusal}}]}
+
+
+class QuickCalcProviderTests(TestCase):
+    TEXT = "Garchomp Earthquake on Kingambit"
+    REPLY = battle([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake")
+
+    # Reads the text with the given keys and a faked requests.post.
+    def read(self, keys, post):
+        with override_settings(QUICK_CALC_KEYS=keys), patch("pokedata.quick_calc.requests.post", **post) as fake:
+            return read_battle(self.TEXT), fake
+
+    # Gemini gets the text, the system prompt and the JSON schema.
+    def test_gemini_request(self):
+        _, post = self.read({"gemini": "g-key"}, {"return_value": fake_post(reply=gemini_reply(json.dumps(self.REPLY)))})
+        url, kwargs = post.call_args.args[0], post.call_args.kwargs
+        self.assertIn(f"models/{GEMINI_MODEL}:generateContent", url)
+        self.assertEqual(kwargs["headers"], {"x-goog-api-key": "g-key"})
+        self.assertEqual(kwargs["json"]["contents"][0]["parts"][0]["text"], self.TEXT)
+        self.assertEqual(kwargs["json"]["generationConfig"]["responseMimeType"], "application/json")
+
+    # Gemini's JSON comes back as a dict.
+    def test_gemini_reply(self):
+        result, _ = self.read({"gemini": "g-key"}, {"return_value": fake_post(reply=gemini_reply(json.dumps(self.REPLY)))})
+        self.assertEqual(result, self.REPLY)
+
+    # A Gemini reply cut off or blocked is an error.
+    def test_gemini_bad_finish(self):
+        for reply in (gemini_reply("{", "MAX_TOKENS"), {"candidates": []}):
+            with self.assertRaises(QuickCalcError) as caught:
+                self.read({"gemini": "g-key"}, {"return_value": fake_post(reply=reply)})
+            self.assertEqual(str(caught.exception), UNREADABLE)
+
+    # OpenAI gets the model, a bearer key and a strict JSON schema.
+    def test_openai_request(self):
+        _, post = self.read({"openai": "o-key"}, {"return_value": fake_post(reply=openai_reply(json.dumps(self.REPLY)))})
+        kwargs = post.call_args.kwargs
+        self.assertEqual(kwargs["headers"], {"Authorization": "Bearer o-key"})
+        self.assertEqual(kwargs["json"]["model"], OPENAI_MODEL)
+        self.assertTrue(kwargs["json"]["response_format"]["json_schema"]["strict"])
+
+    # OpenAI's JSON comes back as a dict.
+    def test_openai_reply(self):
+        result, _ = self.read({"openai": "o-key"}, {"return_value": fake_post(reply=openai_reply(json.dumps(self.REPLY)))})
+        self.assertEqual(result, self.REPLY)
+
+    # An OpenAI refusal or cut-off reply is an error.
+    def test_openai_bad_finish(self):
+        for reply in (openai_reply("{", "length"), openai_reply(None, refusal="No.")):
+            with self.assertRaises(QuickCalcError):
+                self.read({"openai": "o-key"}, {"return_value": fake_post(reply=reply)})
+
+    # A 429 means busy and other errors mean down.
+    def test_http_errors(self):
+        for post, message in (({"return_value": fake_post(429)}, BUSY), ({"return_value": fake_post(500)}, DOWN),
+                              ({"side_effect": requests.ConnectionError()}, DOWN)):
+            with self.assertRaises(QuickCalcError) as caught:
+                self.read({"gemini": "g-key"}, post)
+            self.assertEqual(str(caught.exception), message)
+
+    # Broken JSON is an error the user can read.
+    def test_bad_json(self):
+        with self.assertRaises(QuickCalcError) as caught:
+            self.read({"gemini": "g-key"}, {"return_value": fake_post(reply=gemini_reply("not json"))})
+        self.assertEqual(str(caught.exception), UNREADABLE)
+
+    # When one AI fails, the next one with a key answers.
+    def test_fallback(self):
+        replies = [fake_post(429), fake_post(reply=openai_reply(json.dumps(self.REPLY)))]
+        result, post = self.read({"gemini": "g-key", "anthropic": "", "openai": "o-key"}, {"side_effect": replies})
+        self.assertEqual(result, self.REPLY)
+        self.assertEqual(post.call_count, 2)
+
+    # AIs without a key are skipped.
+    def test_skips_missing_keys(self):
+        _, post = self.read({"gemini": "", "anthropic": "", "openai": "o-key"}, {"return_value": fake_post(reply=openai_reply(json.dumps(self.REPLY)))})
+        self.assertEqual(post.call_count, 1)
+        self.assertIn("openai.com", post.call_args.args[0])
+
+
+@override_settings(QUICK_CALC_KEYS={"anthropic": "test-key"})
+class QuickCalcPageTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # Sends text to the Quick calc endpoint.
+    def post(self, text):
+        return self.client.post(reverse("quick_calc"), {"text": text})
+
+    # Without an API key, the box is hidden and the endpoint is a 404.
+    @override_settings(QUICK_CALC=False)
+    def test_off_without_key(self):
+        for page in ("damage_calculator", "doubles_calculator"):
+            self.assertNotContains(self.client.get(reverse(page)), 'id="quick-calc"')
+        self.assertEqual(self.post("Garchomp Earthquake on Kingambit").status_code, 404)
+
+    # With a key, the box is right under the title.
+    @override_settings(QUICK_CALC=True)
+    def test_box_under_title(self):
+        for page, form in (("damage_calculator", "calc-form"), ("doubles_calculator", "team-form")):
+            html = self.client.get(reverse(page)).content.decode()
+            self.assertLess(html.index("</h1>"), html.index('id="quick-calc"'))
+            self.assertLess(html.index('id="quick-calc"'), html.index(f'id="{form}"'))
+
+    # The endpoint returns the calc link.
+    @override_settings(QUICK_CALC=True)
+    def test_returns_link(self):
+        with fake_claude(battle([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake")):
+            url = self.post("Garchomp Earthquake on Kingambit").json()["url"]
+        self.assertEqual(link_parts(url)[1]["move"], "earthquake")
+
+    # Problems come back as a 400 with the message.
+    @override_settings(QUICK_CALC=True)
+    def test_returns_problem(self):
+        with fake_claude(battle([said("Garchomp")], [said("Bobmon")], "Garchomp", "Earthquake")):
+            response = self.post("Garchomp Earthquake on Bobmon")
+        self.assertEqual((response.status_code, response.json()["error"]), (400, 'Couldn\'t find a Pokémon called "Bobmon".'))
+
+    # Empty or too-long text never reaches Claude.
+    @override_settings(QUICK_CALC=True)
+    def test_text_limits(self):
+        with fake_claude() as client:
+            self.assertEqual(self.post("").status_code, 400)
+            self.assertEqual(self.post("a" * 301).status_code, 400)
+        client.assert_not_called()
+        self.assertEqual(self.client.get(reverse("quick_calc")).status_code, 405)
 

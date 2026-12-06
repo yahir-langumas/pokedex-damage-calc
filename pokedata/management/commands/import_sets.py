@@ -1,9 +1,8 @@
-import re
 from datetime import date, timedelta
 import requests
 from django.core.management.base import BaseCommand, CommandError
-from pokedata.forms import ITEMS, STAT_KEYS, learnable_moves
-from pokedata.models import CommonSet, Moves, Species
+from pokedata.forms import ITEMS, STAT_KEYS, learnable_moves, species_ids, to_id
+from pokedata.models import CommonSet, Moves
 from pokedata.stats import MAX_EV, NATURES
 
 # Smogon's monthly usage stats.
@@ -11,11 +10,6 @@ STATS_URL = "https://www.smogon.com/stats/{month}/chaos/{format}.json"
 # Doubles OU first, then National Dex Doubles for the rest.
 DEFAULT_FORMATS = ["gen9doublesou-1500", "gen9nationaldexdoubles-1500"]
 MAX_TOTAL_EVS = 510
-
-
-# Smogon's names, like "chienpao" for "chien-pao".
-def to_id(name):
-    return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
 # Most used first.
@@ -34,10 +28,7 @@ class Command(BaseCommand):
         # Champions uses stat points, not EVs.
         if any("champions" in name for name in options["formats"]):
             raise CommandError("Champions formats use stat points instead of EVs. Use a Scarlet/Violet format.")
-        # Plain names point at default forms, like "urshifu-single-strike".
-        species = {to_id(pokemon.name): pokemon for pokemon in Species.objects.all()}
-        for pokemon in Species.objects.all():
-            species.setdefault(to_id(pokemon.name.split("-")[0]), pokemon)
+        species = species_ids()
         items = {to_id(item): item for item in ITEMS}
         moves = {to_id(name): name for name in Moves.objects.values_list("name", flat=True)}
         saved = set()

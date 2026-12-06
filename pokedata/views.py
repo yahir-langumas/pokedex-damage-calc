@@ -1,10 +1,13 @@
 from urllib.parse import urlencode
-from django.http import JsonResponse, QueryDict
+from django.conf import settings
+from django.http import Http404, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 from .damage_calculator import ALL_SPREAD_MOVES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator
 from .forms import ENEMY, ITEMS, MOVE_SLOTS, SCREENS, STAT_KEYS, STAT_LABELS, TEAM_SIZE, DamageCalcForm, DoublesForm, TeamForm, learnable_moves, pretty, slug, team_slots
 from .models import CommonSet, Moves, Species
+from .quick_calc import MAX_LENGTH, QuickCalcError, quick_link
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_IV, NATURES, calculate_stats
 
 
@@ -215,6 +218,7 @@ def doubles_calculator(request):
         "results": doubles_results(form),
         "species_names": species_names(),
         "items": [pretty(item) for item in ITEMS],
+        "quick_calc": settings.QUICK_CALC,
     }
     return render(request, "doubles_calculator.html", context)
 
@@ -370,8 +374,23 @@ def damage_calculator(request):
         "species_names": species_names(),
         "items": [pretty(item) for item in ITEMS],
         "effectiveness": effectiveness_text(result["effectiveness"]) if result else None,
+        "quick_calc": settings.QUICK_CALC,
     }
     return render(request, "damage_calculator.html", context)
+
+
+# Turns a typed battle into a calc link. 404 without an API key.
+@require_POST
+def quick_calc(request):
+    if not settings.QUICK_CALC:
+        raise Http404
+    text = request.POST.get("text", "").strip()
+    if not text or len(text) > MAX_LENGTH:
+        return JsonResponse({"error": f"Describe a battle in {MAX_LENGTH} characters or less."}, status=400)
+    try:
+        return JsonResponse({"url": quick_link(text)})
+    except QuickCalcError as error:
+        return JsonResponse({"error": str(error)}, status=400)
 
 
 # A Pokémon's abilities, damaging moves and common set for the calc page.

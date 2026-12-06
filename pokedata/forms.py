@@ -1,3 +1,4 @@
+import re
 from django import forms
 from .damage_calculator import DamageCalculator
 from .models import Learnset, Moves, Species
@@ -67,6 +68,19 @@ def pretty(name):
 # Turns names people type back into database names, like "Choice Scarf" into "choice-scarf".
 def slug(name):
     return (name or "").strip().lower().replace(" ", "-")
+
+
+# Names without spaces or dashes, like "chienpao" for "chien-pao".
+def to_id(name):
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+# Every Pokémon by its id. Plain names point at default forms, like "urshifu" at "urshifu-single-strike".
+def species_ids():
+    species = {to_id(pokemon.name): pokemon for pokemon in Species.objects.all()}
+    for pokemon in list(species.values()):
+        species.setdefault(to_id(pokemon.name.split("-")[0]), pokemon)
+    return species
 
 
 # Labels a nature with the stats it raises and lowers, like "Adamant (+Atk, -SpA)".

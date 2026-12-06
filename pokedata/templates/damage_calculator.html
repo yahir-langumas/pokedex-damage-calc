@@ -56,6 +56,7 @@
       <a class="btn btn-secondary" href="{% url 'damage_calculator' %}?empty=1">Reset</a>
     </div>
   </div>
+  {% if quick_calc %}{% include "quick_calc_box.html" with placeholder="Garchomp Earthquake on Kingambit" %}{% endif %}
 
   <section class="card calc-card result-card" id="calc-result" data-live aria-live="polite">
     {% with errors=form.error_list %}

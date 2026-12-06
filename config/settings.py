@@ -4,6 +4,13 @@ from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Reads .env locally too. Docker passes it in, and real environment variables win.
+if (BASE_DIR / ".env").exists():
+    for line in (BASE_DIR / ".env").read_text(encoding="utf-8").splitlines():
+        name, equals, value = line.partition("=")
+        if equals and not name.strip().startswith("#"):
+            os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
+
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "False") == "True"
 
@@ -15,6 +22,9 @@ if not SECRET_KEY:
     
     SECRET_KEY = "django-insecure-local-dev-only"
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+# Quick calc tries these AIs in order and only shows up when one has a key.
+QUICK_CALC_KEYS = {provider: os.environ.get(f"{provider.upper()}_API_KEY", "") for provider in ("gemini", "anthropic", "openai")}
+QUICK_CALC = any(QUICK_CALC_KEYS.values())
 
 
 INSTALLED_APPS = [
