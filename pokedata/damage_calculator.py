@@ -512,6 +512,102 @@ ORIGIN_FORME_ITEMS = {
     "adamant-crystal": (483, "dialga-origin"), "lustrous-globe": (484, "palkia-origin"), "griseous-core": (487, "giratina-origin"),
 }
 
+# Mega Stones: the Pokémon each one works on and the Mega form it battles as. From Pokémon Showdown's data.
+MEGA_STONES = {
+    "abomasite": {"pokedex_id": 460, "name": "abomasnow-mega", "types": ["grass", "ice"], "stats": {"hp": 90, "attack": 132, "defense": 105, "special-attack": 132, "special-defense": 105, "speed": 30}, "ability": "snow-warning", "weight": 1850},
+    "absolite": {"pokedex_id": 359, "name": "absol-mega", "types": ["dark"], "stats": {"hp": 65, "attack": 150, "defense": 60, "special-attack": 115, "special-defense": 60, "speed": 115}, "ability": "magic-bounce", "weight": 490},
+    "absolite-z": {"pokedex_id": 359, "name": "absol-mega-z", "types": ["dark", "ghost"], "stats": {"hp": 65, "attack": 154, "defense": 60, "special-attack": 75, "special-defense": 60, "speed": 151}, "ability": "sharpness", "weight": 490},
+    "aerodactylite": {"pokedex_id": 142, "name": "aerodactyl-mega", "types": ["rock", "flying"], "stats": {"hp": 80, "attack": 135, "defense": 85, "special-attack": 70, "special-defense": 95, "speed": 150}, "ability": "tough-claws", "weight": 790},
+    "aggronite": {"pokedex_id": 306, "name": "aggron-mega", "types": ["steel"], "stats": {"hp": 70, "attack": 140, "defense": 230, "special-attack": 60, "special-defense": 80, "speed": 50}, "ability": "filter", "weight": 3950},
+    "alakazite": {"pokedex_id": 65, "name": "alakazam-mega", "types": ["psychic"], "stats": {"hp": 55, "attack": 50, "defense": 65, "special-attack": 175, "special-defense": 105, "speed": 150}, "ability": "trace", "weight": 480},
+    "altarianite": {"pokedex_id": 334, "name": "altaria-mega", "types": ["dragon", "fairy"], "stats": {"hp": 75, "attack": 110, "defense": 110, "special-attack": 110, "special-defense": 105, "speed": 80}, "ability": "pixilate", "weight": 206},
+    "ampharosite": {"pokedex_id": 181, "name": "ampharos-mega", "types": ["electric", "dragon"], "stats": {"hp": 90, "attack": 95, "defense": 105, "special-attack": 165, "special-defense": 110, "speed": 45}, "ability": "mold-breaker", "weight": 615},
+    "audinite": {"pokedex_id": 531, "name": "audino-mega", "types": ["normal", "fairy"], "stats": {"hp": 103, "attack": 60, "defense": 126, "special-attack": 80, "special-defense": 126, "speed": 50}, "ability": "healer", "weight": 320},
+    "banettite": {"pokedex_id": 354, "name": "banette-mega", "types": ["ghost"], "stats": {"hp": 64, "attack": 165, "defense": 75, "special-attack": 93, "special-defense": 83, "speed": 75}, "ability": "prankster", "weight": 130},
+    "barbaracite": {"pokedex_id": 689, "name": "barbaracle-mega", "types": ["rock", "fighting"], "stats": {"hp": 72, "attack": 140, "defense": 130, "special-attack": 64, "special-defense": 106, "speed": 88}, "ability": "tough-claws", "weight": 1000},
+    "baxcalibrite": {"pokedex_id": 998, "name": "baxcalibur-mega", "types": ["dragon", "ice"], "stats": {"hp": 115, "attack": 175, "defense": 117, "special-attack": 105, "special-defense": 101, "speed": 87}, "ability": "thermal-exchange", "weight": 3150},
+    "beedrillite": {"pokedex_id": 15, "name": "beedrill-mega", "types": ["bug", "poison"], "stats": {"hp": 65, "attack": 150, "defense": 40, "special-attack": 15, "special-defense": 80, "speed": 145}, "ability": "adaptability", "weight": 405},
+    "blastoisinite": {"pokedex_id": 9, "name": "blastoise-mega", "types": ["water"], "stats": {"hp": 79, "attack": 103, "defense": 120, "special-attack": 135, "special-defense": 115, "speed": 78}, "ability": "mega-launcher", "weight": 1011},
+    "blazikenite": {"pokedex_id": 257, "name": "blaziken-mega", "types": ["fire", "fighting"], "stats": {"hp": 80, "attack": 160, "defense": 80, "special-attack": 130, "special-defense": 80, "speed": 100}, "ability": "speed-boost", "weight": 520},
+    "cameruptite": {"pokedex_id": 323, "name": "camerupt-mega", "types": ["fire", "ground"], "stats": {"hp": 70, "attack": 120, "defense": 100, "special-attack": 145, "special-defense": 105, "speed": 20}, "ability": "sheer-force", "weight": 3205},
+    "chandelurite": {"pokedex_id": 609, "name": "chandelure-mega", "types": ["ghost", "fire"], "stats": {"hp": 60, "attack": 75, "defense": 110, "special-attack": 175, "special-defense": 110, "speed": 90}, "ability": "infiltrator", "weight": 696},
+    "charizardite-x": {"pokedex_id": 6, "name": "charizard-mega-x", "types": ["fire", "dragon"], "stats": {"hp": 78, "attack": 130, "defense": 111, "special-attack": 130, "special-defense": 85, "speed": 100}, "ability": "tough-claws", "weight": 1105},
+    "charizardite-y": {"pokedex_id": 6, "name": "charizard-mega-y", "types": ["fire", "flying"], "stats": {"hp": 78, "attack": 104, "defense": 78, "special-attack": 159, "special-defense": 115, "speed": 100}, "ability": "drought", "weight": 1005},
+    "chesnaughtite": {"pokedex_id": 652, "name": "chesnaught-mega", "types": ["grass", "fighting"], "stats": {"hp": 88, "attack": 137, "defense": 172, "special-attack": 74, "special-defense": 115, "speed": 44}, "ability": "bulletproof", "weight": 900},
+    "chimechite": {"pokedex_id": 358, "name": "chimecho-mega", "types": ["psychic", "steel"], "stats": {"hp": 75, "attack": 50, "defense": 110, "special-attack": 135, "special-defense": 120, "speed": 65}, "ability": "levitate", "weight": 80},
+    "clefablite": {"pokedex_id": 36, "name": "clefable-mega", "types": ["fairy", "flying"], "stats": {"hp": 95, "attack": 80, "defense": 93, "special-attack": 135, "special-defense": 110, "speed": 70}, "ability": "magic-bounce", "weight": 423},
+    "crabominite": {"pokedex_id": 740, "name": "crabominable-mega", "types": ["fighting", "ice"], "stats": {"hp": 97, "attack": 157, "defense": 122, "special-attack": 62, "special-defense": 107, "speed": 33}, "ability": "iron-fist", "weight": 2528},
+    "darkranite": {"pokedex_id": 491, "name": "darkrai-mega", "types": ["dark"], "stats": {"hp": 70, "attack": 120, "defense": 130, "special-attack": 165, "special-defense": 130, "speed": 85}, "ability": "bad-dreams", "weight": 2400},
+    "delphoxite": {"pokedex_id": 655, "name": "delphox-mega", "types": ["fire", "psychic"], "stats": {"hp": 75, "attack": 69, "defense": 72, "special-attack": 159, "special-defense": 125, "speed": 134}, "ability": "levitate", "weight": 390},
+    "diancite": {"pokedex_id": 719, "name": "diancie-mega", "types": ["rock", "fairy"], "stats": {"hp": 50, "attack": 160, "defense": 110, "special-attack": 160, "special-defense": 110, "speed": 110}, "ability": "magic-bounce", "weight": 278},
+    "dragalgite": {"pokedex_id": 691, "name": "dragalge-mega", "types": ["poison", "dragon"], "stats": {"hp": 65, "attack": 85, "defense": 105, "special-attack": 132, "special-defense": 163, "speed": 44}, "ability": "regenerator", "weight": 1003},
+    "dragoninite": {"pokedex_id": 149, "name": "dragonite-mega", "types": ["dragon", "flying"], "stats": {"hp": 91, "attack": 124, "defense": 115, "special-attack": 145, "special-defense": 125, "speed": 100}, "ability": "multiscale", "weight": 2900},
+    "drampanite": {"pokedex_id": 780, "name": "drampa-mega", "types": ["normal", "dragon"], "stats": {"hp": 78, "attack": 85, "defense": 110, "special-attack": 160, "special-defense": 116, "speed": 36}, "ability": "berserk", "weight": 2405},
+    "eelektrossite": {"pokedex_id": 604, "name": "eelektross-mega", "types": ["electric"], "stats": {"hp": 85, "attack": 145, "defense": 80, "special-attack": 135, "special-defense": 90, "speed": 80}, "ability": "eelevate", "weight": 1800},
+    "emboarite": {"pokedex_id": 500, "name": "emboar-mega", "types": ["fire", "fighting"], "stats": {"hp": 110, "attack": 148, "defense": 75, "special-attack": 110, "special-defense": 110, "speed": 75}, "ability": "mold-breaker", "weight": 1803},
+    "excadrite": {"pokedex_id": 530, "name": "excadrill-mega", "types": ["ground", "steel"], "stats": {"hp": 110, "attack": 165, "defense": 100, "special-attack": 65, "special-defense": 65, "speed": 103}, "ability": "piercing-drill", "weight": 600},
+    "falinksite": {"pokedex_id": 870, "name": "falinks-mega", "types": ["fighting"], "stats": {"hp": 65, "attack": 135, "defense": 135, "special-attack": 70, "special-defense": 65, "speed": 100}, "ability": "defiant", "weight": 990},
+    "feraligite": {"pokedex_id": 160, "name": "feraligatr-mega", "types": ["water", "dragon"], "stats": {"hp": 85, "attack": 160, "defense": 125, "special-attack": 89, "special-defense": 93, "speed": 78}, "ability": "dragonize", "weight": 1088},
+    "floettite": {"pokedex_id": 670, "name": "floette-mega", "types": ["fairy"], "stats": {"hp": 74, "attack": 85, "defense": 87, "special-attack": 155, "special-defense": 148, "speed": 102}, "ability": "fairy-aura", "weight": 1008},
+    "froslassite": {"pokedex_id": 478, "name": "froslass-mega", "types": ["ice", "ghost"], "stats": {"hp": 70, "attack": 80, "defense": 70, "special-attack": 140, "special-defense": 100, "speed": 120}, "ability": "snow-warning", "weight": 296},
+    "galladite": {"pokedex_id": 475, "name": "gallade-mega", "types": ["psychic", "fighting"], "stats": {"hp": 68, "attack": 165, "defense": 95, "special-attack": 65, "special-defense": 115, "speed": 110}, "ability": "inner-focus", "weight": 564},
+    "garchompite": {"pokedex_id": 445, "name": "garchomp-mega", "types": ["dragon", "ground"], "stats": {"hp": 108, "attack": 170, "defense": 115, "special-attack": 120, "special-defense": 95, "speed": 92}, "ability": "sand-force", "weight": 950},
+    "garchompite-z": {"pokedex_id": 445, "name": "garchomp-mega-z", "types": ["dragon"], "stats": {"hp": 108, "attack": 130, "defense": 85, "special-attack": 141, "special-defense": 85, "speed": 151}, "ability": "levitate", "weight": 990},
+    "gardevoirite": {"pokedex_id": 282, "name": "gardevoir-mega", "types": ["psychic", "fairy"], "stats": {"hp": 68, "attack": 85, "defense": 65, "special-attack": 165, "special-defense": 135, "speed": 100}, "ability": "pixilate", "weight": 484},
+    "gengarite": {"pokedex_id": 94, "name": "gengar-mega", "types": ["ghost", "poison"], "stats": {"hp": 60, "attack": 65, "defense": 80, "special-attack": 170, "special-defense": 95, "speed": 130}, "ability": "shadow-tag", "weight": 405},
+    "glalitite": {"pokedex_id": 362, "name": "glalie-mega", "types": ["ice"], "stats": {"hp": 80, "attack": 120, "defense": 80, "special-attack": 120, "special-defense": 80, "speed": 100}, "ability": "refrigerate", "weight": 3502},
+    "glimmoranite": {"pokedex_id": 970, "name": "glimmora-mega", "types": ["rock", "poison"], "stats": {"hp": 83, "attack": 90, "defense": 105, "special-attack": 150, "special-defense": 96, "speed": 101}, "ability": "adaptability", "weight": 770},
+    "golisopite": {"pokedex_id": 768, "name": "golisopod-mega", "types": ["bug", "steel"], "stats": {"hp": 75, "attack": 150, "defense": 175, "special-attack": 70, "special-defense": 120, "speed": 40}, "ability": "tough-claws", "weight": 1480},
+    "golurkite": {"pokedex_id": 623, "name": "golurk-mega", "types": ["ground", "ghost"], "stats": {"hp": 89, "attack": 159, "defense": 105, "special-attack": 70, "special-defense": 105, "speed": 55}, "ability": "unseen-fist", "weight": 3300},
+    "greninjite": {"pokedex_id": 658, "name": "greninja-mega", "types": ["water", "dark"], "stats": {"hp": 72, "attack": 125, "defense": 77, "special-attack": 133, "special-defense": 81, "speed": 142}, "ability": "protean", "weight": 400},
+    "gyaradosite": {"pokedex_id": 130, "name": "gyarados-mega", "types": ["water", "dark"], "stats": {"hp": 95, "attack": 155, "defense": 109, "special-attack": 70, "special-defense": 130, "speed": 81}, "ability": "mold-breaker", "weight": 3050},
+    "hawluchanite": {"pokedex_id": 701, "name": "hawlucha-mega", "types": ["fighting", "flying"], "stats": {"hp": 78, "attack": 137, "defense": 100, "special-attack": 74, "special-defense": 93, "speed": 118}, "ability": "no-guard", "weight": 250},
+    "heatranite": {"pokedex_id": 485, "name": "heatran-mega", "types": ["fire", "steel"], "stats": {"hp": 91, "attack": 120, "defense": 106, "special-attack": 175, "special-defense": 141, "speed": 67}, "ability": "water-compaction", "weight": 5700},
+    "heracronite": {"pokedex_id": 214, "name": "heracross-mega", "types": ["bug", "fighting"], "stats": {"hp": 80, "attack": 185, "defense": 115, "special-attack": 40, "special-defense": 105, "speed": 75}, "ability": "skill-link", "weight": 625},
+    "houndoominite": {"pokedex_id": 229, "name": "houndoom-mega", "types": ["dark", "fire"], "stats": {"hp": 75, "attack": 90, "defense": 90, "special-attack": 140, "special-defense": 90, "speed": 115}, "ability": "solar-power", "weight": 495},
+    "kangaskhanite": {"pokedex_id": 115, "name": "kangaskhan-mega", "types": ["normal"], "stats": {"hp": 105, "attack": 125, "defense": 100, "special-attack": 60, "special-defense": 100, "speed": 100}, "ability": "parental-bond", "weight": 1000},
+    "latiasite": {"pokedex_id": 380, "name": "latias-mega", "types": ["dragon", "psychic"], "stats": {"hp": 80, "attack": 100, "defense": 120, "special-attack": 140, "special-defense": 150, "speed": 110}, "ability": "levitate", "weight": 520},
+    "latiosite": {"pokedex_id": 381, "name": "latios-mega", "types": ["dragon", "psychic"], "stats": {"hp": 80, "attack": 130, "defense": 100, "special-attack": 160, "special-defense": 120, "speed": 110}, "ability": "levitate", "weight": 700},
+    "lopunnite": {"pokedex_id": 428, "name": "lopunny-mega", "types": ["normal", "fighting"], "stats": {"hp": 65, "attack": 136, "defense": 94, "special-attack": 54, "special-defense": 96, "speed": 135}, "ability": "scrappy", "weight": 283},
+    "lucarionite": {"pokedex_id": 448, "name": "lucario-mega", "types": ["fighting", "steel"], "stats": {"hp": 70, "attack": 145, "defense": 88, "special-attack": 140, "special-defense": 70, "speed": 112}, "ability": "adaptability", "weight": 575},
+    "lucarionite-z": {"pokedex_id": 448, "name": "lucario-mega-z", "types": ["fighting", "steel"], "stats": {"hp": 70, "attack": 100, "defense": 70, "special-attack": 164, "special-defense": 70, "speed": 151}, "ability": "aura-guard", "weight": 494},
+    "magearnite": {"pokedex_id": 801, "name": "magearna-mega", "types": ["steel", "fairy"], "stats": {"hp": 80, "attack": 125, "defense": 115, "special-attack": 170, "special-defense": 115, "speed": 95}, "ability": "soul-heart", "weight": 2481},
+    "malamarite": {"pokedex_id": 687, "name": "malamar-mega", "types": ["dark", "psychic"], "stats": {"hp": 86, "attack": 102, "defense": 88, "special-attack": 98, "special-defense": 120, "speed": 88}, "ability": "contrary", "weight": 698},
+    "manectite": {"pokedex_id": 310, "name": "manectric-mega", "types": ["electric"], "stats": {"hp": 70, "attack": 75, "defense": 80, "special-attack": 135, "special-defense": 80, "speed": 135}, "ability": "intimidate", "weight": 440},
+    "mawilite": {"pokedex_id": 303, "name": "mawile-mega", "types": ["steel", "fairy"], "stats": {"hp": 50, "attack": 105, "defense": 125, "special-attack": 55, "special-defense": 95, "speed": 50}, "ability": "huge-power", "weight": 235},
+    "medichamite": {"pokedex_id": 308, "name": "medicham-mega", "types": ["fighting", "psychic"], "stats": {"hp": 60, "attack": 100, "defense": 85, "special-attack": 80, "special-defense": 85, "speed": 100}, "ability": "pure-power", "weight": 315},
+    "meganiumite": {"pokedex_id": 154, "name": "meganium-mega", "types": ["grass", "fairy"], "stats": {"hp": 80, "attack": 92, "defense": 115, "special-attack": 143, "special-defense": 115, "speed": 80}, "ability": "mega-sol", "weight": 2010},
+    "meowsticite": {"pokedex_id": 678, "name": "meowstic-male-mega", "types": ["psychic"], "stats": {"hp": 74, "attack": 48, "defense": 76, "special-attack": 143, "special-defense": 101, "speed": 124}, "ability": "trace", "weight": 101},
+    "metagrossite": {"pokedex_id": 376, "name": "metagross-mega", "types": ["steel", "psychic"], "stats": {"hp": 80, "attack": 145, "defense": 150, "special-attack": 105, "special-defense": 110, "speed": 110}, "ability": "tough-claws", "weight": 9429},
+    "mewtwonite-x": {"pokedex_id": 150, "name": "mewtwo-mega-x", "types": ["psychic", "fighting"], "stats": {"hp": 106, "attack": 190, "defense": 100, "special-attack": 154, "special-defense": 100, "speed": 130}, "ability": "steadfast", "weight": 1270},
+    "mewtwonite-y": {"pokedex_id": 150, "name": "mewtwo-mega-y", "types": ["psychic"], "stats": {"hp": 106, "attack": 150, "defense": 70, "special-attack": 194, "special-defense": 120, "speed": 140}, "ability": "insomnia", "weight": 330},
+    "pidgeotite": {"pokedex_id": 18, "name": "pidgeot-mega", "types": ["normal", "flying"], "stats": {"hp": 83, "attack": 80, "defense": 80, "special-attack": 135, "special-defense": 80, "speed": 121}, "ability": "no-guard", "weight": 505},
+    "pinsirite": {"pokedex_id": 127, "name": "pinsir-mega", "types": ["bug", "flying"], "stats": {"hp": 65, "attack": 155, "defense": 120, "special-attack": 65, "special-defense": 90, "speed": 105}, "ability": "aerilate", "weight": 590},
+    "pyroarite": {"pokedex_id": 668, "name": "pyroar-mega", "types": ["fire", "normal"], "stats": {"hp": 86, "attack": 88, "defense": 92, "special-attack": 129, "special-defense": 86, "speed": 126}, "ability": "fire-mane", "weight": 933},
+    "raichunite-x": {"pokedex_id": 26, "name": "raichu-mega-x", "types": ["electric"], "stats": {"hp": 60, "attack": 135, "defense": 95, "special-attack": 90, "special-defense": 95, "speed": 110}, "ability": "electric-surge", "weight": 380},
+    "raichunite-y": {"pokedex_id": 26, "name": "raichu-mega-y", "types": ["electric"], "stats": {"hp": 60, "attack": 100, "defense": 55, "special-attack": 160, "special-defense": 80, "speed": 130}, "ability": "no-guard", "weight": 260},
+    "sablenite": {"pokedex_id": 302, "name": "sableye-mega", "types": ["dark", "ghost"], "stats": {"hp": 50, "attack": 85, "defense": 125, "special-attack": 85, "special-defense": 115, "speed": 20}, "ability": "magic-bounce", "weight": 1610},
+    "salamencite": {"pokedex_id": 373, "name": "salamence-mega", "types": ["dragon", "flying"], "stats": {"hp": 95, "attack": 145, "defense": 130, "special-attack": 120, "special-defense": 90, "speed": 120}, "ability": "aerilate", "weight": 1126},
+    "sceptilite": {"pokedex_id": 254, "name": "sceptile-mega", "types": ["grass", "dragon"], "stats": {"hp": 70, "attack": 110, "defense": 75, "special-attack": 145, "special-defense": 85, "speed": 145}, "ability": "lightning-rod", "weight": 552},
+    "scizorite": {"pokedex_id": 212, "name": "scizor-mega", "types": ["bug", "steel"], "stats": {"hp": 70, "attack": 150, "defense": 140, "special-attack": 65, "special-defense": 100, "speed": 75}, "ability": "technician", "weight": 1250},
+    "scolipite": {"pokedex_id": 545, "name": "scolipede-mega", "types": ["bug", "poison"], "stats": {"hp": 60, "attack": 140, "defense": 149, "special-attack": 75, "special-defense": 99, "speed": 62}, "ability": "shell-armor", "weight": 2305},
+    "scovillainite": {"pokedex_id": 952, "name": "scovillain-mega", "types": ["grass", "fire"], "stats": {"hp": 65, "attack": 138, "defense": 85, "special-attack": 138, "special-defense": 85, "speed": 75}, "ability": "spicy-spray", "weight": 220},
+    "scraftinite": {"pokedex_id": 560, "name": "scrafty-mega", "types": ["dark", "fighting"], "stats": {"hp": 65, "attack": 130, "defense": 135, "special-attack": 55, "special-defense": 135, "speed": 68}, "ability": "intimidate", "weight": 310},
+    "sharpedonite": {"pokedex_id": 319, "name": "sharpedo-mega", "types": ["water", "dark"], "stats": {"hp": 70, "attack": 140, "defense": 70, "special-attack": 110, "special-defense": 65, "speed": 105}, "ability": "strong-jaw", "weight": 1303},
+    "skarmorite": {"pokedex_id": 227, "name": "skarmory-mega", "types": ["steel", "flying"], "stats": {"hp": 65, "attack": 140, "defense": 110, "special-attack": 40, "special-defense": 100, "speed": 110}, "ability": "stalwart", "weight": 404},
+    "slowbronite": {"pokedex_id": 80, "name": "slowbro-mega", "types": ["water", "psychic"], "stats": {"hp": 95, "attack": 75, "defense": 180, "special-attack": 130, "special-defense": 80, "speed": 30}, "ability": "shell-armor", "weight": 1200},
+    "staraptite": {"pokedex_id": 398, "name": "staraptor-mega", "types": ["fighting", "flying"], "stats": {"hp": 85, "attack": 140, "defense": 100, "special-attack": 60, "special-defense": 90, "speed": 110}, "ability": "contrary", "weight": 500},
+    "starminite": {"pokedex_id": 121, "name": "starmie-mega", "types": ["water", "psychic"], "stats": {"hp": 60, "attack": 100, "defense": 105, "special-attack": 130, "special-defense": 105, "speed": 120}, "ability": "huge-power", "weight": 800},
+    "steelixite": {"pokedex_id": 208, "name": "steelix-mega", "types": ["steel", "ground"], "stats": {"hp": 75, "attack": 125, "defense": 230, "special-attack": 55, "special-defense": 95, "speed": 30}, "ability": "sand-force", "weight": 7400},
+    "swampertite": {"pokedex_id": 260, "name": "swampert-mega", "types": ["water", "ground"], "stats": {"hp": 100, "attack": 150, "defense": 110, "special-attack": 95, "special-defense": 110, "speed": 70}, "ability": "swift-swim", "weight": 1020},
+    "tatsugirinite": {"pokedex_id": 978, "name": "tatsugiri-curly-mega", "types": ["dragon", "water"], "stats": {"hp": 68, "attack": 65, "defense": 90, "special-attack": 135, "special-defense": 125, "speed": 92}, "ability": "special-order", "weight": 240},
+    "tyranitarite": {"pokedex_id": 248, "name": "tyranitar-mega", "types": ["rock", "dark"], "stats": {"hp": 100, "attack": 164, "defense": 150, "special-attack": 95, "special-defense": 120, "speed": 71}, "ability": "sand-stream", "weight": 2550},
+    "venusaurite": {"pokedex_id": 3, "name": "venusaur-mega", "types": ["grass", "poison"], "stats": {"hp": 80, "attack": 100, "defense": 123, "special-attack": 122, "special-defense": 120, "speed": 80}, "ability": "thick-fat", "weight": 1555},
+    "victreebelite": {"pokedex_id": 71, "name": "victreebel-mega", "types": ["grass", "poison"], "stats": {"hp": 80, "attack": 125, "defense": 85, "special-attack": 135, "special-defense": 95, "speed": 70}, "ability": "innards-out", "weight": 1255},
+    "zeraorite": {"pokedex_id": 807, "name": "zeraora-mega", "types": ["electric"], "stats": {"hp": 88, "attack": 157, "defense": 75, "special-attack": 147, "special-defense": 80, "speed": 153}, "ability": "volt-absorb", "weight": 445},
+    "zygardite": {"pokedex_id": 718, "name": "zygarde-mega", "types": ["dragon", "ground"], "stats": {"hp": 216, "attack": 70, "defense": 91, "special-attack": 216, "special-defense": 85, "speed": 100}, "ability": "aura-break", "weight": 6100},
+}
+
 # Ogerpon's masks: the type each one adds and the ability Ogerpon gets.
 OGERPON_MASKS = {
     "wellspring-mask": ("water", "water-absorb"), "hearthflame-mask": ("fire", "mold-breaker"), "cornerstone-mask": ("rock", "sturdy"),
@@ -573,6 +669,7 @@ FRIENDSHIP_MOVES = {"frustration", "pika-papow", "return", "veevee-volley"}
 UNREMOVABLE_ITEMS = {
     "red-orb": 383, "blue-orb": 382, "adamant-crystal": 483, "lustrous-globe": 484, "griseous-core": 487,
     "wellspring-mask": 1017, "hearthflame-mask": 1017, "cornerstone-mask": 1017,
+    **{stone: mega["pokedex_id"] for stone, mega in MEGA_STONES.items()},
 }
 
 # Pokémon that can still evolve. Eviolite only works on these.
@@ -689,13 +786,43 @@ def damage_rolls(base_damage, stab, effectiveness, burned, final_modifier):
     return rolls
 
 
+# A Pokémon holding its own Mega Stone battles as its Mega form, with the Mega's types, stats, ability and weight.
+def mega_evolve(species, item):
+    mega = MEGA_STONES.get(item)
+    if mega is None or mega["pokedex_id"] != species.pokedex_id:
+        return species
+    form = copy.copy(species)
+    form.name, form.types, form.stats, form.abilities, form.weight = mega["name"], mega["types"], mega["stats"], [mega["ability"]], mega["weight"]
+    return form
+
+
+# Items that change a Pokémon's form during the calc. Only the sprite needs to know before then.
+SPRITE_FORM_ITEMS = {
+    **ORIGIN_FORME_ITEMS, "red-orb": (383, "groudon-primal"), "blue-orb": (382, "kyogre-primal"),
+    **{mask: (1017, f"ogerpon-{mask.removesuffix('-mask')}") for mask in OGERPON_MASKS},
+}
+
+
+# The form a Pokémon battles in with its held item: its Mega, or the same Pokémon tagged with the form its sprite should show.
+def held_form(species, item):
+    form = mega_evolve(species, item)
+    pokedex_id, sprite_form = SPRITE_FORM_ITEMS.get(item, (None, ""))
+    if form is species and pokedex_id == species.pokedex_id:
+        form = copy.copy(species)
+        form.sprite_form = sprite_form
+    return form
+
+
 class DamageCalculator:
     # attacker_ability and defender_ability = the ability each Pokémon is using. If it's not given, it uses the Pokémon's first ability.
     # attacker_item and defender_item = the item each Pokémon is holding. If it's not given, the Pokémon isn't holding anything.
     # attacker_build and defender_build = each Pokémon's level, EVs, IVs and nature. Anything not given uses level 50, 0 EVs, 31 IVs and a neutral nature.
     def __init__(self, attacker: Species, defender: Species, move_type: str, move_power: int, move_name: str, status_effect_attacker: str, status_effect_defender: str, weather: str = None, terrain: str = None, attacker_ability: str = None, defender_ability: str = None, attacker_item: str = None, defender_item: str = None, attacker_build: dict = None, defender_build: dict = None):
-        self.attacker = attacker
-        self.defender = defender
+        self.attacker = mega_evolve(attacker, attacker_item)
+        self.defender = mega_evolve(defender, defender_item)
+        # A Mega always has its Mega ability.
+        attacker_ability = self.attacker.abilities[0] if self.attacker is not attacker else attacker_ability
+        defender_ability = self.defender.abilities[0] if self.defender is not defender else defender_ability
         self.move_type = move_type
         self.move_power = move_power
         self.move_name = move_name
@@ -7749,6 +7876,10 @@ class DamageCalculator:
                 hit_powers = [10, 20, 30]
             else:
                 hit_powers = [base_power] * self.damage_calc_hits()
+            # Parental Bond hits a second time for 1/4 damage. Spread moves only hit once.
+            parental_bond = len(hit_powers) == 1 and len(self.parental_bond_ability_attacker()) == 2 and not self.spread
+            if parental_bond:
+                hit_powers *= 2
             result["hits"] = len(hit_powers)
             rolls = [0] * 16
             for hit_number, hit_power in enumerate(hit_powers):
@@ -7761,6 +7892,8 @@ class DamageCalculator:
                 # Doubles: a move that hits more than one target does 75% dmg to each.
                 if self.spread:
                     base_damage = poke_round(base_damage * 3072 / 4096)
+                if parental_bond and hit_number == 1:
+                    base_damage = poke_round(base_damage * 1024 / 4096)
                 # Rain and sun boost or weaken the move. Hydro Steam gets boosted in sun instead.
                 weather_modifier = modifier_from(self.weather_move_power(), hit_power)
                 if self.move_name == "hydro-steam" and self.current_weather() == "sun" and self.held_item_attacker() != "utility-umbrella":

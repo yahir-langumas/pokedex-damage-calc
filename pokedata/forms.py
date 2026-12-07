@@ -1,6 +1,6 @@
 import re
 from django import forms
-from .damage_calculator import DamageCalculator
+from .damage_calculator import MEGA_STONES, DamageCalculator, held_form
 from .models import Learnset, Moves, Species
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_EV, MAX_IV, MAX_LEVEL, MIN_LEVEL, NATURES, make_build
 
@@ -12,8 +12,8 @@ SIDES = ("attacker", "defender")
 STAT_KEYS = {"hp": "hp", "atk": "attack", "def": "defense", "spa": "special-attack", "spd": "special-defense", "spe": "speed"}
 STAT_LABELS = {"hp": "HP", "attack": "Atk", "defense": "Def", "special-attack": "SpA", "special-defense": "SpD", "speed": "Spe"}
 
-# The 218 held items the damage calculator handles.
-ITEMS = [
+# The 310 held items the damage calculator handles, Mega Stones included.
+ITEMS = sorted([
     "ability-shield", "absorb-bulb", "adamant-crystal", "adamant-orb", "adrenaline-orb", "aguav-berry", "air-balloon", "apicot-berry", "aspear-berry",
     "assault-vest", "babiri-berry", "berry-juice", "big-root", "black-belt", "black-glasses", "black-sludge", "blue-orb", "booster-energy",
     "bright-powder", "bug-gem", "bug-memory", "burn-drive", "cell-battery", "charcoal", "charti-berry", "cheri-berry", "chesto-berry", "chilan-berry",
@@ -37,7 +37,7 @@ ITEMS = [
     "soul-dew", "spell-tag", "splash-plate", "spooky-plate", "starf-berry", "steel-gem", "steel-memory", "sticky-barb", "stone-plate", "tanga-berry",
     "thick-club", "throat-spray", "toxic-orb", "toxic-plate", "twisted-spoon", "utility-umbrella", "wacan-berry", "water-gem", "water-memory",
     "wave-incense", "weakness-policy", "wellspring-mask", "white-herb", "wide-lens", "wiki-berry", "wise-glasses", "yache-berry", "zap-plate", "zoom-lens"
-]
+] + list(MEGA_STONES))
 
 STATUS_CHOICES = [("", "Healthy"), ("burn", "Burned"), ("paralysis", "Paralyzed"), ("poison", "Poisoned"), ("badly-poison", "Badly poisoned"), ("sleep", "Asleep"), ("freeze", "Frozen")]
 WEATHER_CHOICES = [("", "None"), ("sun", "Sun"), ("rain", "Rain"), ("sandstorm", "Sandstorm"), ("snow", "Snow"), ("extreme-sun", "Extreme sun"), ("heavy-rain", "Heavy rain"), ("strong-winds", "Strong winds")]
@@ -140,15 +140,15 @@ class DamageCalcForm(forms.Form):
                 if typed:
                     self.add_error(f"{side}_pokemon", f"{typed} isn't a Pokémon.")
                 continue
-            data[f"{side}_species"] = species
-            ability = data.get(f"{side}_ability")
-            if ability and ability not in species.abilities:
-                self.add_error(f"{side}_ability", f"{pretty(species.name)} can't have {pretty(ability)}.")
             typed_item = data.get(f"{side}_item") or ""
             item = slug(typed_item)
             if item and item not in ITEMS:
                 self.add_error(f"{side}_item", f"{typed_item} isn't an item the calc knows.")
             data[f"{side}_item"] = item
+            data[f"{side}_species"] = held_form(species, item)
+            ability = data.get(f"{side}_ability")
+            if ability and ability not in species.abilities + data[f"{side}_species"].abilities:
+                self.add_error(f"{side}_ability", f"{pretty(species.name)} can't have {pretty(ability)}.")
             try:
                 data[f"{side}_build"] = make_build(self.build(side, data))
             except ValueError as error:
@@ -236,14 +236,14 @@ def learnable_moves(species):
 
 # The teams the team builder opens with: the 2016 World Championships final. Your team is Wolfe Glick's (1st, limitlessvgc.com/teams/1)
 # and the enemy team is Jonathan Evans' (2nd, limitlessvgc.com/teams/212).
-# Megas play as their regular forms since the calc doesn't have them: Gengar gets Cursed Body, and Gengarite and Manectite are left off.
+# Wolfe's Gengar holds Gengarite and Evans' Manectric holds Manectite, so they battle as Megas.
 # Blue Orb and Red Orb still make Kyogre and Groudon Primal. Left off for now: Rayquaza's Focus Sash, Raichu's Fake Out (a Pichu egg move)
 # and Hidden Power Water on Evans' Gengar and Manectric (the learnsets are from games after Hidden Power was removed). Their Hidden Power IVs stay.
 DEFAULT_TEAM = {"pokemon_1": "rayquaza", "ability_1": "air-lock", "nature_1": "jolly", "ev_hp_1": 4, "ev_atk_1": 252, "ev_spe_1": 252,
                 "move1_1": "dragon-ascent", "move2_1": "protect", "move3_1": "swords-dance", "move4_1": "extreme-speed",
                 "pokemon_2": "kyogre", "ability_2": "drizzle", "item_2": "blue-orb", "nature_2": "modest", "ev_hp_2": 204, "ev_def_2": 204, "ev_spa_2": 44, "ev_spd_2": 4, "ev_spe_2": 52,
                 "move1_2": "origin-pulse", "move2_2": "ice-beam", "move3_2": "water-spout", "move4_2": "protect",
-                "pokemon_3": "gengar", "ability_3": "cursed-body", "nature_3": "timid", "ev_hp_3": 92, "ev_def_3": 20, "ev_spa_3": 172, "ev_spd_3": 4, "ev_spe_3": 220,
+                "pokemon_3": "gengar", "ability_3": "cursed-body", "item_3": "gengarite", "nature_3": "timid", "ev_hp_3": 92, "ev_def_3": 20, "ev_spa_3": 172, "ev_spd_3": 4, "ev_spe_3": 220,
                 "move1_3": "protect", "move2_3": "taunt", "move3_3": "sludge-bomb", "move4_3": "will-o-wisp",
                 "pokemon_4": "hitmontop", "ability_4": "intimidate", "item_4": "eject-button", "nature_4": "adamant", "ev_hp_4": 252, "ev_atk_4": 132, "ev_def_4": 76, "ev_spd_4": 44, "ev_spe_4": 4,
                 "move1_4": "wide-guard", "move2_4": "fake-out", "move3_4": "close-combat", "move4_4": "feint",
@@ -259,7 +259,7 @@ DEFAULT_TEAM = {"pokemon_1": "rayquaza", "ability_1": "air-lock", "nature_1": "j
                 "iv_spe_e3": 4, "move1_e3": "gyro-ball", "move2_e3": "trick-room", "move3_e3": "skill-swap", "move4_e3": "safeguard",
                 "pokemon_e4": "groudon", "ability_e4": "drought", "item_e4": "red-orb", "nature_e4": "quiet", "ev_hp_e4": 188, "ev_atk_e4": 44, "ev_spa_e4": 156, "ev_spd_e4": 68, "ev_spe_e4": 52,
                 "move1_e4": "eruption", "move2_e4": "precipice-blades", "move3_e4": "fire-punch", "move4_e4": "protect",
-                "pokemon_e5": "manectric", "ability_e5": "lightning-rod", "nature_e5": "timid", "ev_hp_e5": 36, "ev_def_e5": 80, "ev_spa_e5": 168, "ev_spd_e5": 4, "ev_spe_e5": 220,
+                "pokemon_e5": "manectric", "ability_e5": "lightning-rod", "item_e5": "manectite", "nature_e5": "timid", "ev_hp_e5": 36, "ev_def_e5": 80, "ev_spa_e5": 168, "ev_spd_e5": 4, "ev_spe_e5": 220,
                 "iv_atk_e5": 0, "iv_def_e5": 30, "iv_spa_e5": 30, "move1_e5": "volt-switch", "move2_e5": "thunder", "move3_e5": "protect",
                 "pokemon_e6": "talonflame", "ability_e6": "gale-wings", "item_e6": "chesto-berry", "nature_e6": "jolly", "ev_hp_e6": 252, "ev_atk_e6": 108, "ev_def_e6": 76, "ev_spd_e6": 20, "ev_spe_e6": 52,
                 "move1_e6": "brave-bird", "move2_e6": "taunt", "move3_e6": "tailwind", "move4_e6": "will-o-wisp"}
@@ -311,7 +311,7 @@ class TeamForm(forms.Form):
         for slot in slots:
             species = self.clean_pokemon(data, slot, team, team_name)
             if species is not None:
-                self.clean_set(data, slot, species)
+                species = self.clean_set(data, slot, species)
             team.append(species)
         return team
 
@@ -327,14 +327,16 @@ class TeamForm(forms.Form):
         return species
 
     # Checks a slot's ability, item, moves, EVs and IVs. A Pokémon can't know the same move twice.
-    # Keeps the slot's Pokémon, ability, item and moves in cleaned_data, so the matchups can use them.
+    # Keeps the slot's Pokémon, ability, item and moves in cleaned_data, so the matchups can use them. Returns its Mega form if it holds its Mega Stone.
     def clean_set(self, data, slot, species):
-        ability = data.get(f"ability_{slot}")
-        if ability and ability not in species.abilities:
-            self.add_error(f"ability_{slot}", f"{pretty(species.name)} can't have {pretty(ability)}.")
         typed_item = data.get(f"item_{slot}") or ""
         if slug(typed_item) and slug(typed_item) not in ITEMS:
             self.add_error(f"item_{slot}", f"{typed_item} isn't an item the calc knows.")
+        mega = held_form(species, slug(typed_item))
+        ability = data.get(f"ability_{slot}")
+        if ability and ability not in species.abilities + mega.abilities:
+            self.add_error(f"ability_{slot}", f"{pretty(species.name)} can't have {pretty(ability)}.")
+        species = mega
         moves = learnable_moves(species)
         picked = []
         for move in range(1, MOVE_SLOTS + 1):
@@ -356,6 +358,7 @@ class TeamForm(forms.Form):
             data[f"build_{slot}"] = make_build(self.build(slot, data))
         except ValueError as error:
             self.add_error(f"pokemon_{slot}", str(error))
+        return species
 
     # One slot's level, nature, EVs and IVs, in the format make_build takes. Blank fields use the defaults.
     def build(self, slot, data):

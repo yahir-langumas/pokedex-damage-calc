@@ -17,9 +17,10 @@ The damage formula follows [Smogon's open-source damage calculator](https://gith
 - **Damage calculator:** set up both Pokémon, a move, their builds, and the weather, terrain and screens. Shows all 16 rolls, the % of HP, the KO chance and a Smogon-style summary line. Results update as you go, and every calc has a shareable link.
 - **Quick calc:** type a battle like "Flutter Mane Moonblast on Kingambit" and the calculator opens filled in. An AI reads the sentence, every Pokémon, move, item and ability is checked against the database, and the damage engine does the math. Anything left out comes from the common sets. Got 100 out of 100 typed test battles right, including typos, shorthand like "EQ", and doubles.
 - **Common sets:** picking a Pokémon fills in its most used ability, item, nature, EVs and moves from Smogon's monthly usage stats. Untick **Fill in common sets** to keep your own set.
+- **Mega Evolution:** give a Pokémon its Mega Stone and it battles as its Mega, with the Mega's types, stats, ability and weight. Works in every calculator and in Quick calc, and covers all 92 Mega Stones, including the new ones from Legends: Z-A that Pokémon Champions uses. The sprite switches to the Mega too, and to the Origin, Primal or masked form for those held items. A few Legends: Z-A Megas don't have a sprite yet and show the regular one.
 - **Doubles calculator:** every hit in a 2v2, with spread moves, Intimidate, Helping Hand, doubles screens and ally abilities like Friend Guard.
 - **Team builder and matchups:** build your team and an enemy team of up to six. The matchup grid shows each Pokémon's best hit on each enemy and the best hit back, and every square links to that calc.
-- **Damage engine:** all 314 abilities and 218 held items, plus multi-hit moves, moves whose power changes, and battle forms.
+- **Damage engine:** all 314 abilities and 310 held items, plus multi-hit moves, moves whose power changes, and battle forms.
 - **Pokédex and moves:** search all 1,025 Pokémon, with links to Bulbapedia, Smogon and Limitless VGC, and every move's stats.
 
 ## Screenshots
@@ -79,13 +80,14 @@ The saved data covers everything. To pull fresh data from PokeAPI, run `import_t
 python manage.py test
 ```
 
-With `DJANGO_DEBUG` set, this runs 525 tests covering the damage engine, the calculators, the team builder and matchups, common sets, Quick calc, and the PokeAPI and Smogon imports. The AIs, PokeAPI and Smogon are faked, so no key or internet is needed.
+With `DJANGO_DEBUG` set, this runs 585 tests covering the damage engine, the calculators, the team builder and matchups, common sets, Quick calc, and the PokeAPI and Smogon imports. The AIs, PokeAPI and Smogon are faked, so no key or internet is needed.
 
 `python manage.py evaluate_quick_calc` sends 100 typed battles (60 singles and 40 doubles, with typos, items, natures and abilities) to the real AI and prints how many came out right. Free on Gemini's free tier.
 
 ## Credits & Attribution
 
-- **[PokeAPI](https://pokeapi.co/):** all of the Pokémon data and sprites.
+- **[PokeAPI](https://pokeapi.co/):** all of the Pokémon data and sprites, except for the ones below.
+- **[Pokémon Showdown](https://github.com/smogon/pokemon-showdown):** the Mega Evolution data, and the sprites for Megas and other held item forms.
 - **[Smogon's damage calculator](https://calc.pokemonshowdown.com/)** ([source](https://github.com/smogon/damage-calc)): the damage formula is based on it, and its results were used to check this calculator's numbers. MIT licensed, Copyright (c) 2013-2025 Honko and other contributors ([license](https://github.com/smogon/damage-calc/blob/master/LICENSE)).
 - **[Smogon's usage stats](https://www.smogon.com/stats/):** the common sets, from Doubles OU and National Dex Doubles.
 - **[Bulbapedia](https://bulbapedia.bulbagarden.net/):** reference for how abilities and held items work in battle.
@@ -94,7 +96,7 @@ This is a personal project and isn't affiliated with or endorsed by Nintendo, Ga
 
 ## Roadmap
 
-Done: the damage engine and calculator, the Pokédex and moves page, the live site, the team builder with enemy teams and matchups, the doubles calculator, common sets and Quick calc.
+Done: the damage engine and calculator, the Pokédex and moves page, the live site, the team builder with enemy teams and matchups, the doubles calculator, common sets, Quick calc and Mega Evolution.
 
 - [ ] **Voice input:** a mic button to say the battle instead of typing it
 - [ ] **Multi-hit moves:** pick how many times 2–5 hit moves hit (they count as 3 hits for now)

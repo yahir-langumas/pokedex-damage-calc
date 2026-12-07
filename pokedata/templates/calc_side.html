@@ -32,7 +32,7 @@
   <div class="field-row">
     <label class="field">
       <span>Ability</span>
-      <select name="{{ side }}_ability" id="id_{{ side }}_ability">
+      <select name="{{ side }}_ability" id="id_{{ side }}_ability" data-live>
         {% for name, label in details.abilities %}<option value="{{ name }}"{% if name == details.ability %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </label>

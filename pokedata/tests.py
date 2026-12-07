@@ -7,14 +7,16 @@ import httpx2
 from unittest.mock import Mock, patch
 import requests
 from django.core.management import CommandError, call_command
+from django.template import Context, Template
 from django.test import TestCase, override_settings
 from django.urls import clear_url_caches, reverse
 import config.urls
 from pokedata.models import CommonSet, Learnset, Moves, Species, Type
-from pokedata.damage_calculator import DamageCalculator, apply_stage, chain_modifiers, damage_rolls, ko_chance_text, modifier_from, poke_round, to_4096
+from pokedata.damage_calculator import MEGA_STONES, DamageCalculator, apply_stage, held_form, mega_evolve, chain_modifiers, damage_rolls, ko_chance_text, modifier_from, poke_round, to_4096
 from pokedata.stats import DEFAULT_NATURE, calculate_stats, make_build
 from pokedata.forms import ITEMS, learnable_moves, pretty, slug
-from pokedata.quick_calc import BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, OPENAI_MODEL, UNREADABLE, QuickCalcError, build_link, read_battle
+from pokedata.quick_calc import BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, QuickCalcError, build_link, read_battle
+from pokedata.templatetags.names import showdown_name, sprite
 
 # Builds a DamageCalculator from Pokémon and move names.
 def make_calc(attacker, defender, move, attacker_ability=None, defender_ability=None, attacker_item=None, defender_item=None, weather=None, attacker_build=None, defender_build=None):
@@ -1944,7 +1946,7 @@ class HomePageTests(TestCase):
     def test_counts(self):
         response = self.client.get(reverse("home"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual((response.context["species_count"], response.context["moves_count"], response.context["items_count"]), ("1,025", "919", "218"))
+        self.assertEqual((response.context["species_count"], response.context["moves_count"], response.context["items_count"]), ("1,025", "919", "310"))
 
     # The home page links to the damage calculator and the Pokédex.
     def test_links(self):
@@ -2104,8 +2106,8 @@ class TeamBuilderTests(TestCase):
     # With nothing in the link, the team builder opens on the 2016 World Championships final: Wolfe Glick's team against Jonathan Evans', with every set valid.
     def test_default_team(self):
         response = self.get()
-        self.assertEqual(self.team_names(response), ["rayquaza", "kyogre", "gengar", "hitmontop", "raichu", "bronzong"])
-        self.assertEqual([slot["species"].name for slot in response.context["enemy_slots"]], ["gengar", "kyogre", "bronzong", "groudon", "manectric", "talonflame"])
+        self.assertEqual(self.team_names(response), ["rayquaza", "kyogre", "gengar-mega", "hitmontop", "raichu", "bronzong"])
+        self.assertEqual([slot["species"].name for slot in response.context["enemy_slots"]], ["gengar", "kyogre", "bronzong", "groudon", "manectric-mega", "talonflame"])
         self.assertTrue(all(not slot["errors"] for slot in response.context["slots"] + response.context["enemy_slots"]))
         self.assertContains(response, "6 / 6 Pokémon", count=2)
         self.assertNotContains(response, "Empty enemy slot")
@@ -3596,3 +3598,326 @@ class QuickCalcPageTests(TestCase):
         client.assert_not_called()
         self.assertEqual(self.client.get(reverse("quick_calc")).status_code, 405)
 
+
+
+class MegaEvolutionTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # Charizardite Y turns Charizard into Mega Charizard Y with Drought.
+    def test_charizardite_y(self):
+        calc = make_calc("charizard", "venusaur", "flamethrower", attacker_item="charizardite-y")
+        self.assertEqual((calc.attacker.name, calc.attacker.types, calc.attacker_abilities), ("charizard-mega-y", ["fire", "flying"], ["drought"]))
+
+    # Charizardite X makes it Fire/Dragon with Tough Claws.
+    def test_charizardite_x(self):
+        calc = make_calc("charizard", "venusaur", "dragon-claw", attacker_item="charizardite-x")
+        self.assertEqual((calc.attacker.name, calc.attacker.types, calc.attacker_abilities), ("charizard-mega-x", ["fire", "dragon"], ["tough-claws"]))
+
+    # The Mega's base stats go into its real stats. 159 base SpA with 252+ is 232 at level 50.
+    def test_mega_stats(self):
+        calc = make_calc("charizard", "venusaur", "flamethrower", attacker_item="charizardite-y", attacker_build={"nature": "modest", "evs": {"special-attack": 252}})
+        self.assertEqual(calc.attacker_stats["special-attack"], 232)
+
+    # A Mega Stone does nothing on the wrong Pokémon.
+    def test_wrong_pokemon(self):
+        calc = make_calc("venusaur", "snorlax", "giga-drain", attacker_item="charizardite-y")
+        self.assertEqual((calc.attacker.name, calc.attacker_abilities), ("venusaur", ["chlorophyll"]))
+
+    # The defender Mega Evolves too.
+    def test_defender(self):
+        calc = make_calc("garchomp", "gengar", "earthquake", defender_item="gengarite")
+        self.assertEqual((calc.defender.name, calc.defender_abilities, calc.defender.stats["special-attack"]), ("gengar-mega", ["shadow-tag"], 170))
+
+    # A Mega always has its Mega ability, whatever ability was picked.
+    def test_mega_ability_wins(self):
+        calc = make_calc("charizard", "venusaur", "flamethrower", attacker_ability="solar-power", attacker_item="charizardite-y")
+        self.assertEqual(calc.attacker_abilities, ["drought"])
+
+    # The Pokémon from the database doesn't change.
+    def test_database_unchanged(self):
+        charizard = Species.objects.get(name="charizard")
+        mega_evolve(charizard, "charizardite-y")
+        self.assertEqual((charizard.name, charizard.abilities), ("charizard", ["blaze", "solar-power"]))
+        self.assertIs(mega_evolve(charizard, None), charizard)
+
+    # Megas have their own weight, for moves like Low Kick.
+    def test_weight(self):
+        self.assertEqual(make_calc("weavile", "metagross", "low-kick", defender_item="metagrossite").defender.weight, 9429)
+
+    # Knock Off can't remove a Mega Stone from its Mega, but can from anyone else.
+    def test_knock_off(self):
+        self.assertFalse(make_calc("weavile", "gengar", "knock-off", defender_item="gengarite").knock_off_boost())
+        self.assertTrue(make_calc("weavile", "snorlax", "knock-off", defender_item="gengarite").knock_off_boost())
+
+    # The new Megas from Legends: Z-A work too.
+    def test_new_megas(self):
+        calc = make_calc("meganium", "snorlax", "giga-drain", attacker_item="meganiumite")
+        self.assertEqual((calc.attacker.name, calc.attacker.types, calc.attacker_abilities), ("meganium-mega", ["grass", "fairy"], ["mega-sol"]))
+
+    # Absol has two Mega Stones, each with its own form.
+    def test_two_stones(self):
+        self.assertEqual(make_calc("absol", "snorlax", "night-slash", attacker_item="absolite").attacker.name, "absol-mega")
+        self.assertEqual(make_calc("absol", "snorlax", "night-slash", attacker_item="absolite-z").attacker.types, ["dark", "ghost"])
+
+    # Every Mega Stone points at a real Pokémon with real types and all six stats, and is in the item list.
+    def test_stone_data(self):
+        types = set(Type.objects.values_list("name", flat=True))
+        ids = set(Species.objects.values_list("pokedex_id", flat=True))
+        for stone, mega in MEGA_STONES.items():
+            self.assertIn(mega["pokedex_id"], ids, stone)
+            self.assertTrue(set(mega["types"]) <= types, stone)
+            self.assertEqual(set(mega["stats"]), {"hp", "attack", "defense", "special-attack", "special-defense", "speed"}, stone)
+            self.assertIn(stone, ITEMS)
+
+    # Mega Kangaskhan's Parental Bond adds a second hit for 1/4 damage.
+    def test_parental_bond(self):
+        result = make_calc("kangaskhan", "snorlax", "double-edge", attacker_item="kangaskhanite").calculate()
+        calc = make_calc("kangaskhan", "snorlax", "double-edge", attacker_item="kangaskhanite")
+        calc.attacker_abilities = ["scrappy"]
+        single = calc.calculate()
+        self.assertEqual(result["hits"], 2)
+        self.assertTrue(single["max_damage"] * 1.2 < result["max_damage"] < single["max_damage"] * 1.3)
+
+    # Parental Bond doesn't add a hit to spread moves in doubles.
+    def test_parental_bond_spread(self):
+        result = make_calc("kangaskhan", "snorlax", "earthquake", attacker_item="kangaskhanite").calculate(doubles=True, spread=True)
+        self.assertEqual(result["hits"], 1)
+
+
+class MegaPageTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # The singles calc with Charizard holding Charizardite Y.
+    def calc_page(self, **values):
+        return self.client.get(reverse("damage_calculator"), {"attacker_pokemon": "charizard", "attacker_item": "charizardite-y", "move": "flamethrower", "defender_pokemon": "venusaur", **values})
+
+    # The singles calc names the Mega in its summary.
+    def test_calc_summary(self):
+        response = self.calc_page()
+        self.assertIn("Charizardite Y Charizard Mega Y Flamethrower", response.context["description"])
+
+    # The stat table shows the Mega's base stats.
+    def test_calc_base_stats(self):
+        rows = {row["label"]: row["base"] for row in self.calc_page().context["attacker"]["rows"]}
+        self.assertEqual((rows["SpA"], rows["SpD"]), (159, 115))
+
+    # The ability dropdown shows the Mega's ability.
+    def test_calc_ability_dropdown(self):
+        attacker = self.calc_page(attacker_ability="blaze").context["attacker"]
+        self.assertEqual((attacker["abilities"], attacker["ability"]), ([("drought", "Drought")], "drought"))
+
+    # The Mega's ability is allowed with its stone, but not without it.
+    def test_calc_ability_check(self):
+        self.assertEqual(self.calc_page(attacker_ability="drought").context["form"].errors, {})
+        response = self.calc_page(attacker_ability="drought", attacker_item="")
+        self.assertIn("Charizard can't have Drought.", response.context["form"].errors["attacker_ability"])
+
+    # The page gives the same result as calling calculate() directly.
+    def test_calc_matches_calculate(self):
+        self.assertEqual(self.calc_page().context["result"], make_calc("charizard", "venusaur", "flamethrower", attacker_item="charizardite-y").calculate())
+
+    # Mega Stones are in the item list.
+    def test_calc_item_list(self):
+        self.assertContains(self.calc_page(), '<option value="Charizardite Y">')
+
+    # A team slot holding its Mega Stone shows the Mega, its ability and its base stats.
+    def test_team_slot(self):
+        slot = self.client.get(reverse("team_builder"), {"pokemon_1": "gengar", "item_1": "gengarite"}).context["slots"][0]
+        self.assertEqual((slot["species"].name, slot["name"], slot["ability"]), ("gengar-mega", "Gengar Mega", "shadow-tag"))
+        self.assertEqual({row["label"]: row["base"] for row in slot["rows"]}["SpA"], 170)
+
+    # A team slot can have the Mega's ability with its stone, but not without it.
+    def test_team_ability_check(self):
+        self.assertEqual(self.client.get(reverse("team_builder"), {"pokemon_1": "gengar", "item_1": "gengarite", "ability_1": "shadow-tag"}).context["slots"][0]["errors"], [])
+        errors = self.client.get(reverse("team_builder"), {"pokemon_1": "gengar", "ability_1": "shadow-tag"}).context["slots"][0]["errors"]
+        self.assertIn("Ability: Gengar can't have Shadow Tag.", errors)
+
+    # A Mega and its regular form still count as the same Pokémon on a team.
+    def test_team_duplicate(self):
+        errors = self.client.get(reverse("team_builder"), {"pokemon_1": "gengar", "item_1": "gengarite", "pokemon_2": "gengar"}).context["slots"][1]["errors"]
+        self.assertIn("Gengar is already on your team.", errors)
+
+    # The default team's Gengar is Mega Gengar with Shadow Tag.
+    def test_default_team_mega(self):
+        slot = self.client.get(reverse("team_builder")).context["slots"][2]
+        self.assertEqual((slot["species"].name, slot["ability"]), ("gengar-mega", "shadow-tag"))
+
+    # In doubles, Mega Manectric's Intimidate lowers both foes' Atk.
+    def test_doubles_intimidate(self):
+        effects = self.client.get(reverse("doubles_calculator"), {"pokemon_1": "garchomp", "move1_1": "earthquake", "pokemon_2": "clefairy",
+                                                                   "pokemon_e1": "manectric", "ability_e1": "lightning-rod", "item_e1": "manectite", "pokemon_e2": "heatran"}).context["results"]["effects"]
+        self.assertIn("Enemy Manectric Mega's Intimidate lowers your Garchomp's Atk by 1.", effects)
+
+    # Mega Gyarados loses Intimidate, since its ability becomes Mold Breaker.
+    def test_doubles_mega_loses_ability(self):
+        effects = self.client.get(reverse("doubles_calculator"), {"pokemon_1": "garchomp", "move1_1": "earthquake", "pokemon_2": "clefairy",
+                                                                   "pokemon_e1": "gyarados", "ability_e1": "intimidate", "item_e1": "gyaradosite", "pokemon_e2": "heatran"}).context["results"]["effects"]
+        self.assertFalse(any("Intimidate" in effect for effect in effects))
+
+    # Quick calc takes a Mega's stone and ability.
+    def test_quick_calc_mega(self):
+        path, params = link_parts(build_link(battle([said("Charizard", item="Charizardite Y", ability="Drought")], [said("Venusaur")], "Charizard", "Flamethrower")))
+        self.assertEqual((params["attacker_item"], params["attacker_ability"]), ("charizardite-y", "drought"))
+
+    # Quick calc won't give the Mega's ability without the stone.
+    def test_quick_calc_mega_ability_needs_stone(self):
+        with self.assertRaises(QuickCalcError) as caught:
+            build_link(battle([said("Charizard", item="Leftovers", ability="Drought")], [said("Venusaur")], "Charizard", "Flamethrower"))
+        self.assertIn("Charizard can't have Drought.", str(caught.exception))
+
+    # Quick calc tells the AI how to send a Mega.
+    def test_quick_calc_prompt(self):
+        self.assertIn("Mega Stone as the item", SYSTEM)
+
+    # The doubles calc labels a Mega by its Mega name.
+    def test_doubles_label(self):
+        results = self.client.get(reverse("doubles_calculator"), {"pokemon_1": "charizard", "item_1": "charizardite-y", "move1_1": "heat-wave", "pokemon_e1": "venusaur", "pokemon_e2": "snorlax"}).context["results"]
+        self.assertIn("Your Charizard Mega Y", [attacker["label"] for attacker in results["attackers"]])
+
+
+SHOWDOWN = "https://play.pokemonshowdown.com/sprites/gen5"
+
+
+class FormSpriteTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # Showdown names a form without the hyphens inside it.
+    def test_name_mega_y(self):
+        self.assertEqual(showdown_name("charizard-mega-y"), "charizard-megay")
+
+    # A plain Mega keeps its hyphen.
+    def test_name_mega(self):
+        self.assertEqual(showdown_name("gengar-mega"), "gengar-mega")
+
+    # Showdown calls male Meowstic's Mega meowstic-mmega.
+    def test_name_meowstic(self):
+        self.assertEqual(showdown_name("meowstic-male-mega"), "meowstic-mmega")
+
+    # Curly Tatsugiri's Mega joins both words.
+    def test_name_tatsugiri(self):
+        self.assertEqual(showdown_name("tatsugiri-curly-mega"), "tatsugiri-curlymega")
+
+    # Legends: Z-A's Z Megas join "mega" and "z".
+    def test_name_mega_z(self):
+        self.assertEqual(showdown_name("absol-mega-z"), "absol-megaz")
+
+    # Origin Formes keep their name.
+    def test_name_origin(self):
+        self.assertEqual(showdown_name("giratina-origin"), "giratina-origin")
+
+    # A Mega's front sprite comes from Showdown.
+    def test_mega_front(self):
+        mega = mega_evolve(Species.objects.get(name="charizard"), "charizardite-y")
+        self.assertEqual(sprite(mega)["still"], f"{SHOWDOWN}/charizard-megay.png")
+
+    # A Mega's back sprite comes from Showdown's back sprites.
+    def test_mega_back(self):
+        mega = mega_evolve(Species.objects.get(name="charizard"), "charizardite-y")
+        self.assertEqual(sprite(mega, back=True)["still"], f"{SHOWDOWN}-back/charizard-megay.png")
+
+    # Form sprites don't animate.
+    def test_form_still(self):
+        self.assertTrue(sprite(mega_evolve(Species.objects.get(name="gengar"), "gengarite"))["only_still"])
+
+    # A missing form sprite falls back to the regular Gen 5 sprite.
+    def test_form_fallback(self):
+        context = sprite(mega_evolve(Species.objects.get(name="gengar"), "gengarite"), back=True)
+        self.assertEqual(context["fallback"], "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/back/94.png")
+
+    # The fallback for a form stays pixel art instead of turning into official artwork.
+    def test_form_fallback_pixel(self):
+        html = Template("{% load names %}{% sprite mega %}").render(Context({"mega": mega_evolve(Species.objects.get(name="gengar"), "gengarite")}))
+        self.assertNotIn("classList.add('art')", html)
+        self.assertIn(f"{SHOWDOWN}/gengar-mega.png", html)
+
+    # A regular Pokémon keeps its animated PokeAPI sprite.
+    def test_regular_sprite(self):
+        context = sprite(Species.objects.get(name="charizard"))
+        self.assertTrue(context["animated"].endswith("/animated/6.gif"))
+        self.assertFalse(context["only_still"])
+
+    # A Pokédex number still gives the regular sprite.
+    def test_number_sprite(self):
+        self.assertTrue(sprite(445)["still"].endswith("/445.png"))
+
+    # Giratina with the Griseous Core shows Origin Forme but keeps its name for the calc.
+    def test_held_form_griseous_core(self):
+        form = held_form(Species.objects.get(name="giratina-altered"), "griseous-core")
+        self.assertEqual((form.name, form.sprite_form), ("giratina-altered", "giratina-origin"))
+
+    # The Red Orb shows Primal Groudon.
+    def test_held_form_red_orb(self):
+        self.assertEqual(held_form(Species.objects.get(name="groudon"), "red-orb").sprite_form, "groudon-primal")
+
+    # The Blue Orb shows Primal Kyogre.
+    def test_held_form_blue_orb(self):
+        self.assertEqual(held_form(Species.objects.get(name="kyogre"), "blue-orb").sprite_form, "kyogre-primal")
+
+    # The Adamant Crystal shows Origin Dialga.
+    def test_held_form_adamant_crystal(self):
+        self.assertEqual(held_form(Species.objects.get(name="dialga"), "adamant-crystal").sprite_form, "dialga-origin")
+
+    # The Lustrous Globe shows Origin Palkia.
+    def test_held_form_lustrous_globe(self):
+        self.assertEqual(held_form(Species.objects.get(name="palkia"), "lustrous-globe").sprite_form, "palkia-origin")
+
+    # Ogerpon's masks show the matching Ogerpon.
+    def test_held_form_masks(self):
+        ogerpon = Species.objects.get(name="ogerpon")
+        forms = [held_form(ogerpon, mask).sprite_form for mask in ("wellspring-mask", "hearthflame-mask", "cornerstone-mask")]
+        self.assertEqual(forms, ["ogerpon-wellspring", "ogerpon-hearthflame", "ogerpon-cornerstone"])
+
+    # The Red Orb does nothing for Kyogre.
+    def test_held_form_wrong_pokemon(self):
+        kyogre = Species.objects.get(name="kyogre")
+        self.assertIs(held_form(kyogre, "red-orb"), kyogre)
+
+    # Other items leave the Pokémon alone.
+    def test_held_form_other_item(self):
+        charizard = Species.objects.get(name="charizard")
+        self.assertIs(held_form(charizard, "leftovers"), charizard)
+
+    # A Mega Stone still gives the Mega.
+    def test_held_form_mega(self):
+        self.assertEqual(held_form(Species.objects.get(name="charizard"), "charizardite-x").name, "charizard-mega-x")
+
+    # The sprite tag shows the held item form.
+    def test_sprite_held_form(self):
+        form = held_form(Species.objects.get(name="giratina-altered"), "griseous-core")
+        self.assertEqual(sprite(form)["still"], f"{SHOWDOWN}/giratina-origin.png")
+
+    # Tagging the sprite doesn't change the damage.
+    def test_held_form_same_damage(self):
+        response = self.client.get(reverse("damage_calculator"), {"attacker_pokemon": "giratina-altered", "attacker_item": "griseous-core", "move": "shadow-ball", "defender_pokemon": "venusaur"})
+        self.assertEqual(response.context["result"], make_calc("giratina-altered", "venusaur", "shadow-ball", attacker_item="griseous-core").calculate())
+
+    # The singles calc shows Mega Charizard Y's back sprite.
+    def test_calc_page_mega(self):
+        response = self.client.get(reverse("damage_calculator"), {"attacker_pokemon": "charizard", "attacker_item": "charizardite-y", "move": "flamethrower", "defender_pokemon": "venusaur"})
+        self.assertContains(response, f"{SHOWDOWN}-back/charizard-megay.png")
+
+    # The singles calc shows Origin Giratina on the defender's side.
+    def test_calc_page_origin(self):
+        response = self.client.get(reverse("damage_calculator"), {"attacker_pokemon": "charizard", "move": "flamethrower", "defender_pokemon": "giratina-altered", "defender_item": "griseous-core"})
+        self.assertContains(response, f"{SHOWDOWN}/giratina-origin.png")
+
+    # Without its stone, Charizard shows its regular sprite.
+    def test_calc_page_no_stone(self):
+        response = self.client.get(reverse("damage_calculator"), {"attacker_pokemon": "charizard", "move": "flamethrower", "defender_pokemon": "venusaur"})
+        self.assertNotContains(response, "pokemonshowdown.com")
+
+    # The default team shows Mega Gengar and the enemy's Mega Manectric.
+    def test_team_page(self):
+        response = self.client.get(reverse("team_builder"))
+        self.assertContains(response, f"{SHOWDOWN}-back/gengar-mega.png")
+        self.assertContains(response, f"{SHOWDOWN}/manectric-mega.png")
+
+    # The doubles calc shows the Mega's sprite.
+    def test_doubles_page(self):
+        response = self.client.get(reverse("doubles_calculator"), {"pokemon_1": "charizard", "item_1": "charizardite-y", "move1_1": "heat-wave", "pokemon_e1": "venusaur", "pokemon_e2": "snorlax"})
+        self.assertContains(response, f"{SHOWDOWN}-back/charizard-megay.png")
+
+    # Two Giratina still count as the same Pokémon when one holds the Griseous Core.
+    def test_team_duplicate(self):
+        errors = self.client.get(reverse("team_builder"), {"pokemon_1": "giratina-altered", "item_1": "griseous-core", "pokemon_2": "giratina-altered"}).context["slots"][1]["errors"]
+        self.assertIn("Giratina Altered is already on your team.", errors)

@@ -5,6 +5,7 @@ import anthropic
 import requests
 from django.conf import settings
 from django.urls import reverse
+from .damage_calculator import mega_evolve
 from .forms import ITEMS, MOVE_SLOTS, STAT_KEYS, learnable_moves, pretty, species_ids, to_id
 from .models import CommonSet, Moves
 from .stats import DEFAULT_NATURE, NATURES
@@ -20,6 +21,7 @@ MAX_LENGTH = 300
 SYSTEM = """You read a Pokémon battle description and fill in a damage calculator. You never calculate damage.
 - format: "doubles" if it says doubles or puts two Pokémon on a side, otherwise "singles".
 - yours: the attacker's side. enemy: the other side. Use each Pokémon's English name, like "Flutter Mane".
+- For a Mega, use the regular Pokémon with its Mega Stone as the item, like "Charizard" holding "Charizardite Y".
 - For each Pokémon, only fill in the item, ability, nature and moves the user said. Use "" and [] for the rest. Never guess a set.
 - attacker, move, target: who attacks, with what, and who it hits. Use "" for any the user didn't say."""
 
@@ -166,7 +168,8 @@ def check_pokemon(said, species, problems):
     if said["item"]:
         pokemon["item"] = closest(said["item"], {to_id(item): item for item in ITEMS}) or problems.append(f"Couldn't find an item called \"{said['item']}\".")
     if said["ability"]:
-        pokemon["ability"] = closest(said["ability"], {to_id(ability): ability for ability in match.abilities}) or problems.append(f"{name} can't have {said['ability']}.")
+        abilities = match.abilities + mega_evolve(match, pokemon["item"]).abilities
+        pokemon["ability"] = closest(said["ability"], {to_id(ability): ability for ability in abilities}) or problems.append(f"{name} can't have {said['ability']}.")
     if said["nature"]:
         pokemon["nature"] = closest(said["nature"], {nature: nature for nature in NATURES}) or problems.append(f"\"{said['nature']}\" isn't a nature.")
     moves = [check_move(move, pokemon, problems) for move in said["moves"]]
