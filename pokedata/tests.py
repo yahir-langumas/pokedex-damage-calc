@@ -14,8 +14,9 @@ import config.urls
 from pokedata.models import CommonSet, Learnset, Moves, Species, Type
 from pokedata.damage_calculator import MEGA_STONES, DamageCalculator, apply_stage, held_form, mega_evolve, chain_modifiers, damage_rolls, ko_chance_text, modifier_from, poke_round, to_4096
 from pokedata.stats import DEFAULT_NATURE, calculate_stats, make_build
-from pokedata.forms import ITEMS, learnable_moves, pretty, slug
-from pokedata.quick_calc import BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, QuickCalcError, build_link, read_battle
+from pokedata.forms import ITEMS, current_hp, learnable_moves, pretty, slug
+from pokedata.views import hp_color, hp_details
+from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, QuickCalcError, build_link, quick_link, read_battle
 from pokedata.templatetags.names import showdown_name, sprite
 
 # Builds a DamageCalculator from Pokémon and move names.
@@ -3921,3 +3922,538 @@ class FormSpriteTests(TestCase):
     def test_team_duplicate(self):
         errors = self.client.get(reverse("team_builder"), {"pokemon_1": "giratina-altered", "item_1": "griseous-core", "pokemon_2": "giratina-altered"}).context["slots"][1]["errors"]
         self.assertIn("Giratina Altered is already on your team.", errors)
+
+
+class HpBoxTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # The singles calc with Garchomp's Earthquake on Snorlax.
+    def calc(self, **values):
+        return self.client.get(reverse("damage_calculator"), {"attacker_pokemon": "garchomp", "move": "earthquake", "defender_pokemon": "snorlax", **values})
+
+    # The doubles calc with Garchomp's Earthquake on Dragonite and Heatran.
+    def doubles(self, **values):
+        return self.client.get(reverse("doubles_calculator"), {"pokemon_1": "garchomp", "move1_1": "earthquake", "pokemon_e1": "dragonite", "pokemon_e2": "heatran", **values})
+
+    # Garchomp's Earthquake on the enemy slot, from the doubles results.
+    def doubles_hit(self, response, target):
+        attacker = response.context["results"]["attackers"][0]
+        column = [t["slot"] for t in attacker["targets"]].index(target)
+        return attacker["moves"][0]["cells"][column]["result"]
+
+    # Both boxes blank means full HP.
+    def test_current_hp_full(self):
+        self.assertEqual(current_hp(235, None, None), 235)
+
+    # The HP box wins over the HP % box.
+    def test_current_hp_number_wins(self):
+        self.assertEqual(current_hp(235, 100, 10), 100)
+
+    # HP above the max is cut down to the max.
+    def test_current_hp_over_max(self):
+        self.assertEqual(current_hp(235, 999, None), 235)
+
+    # HP % rounds down, like the games.
+    def test_current_hp_percent(self):
+        self.assertEqual(current_hp(235, None, 50), 117)
+
+    # 1% of a small HP stat is still at least 1 HP.
+    def test_current_hp_at_least_one(self):
+        self.assertEqual(current_hp(60, None, 1), 1)
+
+    # The HP box sets the defender's HP.
+    def test_singles_defender_hp(self):
+        self.assertEqual(self.calc(defender_hp=100).context["result"]["defender_hp"], 100)
+
+    # The HP box wins over HP % on the page too.
+    def test_singles_number_wins(self):
+        self.assertEqual(self.calc(defender_hp=100, defender_hp_percent=10).context["result"]["defender_hp"], 100)
+
+    # Old links with only HP % still work.
+    def test_singles_old_link(self):
+        self.assertEqual(self.calc(defender_hp_percent=50).context["result"]["defender_hp"], 117)
+
+    # Low HP sets off Blaze, so Charizard hits harder.
+    def test_singles_attacker_hp_blaze(self):
+        values = {"attacker_pokemon": "charizard", "attacker_ability": "blaze", "move": "flamethrower", "defender_pokemon": "venusaur"}
+        full = self.calc(**values).context["result"]["max_damage"]
+        low = self.calc(**values, attacker_hp=1).context["result"]["max_damage"]
+        self.assertGreater(low, full)
+
+    # Multiscale only works at full HP.
+    def test_singles_multiscale(self):
+        values = {"move": "dragon-claw", "defender_pokemon": "dragonite", "defender_ability": "multiscale"}
+        full = self.calc(**values).context["result"]["max_damage"]
+        hurt = self.calc(**values, defender_hp_percent=99).context["result"]["max_damage"]
+        self.assertGreater(hurt, full)
+
+    # A 0 in the HP box is an error.
+    def test_singles_zero_hp(self):
+        self.assertIn("Defender HP: Ensure this value is greater than or equal to 1.", self.calc(defender_hp=0).context["form"].error_list())
+
+    # HP % can't go over 100.
+    def test_singles_percent_over_100(self):
+        self.assertIn("Attacker HP %: Ensure this value is less than or equal to 100.", self.calc(attacker_hp_percent=101).context["form"].error_list())
+
+    # The side shows its max HP, current HP and %.
+    def test_singles_side_hp(self):
+        hp = self.calc(defender_hp_percent=50).context["defender"]["hp"]
+        self.assertEqual((hp["max"], hp["current"], hp["percent"]), (235, 117, 49.8))
+
+    # The HP box shows the max HP next to the number.
+    def test_singles_max_shown(self):
+        self.assertContains(self.calc(), '<span class="hp-max" id="defender-max-hp" data-live data-max-hp>/ 235</span>', html=False)
+
+    # The HP bar fills to the HP left.
+    def test_singles_bar_width(self):
+        self.assertContains(self.calc(defender_hp_percent=50), '<div class="hp-fill yellow" style="width: 49.8%"></div>')
+
+    # A blank HP box says it means full HP.
+    def test_singles_placeholder(self):
+        self.assertContains(self.calc(), 'placeholder="Full"')
+
+    # The result line shows the defender's current HP.
+    def test_singles_result_line(self):
+        self.assertContains(self.calc(defender_hp=100), "100 / 235 HP")
+
+    # A blank calc shows the boxes but no bar.
+    def test_singles_blank(self):
+        response = self.client.get(reverse("damage_calculator"), {"empty": "1"})
+        self.assertIsNone(response.context["defender"]["hp"])
+        self.assertNotContains(response, 'class="hp-bar" role="img"')
+
+    # The bar is green above half, yellow above a fifth and red below that.
+    def test_hp_color(self):
+        self.assertEqual([hp_color(percent) for percent in (100, 51, 50, 21, 20, 1)], ["green", "green", "yellow", "yellow", "red", "red"])
+
+    # hp_details is None until the stats are known.
+    def test_hp_details_no_stats(self):
+        self.assertIsNone(hp_details({}, None, None))
+
+    # Both calcs load the script that keeps the two boxes in step.
+    def test_script(self):
+        self.assertContains(self.calc(), "window.syncHpBoxes")
+        self.assertContains(self.doubles(), "window.syncHpBoxes")
+
+    # Each Pokémon in doubles gets its own HP box.
+    def test_doubles_boxes(self):
+        self.assertContains(self.doubles(), 'class="hp-box"', count=3)
+
+    # The team builder doesn't have HP boxes.
+    def test_team_builder_no_boxes(self):
+        self.assertNotContains(self.client.get(reverse("team_builder")), 'class="hp-box"')
+
+    # A doubles Pokémon starts at full HP.
+    def test_doubles_full_by_default(self):
+        hp = self.doubles().context["enemy_slots"][0]["hp"]
+        self.assertEqual((hp["current"], hp["percent"], hp["color"]), (hp["max"], 100.0, "green"))
+
+    # The HP box sets a doubles target's HP.
+    def test_doubles_defender_hp(self):
+        self.assertEqual(self.doubles_hit(self.doubles(hp_e2=50), "e2")["defender_hp"], 50)
+
+    # HP % works in doubles too.
+    def test_doubles_percent(self):
+        result = self.doubles_hit(self.doubles(hp_percent_e2=50), "e2")
+        self.assertEqual(result["defender_hp"], result["defender_max_hp"] // 2)
+
+    # Low HP sets off Blaze in doubles.
+    def test_doubles_attacker_hp(self):
+        values = {"pokemon_1": "charizard", "ability_1": "blaze", "move1_1": "heat-wave", "pokemon_e1": "venusaur", "pokemon_e2": "snorlax"}
+        full = self.doubles_hit(self.client.get(reverse("doubles_calculator"), values), "e1")["max_damage"]
+        low = self.doubles_hit(self.client.get(reverse("doubles_calculator"), {**values, "hp_1": 1}), "e1")["max_damage"]
+        self.assertGreater(low, full)
+
+    # The slot card has the HP details for its bar.
+    def test_doubles_slot_hp(self):
+        slot = self.doubles(hp_e2=50).context["enemy_slots"][1]
+        self.assertEqual((slot["hp"]["current"], slot["hp"]["color"]), (50, "yellow"))
+
+    # A 0 in a doubles HP box is an error, and that Pokémon is left out of the results.
+    def test_doubles_zero_hp(self):
+        response = self.doubles(hp_e2=0)
+        self.assertIn("HP: Ensure this value is greater than or equal to 1.", response.context["enemy_slots"][1]["errors"])
+        self.assertNotIn("e2", [t["slot"] for t in response.context["results"]["attackers"][0]["targets"]])
+
+    # The % box is left out of links at its default of 100.
+    def test_percent_default(self):
+        self.assertContains(self.doubles(), 'data-default="100"')
+
+
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+
+class QuickCalcGroqTests(TestCase):
+    fixtures = ["pokedata"]
+    TEXT = "Garchomp Earthquake on Kingambit"
+    REPLY = battle([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake")
+
+    # Reads the text with the given keys and a faked requests.post.
+    def read(self, keys, post):
+        with override_settings(QUICK_CALC_KEYS=keys), patch("pokedata.quick_calc.requests.post", **post) as fake:
+            return read_battle(self.TEXT), fake
+
+    # Reads the text with only a Groq key and Groq's reply.
+    def groq(self, reply=None):
+        return self.read({"groq": "q-key"}, {"return_value": fake_post(reply=reply or openai_reply(json.dumps(self.REPLY)))})
+
+    # The text with only a Groq key, expecting an error.
+    def groq_error(self, post):
+        with self.assertRaises(QuickCalcError) as caught:
+            self.read({"groq": "q-key"}, post)
+        return str(caught.exception)
+
+    # Groq is posted to its OpenAI-style address.
+    def test_url(self):
+        _, post = self.groq()
+        self.assertEqual(post.call_args.args[0], GROQ_URL)
+
+    # Groq gets a bearer key.
+    def test_key(self):
+        _, post = self.groq()
+        self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer q-key"})
+
+    # Groq runs the free gpt-oss 120B model.
+    def test_model(self):
+        _, post = self.groq()
+        self.assertEqual(post.call_args.kwargs["json"]["model"], GROQ_MODEL)
+        self.assertEqual(GROQ_MODEL, "openai/gpt-oss-120b")
+
+    # Groq gets the system prompt first.
+    def test_system_prompt(self):
+        _, post = self.groq()
+        self.assertEqual(post.call_args.kwargs["json"]["messages"][0], {"role": "system", "content": SYSTEM})
+
+    # Groq gets the typed text as the user's message.
+    def test_user_text(self):
+        _, post = self.groq()
+        self.assertEqual(post.call_args.kwargs["json"]["messages"][1], {"role": "user", "content": self.TEXT})
+
+    # Groq gets the strict JSON schema.
+    def test_strict_schema(self):
+        _, post = self.groq()
+        schema = post.call_args.kwargs["json"]["response_format"]["json_schema"]
+        self.assertTrue(schema["strict"])
+        self.assertEqual(schema["schema"]["required"], ["format", "yours", "enemy", "attacker", "move", "target"])
+
+    # Groq thinks briefly, to stay fast.
+    def test_reasoning_effort(self):
+        _, post = self.groq()
+        self.assertEqual(post.call_args.kwargs["json"]["reasoning_effort"], "low")
+
+    # Groq's call has a timeout.
+    def test_timeout(self):
+        _, post = self.groq()
+        self.assertEqual(post.call_args.kwargs["timeout"], 30)
+
+    # Groq's JSON comes back as a dict.
+    def test_reply(self):
+        result, _ = self.groq()
+        self.assertEqual(result, self.REPLY)
+
+    # A reply cut off by length is an error.
+    def test_cut_off(self):
+        self.assertEqual(self.groq_error({"return_value": fake_post(reply=openai_reply("{", "length"))}), UNREADABLE)
+
+    # A refusal is an error.
+    def test_refusal(self):
+        self.assertEqual(self.groq_error({"return_value": fake_post(reply=openai_reply(None, refusal="No."))}), UNREADABLE)
+
+    # Broken JSON is an error the user can read.
+    def test_bad_json(self):
+        self.assertEqual(self.groq_error({"return_value": fake_post(reply=openai_reply("not json"))}), UNREADABLE)
+
+    # Groq's rate limit means busy.
+    def test_rate_limit(self):
+        self.assertEqual(self.groq_error({"return_value": fake_post(429)}), BUSY)
+
+    # A Groq server error means down.
+    def test_server_error(self):
+        self.assertEqual(self.groq_error({"return_value": fake_post(503)}), DOWN)
+
+    # A bad Groq key means down.
+    def test_bad_key(self):
+        self.assertEqual(self.groq_error({"return_value": fake_post(401)}), DOWN)
+
+    # No connection to Groq means down.
+    def test_no_connection(self):
+        self.assertEqual(self.groq_error({"side_effect": requests.ConnectionError()}), DOWN)
+
+    # Groq is tried right after Gemini, before the paid AIs.
+    def test_order(self):
+        self.assertEqual(list(ASK), ["gemini", "groq", "open_router", "anthropic", "openai"])
+
+    # When Gemini fails, Groq answers.
+    def test_backs_up_gemini(self):
+        replies = [fake_post(503), fake_post(reply=openai_reply(json.dumps(self.REPLY)))]
+        result, post = self.read({"gemini": "g-key", "groq": "q-key"}, {"side_effect": replies})
+        self.assertEqual((result, post.call_args.args[0]), (self.REPLY, GROQ_URL))
+
+    # When Gemini is busy, Groq answers.
+    def test_backs_up_busy_gemini(self):
+        replies = [fake_post(429), fake_post(reply=openai_reply(json.dumps(self.REPLY)))]
+        result, post = self.read({"gemini": "g-key", "groq": "q-key"}, {"side_effect": replies})
+        self.assertEqual((result, post.call_count), (self.REPLY, 2))
+
+    # When Gemini answers, Groq isn't called.
+    def test_not_called_when_gemini_works(self):
+        result, post = self.read({"gemini": "g-key", "groq": "q-key"}, {"return_value": fake_post(reply=gemini_reply(json.dumps(self.REPLY)))})
+        self.assertEqual(post.call_count, 1)
+        self.assertNotIn("groq", post.call_args.args[0])
+
+    # When Groq fails too, OpenAI is next if it has a key.
+    def test_openai_after_groq(self):
+        replies = [fake_post(503), fake_post(503), fake_post(reply=openai_reply(json.dumps(self.REPLY)))]
+        result, post = self.read({"gemini": "g-key", "groq": "q-key", "openai": "o-key"}, {"side_effect": replies})
+        self.assertEqual((result, post.call_args.args[0]), (self.REPLY, "https://api.openai.com/v1/chat/completions"))
+
+    # When every AI fails, the last error is shown.
+    def test_all_fail(self):
+        with self.assertRaises(QuickCalcError) as caught:
+            self.read({"gemini": "g-key", "groq": "q-key"}, {"side_effect": [fake_post(503), fake_post(429)]})
+        self.assertEqual(str(caught.exception), BUSY)
+
+    # Without a Groq key, Groq is skipped.
+    def test_skipped_without_key(self):
+        _, post = self.read({"gemini": "g-key", "groq": ""}, {"return_value": fake_post(reply=gemini_reply(json.dumps(self.REPLY)))})
+        self.assertEqual(post.call_count, 1)
+
+    # OpenAI still uses its own address and model.
+    def test_openai_unchanged(self):
+        _, post = self.read({"openai": "o-key"}, {"return_value": fake_post(reply=openai_reply(json.dumps(self.REPLY)))})
+        self.assertEqual((post.call_args.args[0], post.call_args.kwargs["json"]["model"]), ("https://api.openai.com/v1/chat/completions", OPENAI_MODEL))
+
+    # Settings read GROQ_API_KEY.
+    def test_settings_key(self):
+        with patch.dict("os.environ", {"GROQ_API_KEY": "q-key"}):
+            import config.settings
+            self.assertEqual(importlib.reload(config.settings).QUICK_CALC_KEYS["groq"], "q-key")
+        importlib.reload(config.settings)
+
+    # A Groq key alone turns Quick calc on.
+    def test_settings_turns_on(self):
+        env = {"GROQ_API_KEY": "q-key", "GEMINI_API_KEY": "", "ANTHROPIC_API_KEY": "", "OPENAI_API_KEY": ""}
+        with patch.dict("os.environ", env):
+            import config.settings
+            self.assertTrue(importlib.reload(config.settings).QUICK_CALC)
+        importlib.reload(config.settings)
+
+    # With only a Groq key, the calc page shows the Quick calc box.
+    def test_page_box(self):
+        with override_settings(QUICK_CALC=True, QUICK_CALC_KEYS={"groq": "q-key"}):
+            self.assertContains(self.client.get(reverse("damage_calculator")), 'class="quick-calc"')
+
+    # With only a Groq key, the endpoint turns the text into a calc link.
+    def test_endpoint(self):
+        with override_settings(QUICK_CALC=True, QUICK_CALC_KEYS={"groq": "q-key"}), \
+             patch("pokedata.quick_calc.requests.post", return_value=fake_post(reply=openai_reply(json.dumps(self.REPLY)))):
+            url = self.client.post(reverse("quick_calc"), {"text": self.TEXT}).json()["url"]
+        params = dict(parse_qsl(urlsplit(url).query))
+        self.assertEqual((params["attacker_pokemon"], params["defender_pokemon"], params["move"]), ("garchomp", "kingambit", "earthquake"))
+
+    # Groq's errors reach the page as a message.
+    def test_endpoint_error(self):
+        with override_settings(QUICK_CALC=True, QUICK_CALC_KEYS={"groq": "q-key"}), patch("pokedata.quick_calc.requests.post", return_value=fake_post(429)):
+            response = self.client.post(reverse("quick_calc"), {"text": self.TEXT})
+        self.assertEqual((response.status_code, response.json()["error"]), (400, BUSY))
+
+    # Groq's answer is checked against the database like the others, so a made-up Pokémon is caught.
+    def test_checked(self):
+        reply = battle([said("Zzyzx Qwop")], [said("Kingambit")], "Zzyzx Qwop", "Earthquake")
+        with override_settings(QUICK_CALC_KEYS={"groq": "q-key"}), patch("pokedata.quick_calc.requests.post", return_value=fake_post(reply=openai_reply(json.dumps(reply)))):
+            with self.assertRaises(QuickCalcError):
+                quick_link(self.TEXT)
+
+    # Blank moves from the AI are skipped instead of failing.
+    def test_blank_moves(self):
+        path, params = link_parts(build_link(battle([said("Garchomp", moves=[""])], [said("Kingambit", moves=["", " "])], "Garchomp", "Earthquake")))
+        self.assertEqual((params["attacker_pokemon"], params["move"]), ("garchomp", "earthquake"))
+
+    # A blank Pokémon from the AI is skipped instead of failing.
+    def test_blank_pokemon(self):
+        path, params = link_parts(build_link(battle([said("Raging Bolt"), said("")], [said("Kyogre")], "Raging Bolt", "Thunderclap")))
+        self.assertEqual((params["attacker_pokemon"], params["defender_pokemon"]), ("raging-bolt", "kyogre"))
+
+
+OPEN_ROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+
+class QuickCalcOpenRouterTests(TestCase):
+    fixtures = ["pokedata"]
+    TEXT = "Ogerpon Ivy Cudgel on Groudon"
+    REPLY = battle([said("Ogerpon", moves=["Ivy Cudgel"])], [said("Groudon")], "Ogerpon", "Ivy Cudgel", "Groudon")
+
+    # Reads the text with the given keys and a faked requests.post.
+    def read(self, keys, post):
+        with override_settings(QUICK_CALC_KEYS=keys), patch("pokedata.quick_calc.requests.post", **post) as fake:
+            return read_battle(self.TEXT), fake
+
+    # Reads the text with only an OpenRouter key and its reply.
+    def open_router(self, reply=None):
+        return self.read({"open_router": "r-key"}, {"return_value": fake_post(reply=reply or openai_reply(json.dumps(self.REPLY)))})
+
+    # The text with only an OpenRouter key, expecting an error.
+    def open_router_error(self, post):
+        with self.assertRaises(QuickCalcError) as caught:
+            self.read({"open_router": "r-key"}, post)
+        return str(caught.exception)
+
+    # A good reply from the given AI.
+    def ok(self, kind="openai"):
+        return fake_post(reply=gemini_reply(json.dumps(self.REPLY)) if kind == "gemini" else openai_reply(json.dumps(self.REPLY)))
+
+    # OpenRouter is posted to its OpenAI-style address.
+    def test_url(self):
+        _, post = self.open_router()
+        self.assertEqual(post.call_args.args[0], OPEN_ROUTER_URL)
+
+    # OpenRouter gets a bearer key.
+    def test_key(self):
+        _, post = self.open_router()
+        self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer r-key"})
+
+    # OpenRouter runs a free model.
+    def test_free_model(self):
+        _, post = self.open_router()
+        self.assertEqual(post.call_args.kwargs["json"]["model"], OPEN_ROUTER_MODEL)
+        self.assertTrue(OPEN_ROUTER_MODEL.endswith(":free"))
+
+    # The free model is NVIDIA's Nemotron.
+    def test_model_name(self):
+        self.assertEqual(OPEN_ROUTER_MODEL, "nvidia/nemotron-3.5-super-vl:free")
+
+    # OpenRouter gets the system prompt first.
+    def test_system_prompt(self):
+        _, post = self.open_router()
+        self.assertEqual(post.call_args.kwargs["json"]["messages"][0], {"role": "system", "content": SYSTEM})
+
+    # OpenRouter gets the typed text as the user's message.
+    def test_user_text(self):
+        _, post = self.open_router()
+        self.assertEqual(post.call_args.kwargs["json"]["messages"][1], {"role": "user", "content": self.TEXT})
+
+    # OpenRouter gets the strict JSON schema.
+    def test_strict_schema(self):
+        _, post = self.open_router()
+        self.assertTrue(post.call_args.kwargs["json"]["response_format"]["json_schema"]["strict"])
+
+    # OpenRouter's call has a timeout.
+    def test_timeout(self):
+        _, post = self.open_router()
+        self.assertEqual(post.call_args.kwargs["timeout"], 30)
+
+    # OpenRouter's JSON comes back as a dict.
+    def test_reply(self):
+        result, _ = self.open_router()
+        self.assertEqual(result, self.REPLY)
+
+    # A reply cut off by length is an error.
+    def test_cut_off(self):
+        self.assertEqual(self.open_router_error({"return_value": fake_post(reply=openai_reply("{", "length"))}), UNREADABLE)
+
+    # A refusal is an error.
+    def test_refusal(self):
+        self.assertEqual(self.open_router_error({"return_value": fake_post(reply=openai_reply(None, refusal="No."))}), UNREADABLE)
+
+    # Broken JSON is an error the user can read.
+    def test_bad_json(self):
+        self.assertEqual(self.open_router_error({"return_value": fake_post(reply=openai_reply("not json"))}), UNREADABLE)
+
+    # A free model's rate limit means busy.
+    def test_rate_limit(self):
+        self.assertEqual(self.open_router_error({"return_value": fake_post(429)}), BUSY)
+
+    # An OpenRouter server error means down.
+    def test_server_error(self):
+        self.assertEqual(self.open_router_error({"return_value": fake_post(502)}), DOWN)
+
+    # A bad OpenRouter key means down.
+    def test_bad_key(self):
+        self.assertEqual(self.open_router_error({"return_value": fake_post(401)}), DOWN)
+
+    # No connection to OpenRouter means down.
+    def test_no_connection(self):
+        self.assertEqual(self.open_router_error({"side_effect": requests.Timeout()}), DOWN)
+
+    # OpenRouter comes after both other free AIs and before the paid ones.
+    def test_order(self):
+        order = list(ASK)
+        self.assertEqual(order.index("open_router"), 2)
+        self.assertLess(order.index("open_router"), order.index("anthropic"))
+
+    # When Gemini and Groq both fail, OpenRouter answers.
+    def test_backs_up_both(self):
+        result, post = self.read({"gemini": "g-key", "groq": "q-key", "open_router": "r-key"}, {"side_effect": [fake_post(503), fake_post(429), self.ok()]})
+        self.assertEqual((result, post.call_count, post.call_args.args[0]), (self.REPLY, 3, OPEN_ROUTER_URL))
+
+    # When Groq answers, OpenRouter isn't called.
+    def test_not_called_when_groq_works(self):
+        _, post = self.read({"gemini": "g-key", "groq": "q-key", "open_router": "r-key"}, {"side_effect": [fake_post(503), self.ok()]})
+        self.assertEqual(post.call_count, 2)
+        self.assertNotIn("openrouter", post.call_args.args[0])
+
+    # When Gemini answers, nothing else is called.
+    def test_not_called_when_gemini_works(self):
+        _, post = self.read({"gemini": "g-key", "groq": "q-key", "open_router": "r-key"}, {"return_value": self.ok("gemini")})
+        self.assertEqual(post.call_count, 1)
+
+    # Without a Groq key, OpenRouter backs up Gemini directly.
+    def test_backs_up_gemini_without_groq(self):
+        result, post = self.read({"gemini": "g-key", "groq": "", "open_router": "r-key"}, {"side_effect": [fake_post(503), self.ok()]})
+        self.assertEqual((result, post.call_args.args[0]), (self.REPLY, OPEN_ROUTER_URL))
+
+    # When OpenRouter fails too, OpenAI is next if it has a key.
+    def test_openai_after(self):
+        _, post = self.read({"open_router": "r-key", "openai": "o-key"}, {"side_effect": [fake_post(502), self.ok()]})
+        self.assertEqual(post.call_args.args[0], "https://api.openai.com/v1/chat/completions")
+
+    # When all three free AIs fail, the last error is shown.
+    def test_all_fail(self):
+        with self.assertRaises(QuickCalcError) as caught:
+            self.read({"gemini": "g-key", "groq": "q-key", "open_router": "r-key"}, {"side_effect": [fake_post(503), fake_post(503), fake_post(429)]})
+        self.assertEqual(str(caught.exception), BUSY)
+
+    # Settings read OPEN_ROUTER_API_KEY.
+    def test_settings_key(self):
+        with patch.dict("os.environ", {"OPEN_ROUTER_API_KEY": "r-key"}):
+            import config.settings
+            self.assertEqual(importlib.reload(config.settings).QUICK_CALC_KEYS["open_router"], "r-key")
+        importlib.reload(config.settings)
+
+    # An OpenRouter key alone turns Quick calc on.
+    def test_settings_turns_on(self):
+        env = {"OPEN_ROUTER_API_KEY": "r-key", "GEMINI_API_KEY": "", "GROQ_API_KEY": "", "ANTHROPIC_API_KEY": "", "OPENAI_API_KEY": ""}
+        with patch.dict("os.environ", env):
+            import config.settings
+            self.assertTrue(importlib.reload(config.settings).QUICK_CALC)
+        importlib.reload(config.settings)
+
+    # With only an OpenRouter key, the endpoint turns the text into a calc link.
+    def test_endpoint(self):
+        with override_settings(QUICK_CALC=True, QUICK_CALC_KEYS={"open_router": "r-key"}), patch("pokedata.quick_calc.requests.post", return_value=self.ok()):
+            url = self.client.post(reverse("quick_calc"), {"text": self.TEXT}).json()["url"]
+        params = dict(parse_qsl(urlsplit(url).query))
+        self.assertEqual((params["attacker_pokemon"], params["defender_pokemon"], params["move"]), ("ogerpon", "groudon", "ivy-cudgel"))
+
+    # OpenRouter's errors reach the page as a message.
+    def test_endpoint_error(self):
+        with override_settings(QUICK_CALC=True, QUICK_CALC_KEYS={"open_router": "r-key"}), patch("pokedata.quick_calc.requests.post", return_value=fake_post(429)):
+            response = self.client.post(reverse("quick_calc"), {"text": self.TEXT})
+        self.assertEqual((response.status_code, response.json()["error"]), (400, BUSY))
+
+    # OpenRouter's answer is checked against the database like the others.
+    def test_checked(self):
+        reply = battle([said("Zzyzx Qwop")], [said("Groudon")], "Zzyzx Qwop", "Ivy Cudgel")
+        with override_settings(QUICK_CALC_KEYS={"open_router": "r-key"}), patch("pokedata.quick_calc.requests.post", return_value=fake_post(reply=openai_reply(json.dumps(reply)))):
+            with self.assertRaises(QuickCalcError):
+                quick_link(self.TEXT)
+
+    # Groq and the paid AIs still use their own addresses.
+    def test_others_unchanged(self):
+        _, post = self.read({"groq": "q-key"}, {"return_value": self.ok()})
+        self.assertEqual(post.call_args.args[0], "https://api.groq.com/openai/v1/chat/completions")
+
+    # OpenRouter's model thinks briefly, to stay fast.
+    def test_reasoning_effort(self):
+        _, post = self.open_router()
+        self.assertEqual(post.call_args.kwargs["json"]["reasoning_effort"], "low")

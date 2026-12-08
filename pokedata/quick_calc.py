@@ -13,6 +13,9 @@ from .stats import DEFAULT_NATURE, NATURES
 CLAUDE_MODEL = "claude-haiku-5-5"
 GEMINI_MODEL = "gemini-flash-lite-latest"
 OPENAI_MODEL = "gpt-5-mini"
+GROQ_MODEL = "openai/gpt-oss-120b"
+# shortcut: free OpenRouter models come and go, so swap this if OpenRouter drops it.
+OPEN_ROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free"
 BUSY = "Quick calc is busy. Try again in a minute."
 DOWN = "Quick calc isn't working right now. Try again later."
 UNREADABLE = "Couldn't read that. Try rewording it."
@@ -94,8 +97,23 @@ def ask_gemini(text, key):
 
 # OpenAI's JSON for the text.
 def ask_openai(text, key):
-    reply = post_json("https://api.openai.com/v1/chat/completions", {"Authorization": f"Bearer {key}"}, {
-        "model": OPENAI_MODEL, "reasoning_effort": "low", "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
+    return ask_chat("https://api.openai.com/v1/chat/completions", OPENAI_MODEL, text, key)
+
+
+# Groq's JSON for the text. Groq takes the same requests as OpenAI and has a free tier.
+def ask_groq(text, key):
+    return ask_chat("https://api.groq.com/openai/v1/chat/completions", GROQ_MODEL, text, key)
+
+
+# OpenRouter's JSON for the text, from a free model. Works like OpenAI too.
+def ask_open_router(text, key):
+    return ask_chat("https://openrouter.ai/api/v1/chat/completions", OPEN_ROUTER_MODEL, text, key)
+
+
+# The JSON for the text from an API that works like OpenAI's chat completions.
+def ask_chat(url, model, text, key):
+    reply = post_json(url, {"Authorization": f"Bearer {key}"}, {
+        "model": model, "reasoning_effort": "low", "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
         "response_format": {"type": "json_schema", "json_schema": {"name": "battle", "strict": True, "schema": SCHEMA}}})
     choice = reply["choices"][0]
     if choice["finish_reason"] != "stop" or choice["message"].get("refusal"):
@@ -116,7 +134,7 @@ def post_json(url, headers, body):
     return response.json()
 
 
-ASK = {"gemini": ask_gemini, "anthropic": ask_claude, "openai": ask_openai}
+ASK = {"gemini": ask_gemini, "groq": ask_groq, "open_router": ask_open_router, "anthropic": ask_claude, "openai": ask_openai}
 
 
 # The closest match to a typed name, or None.
@@ -128,8 +146,9 @@ def closest(name, options):
 # Checks Claude's answer against the database and builds the calc link.
 def build_link(battle):
     species, problems = species_ids(), []
-    yours = [pokemon for pokemon in (check_pokemon(said, species, problems) for said in battle["yours"]) if pokemon]
-    enemy = [pokemon for pokemon in (check_pokemon(said, species, problems) for said in battle["enemy"]) if pokemon]
+    # Some AIs send blank Pokémon and moves for ones the user didn't name, so those are skipped.
+    yours = [pokemon for pokemon in (check_pokemon(said, species, problems) for said in battle["yours"] if said["name"].strip()) if pokemon]
+    enemy = [pokemon for pokemon in (check_pokemon(said, species, problems) for said in battle["enemy"] if said["name"].strip()) if pokemon]
     attacker = closest(battle["attacker"], species) if battle["attacker"] else None
     # Claude sometimes puts the attacker on the enemy side.
     if attacker and attacker.name in names(enemy) and attacker.name not in names(yours):
@@ -172,7 +191,7 @@ def check_pokemon(said, species, problems):
         pokemon["ability"] = closest(said["ability"], {to_id(ability): ability for ability in abilities}) or problems.append(f"{name} can't have {said['ability']}.")
     if said["nature"]:
         pokemon["nature"] = closest(said["nature"], {nature: nature for nature in NATURES}) or problems.append(f"\"{said['nature']}\" isn't a nature.")
-    moves = [check_move(move, pokemon, problems) for move in said["moves"]]
+    moves = [check_move(move, pokemon, problems) for move in said["moves"] if move.strip()]
     pokemon["moves"] = [move for move in moves if move] + [move for move in pokemon["moves"] if move not in moves]
     return pokemon
 

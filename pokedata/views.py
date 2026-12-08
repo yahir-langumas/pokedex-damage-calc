@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from .damage_calculator import ALL_SPREAD_MOVES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator
-from .forms import ENEMY, ITEMS, MOVE_SLOTS, SCREENS, STAT_KEYS, STAT_LABELS, TEAM_SIZE, DamageCalcForm, DoublesForm, TeamForm, learnable_moves, pretty, slug, team_slots
+from .forms import ENEMY, ITEMS, MOVE_SLOTS, SCREENS, STAT_KEYS, STAT_LABELS, TEAM_SIZE, DamageCalcForm, DoublesForm, TeamForm, current_hp, learnable_moves, pretty, slug, team_slots
 from .models import CommonSet, Moves, Species
 from .quick_calc import MAX_LENGTH, QuickCalcError, quick_link
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_IV, NATURES, calculate_stats
@@ -203,7 +203,15 @@ def team_slot(form, number, species):
             "moves": [form[f"move{move}_{number}"] for move in range(1, MOVE_SLOTS + 1)],
             "move_options": [pretty(move.name) for move in learnable_moves(species).order_by("name")] if species else [],
             "rows": rows, "ev_total": sum(form.cleaned_data.get(f"ev_{key}_{number}") or 0 for key in STAT_KEYS),
-            "errors": form.slot_errors(number, species is not None)}
+            "errors": form.slot_errors(number, species is not None), **slot_hp(form, number, stats)}
+
+
+# A doubles slot's HP boxes and bar. The team builder doesn't have them.
+def slot_hp(form, number, stats):
+    if f"hp_{number}" not in form.fields:
+        return {}
+    return {"hp_fields": (form[f"hp_{number}"], form[f"hp_percent_{number}"]),
+            "hp": hp_details(stats, form.cleaned_data.get(f"hp_{number}"), form.cleaned_data.get(f"hp_percent_{number}"))}
 
 
 # The doubles calc page. Two Pokémon a side with full sets, and every hit each one can make with doubles rules.
@@ -338,6 +346,8 @@ def doubles_hit(data, attacker, defender, move, targets, boosts, on_field):
     spreads = move.name in FOE_SPREAD_MOVES or move.name in ALL_SPREAD_MOVES or (move.name == "expanding-force" and data["terrain"] == "psychic-terrain" and calc.grounded_attacker())
     spread = spreads and len(targets) > 1
     result = calc.calculate(attacker_boosts=boosts[attacker], defender_boosts=boosts[defender],
+                            attacker_hp=current_hp(calc.attacker_stats["hp"], data[f"hp_{attacker}"], data[f"hp_percent_{attacker}"]),
+                            defender_hp=current_hp(calc.defender_stats["hp"], data[f"hp_{defender}"], data[f"hp_percent_{defender}"]),
                             reflect=data[f"reflect_{side}"], light_screen=data[f"light_screen_{side}"], aurora_veil=data[f"aurora_veil_{side}"],
                             doubles=True, spread=spread, helping_hand=data[f"helping_hand_{attacker}"],
                             attacker_ally_ability=ally_ability(data, attacker, on_field), defender_ally_ability=ally_ability(data, defender, on_field))
@@ -431,8 +441,9 @@ def side_details(form, side):
                      "iv": form[f"{side}_iv_{key}"], "ev": form[f"{side}_ev_{key}"], "boost": form[f"{side}_boost_{key}"] if key != "hp" else None})
     abilities = species.abilities if species else []
     picked = form.data.get(f"{side}_ability")
-    fields = {name: form[f"{side}_{name}"] for name in ("pokemon", "item", "level", "nature", "status", "hp_percent")}
-    return {"species": species, "name": pretty(species.name) if species else "", "rows": rows, "fields": fields, "ev_total": sum(form.cleaned_data.get(f"{side}_ev_{key}") or 0 for key in STAT_KEYS),
+    fields = {name: form[f"{side}_{name}"] for name in ("pokemon", "item", "level", "nature", "status", "hp", "hp_percent")}
+    hp = hp_details(stats, form.cleaned_data.get(f"{side}_hp"), form.cleaned_data.get(f"{side}_hp_percent"))
+    return {"species": species, "hp": hp, "name": pretty(species.name) if species else "", "rows": rows, "fields": fields, "ev_total": sum(form.cleaned_data.get(f"{side}_ev_{key}") or 0 for key in STAT_KEYS),
             "abilities": [(ability, pretty(ability)) for ability in abilities], "ability": picked if picked in abilities else (abilities[0] if abilities else "")}
 
 
@@ -487,8 +498,21 @@ def hp_bar_widths(result):
     current = result["defender_hp"] * 100 / result["defender_max_hp"]
     after_min = max(0.0, current - result["min_percent"])
     after_max = max(0.0, current - result["max_percent"])
-    color = "green" if after_min > 50 else "yellow" if after_min > 20 else "red"
-    return {"current": round(current, 1), "after_min": round(after_min, 1), "after_max": round(after_max, 1), "range": round(after_min - after_max, 1), "color": color}
+    return {"current": round(current, 1), "after_min": round(after_min, 1), "after_max": round(after_max, 1), "range": round(after_min - after_max, 1), "color": hp_color(after_min)}
+
+
+# The HP bar's color, like in the games: green above half, yellow above a fifth, red below that.
+def hp_color(percent):
+    return "green" if percent > 50 else "yellow" if percent > 20 else "red"
+
+
+# A Pokémon's HP box: its max HP, current HP, the % left and the bar's color. None until its stats are known.
+def hp_details(stats, hp, percent):
+    if not stats:
+        return None
+    current = current_hp(stats["hp"], hp, percent)
+    left = current * 100 / stats["hp"]
+    return {"max": stats["hp"], "current": current, "percent": round(left, 1), "color": hp_color(left)}
 
 
 # "Neutral" for 1x, otherwise the multiplier, like "2x effective".

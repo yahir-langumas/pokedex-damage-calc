@@ -94,7 +94,7 @@ def nature_label(nature):
 NATURE_CHOICES = [(nature, nature_label(nature)) for nature in sorted(NATURES)]
 
 
-# Every input on the calc page. Each side gets a Pokémon, ability, item, level, nature, status, HP %, IVs, EVs and stat stages.
+# Every input on the calc page. Each side gets a Pokémon, ability, item, level, nature, status, current HP and HP %, IVs, EVs and stat stages.
 class DamageCalcForm(forms.Form):
     move = forms.CharField()
     weather = forms.ChoiceField(choices=WEATHER_CHOICES, required=False)
@@ -116,7 +116,8 @@ class DamageCalcForm(forms.Form):
             self.fields[f"{side}_level"] = forms.IntegerField(label=f"{name} level", min_value=MIN_LEVEL, max_value=MAX_LEVEL, initial=DEFAULT_LEVEL, required=False, widget=forms.NumberInput(attrs=number))
             self.fields[f"{side}_nature"] = forms.ChoiceField(label=f"{name} nature", choices=NATURE_CHOICES, initial=DEFAULT_NATURE, required=False)
             self.fields[f"{side}_status"] = forms.ChoiceField(label=f"{name} status", choices=STATUS_CHOICES, required=False)
-            self.fields[f"{side}_hp_percent"] = forms.IntegerField(label=f"{name} HP %", min_value=1, max_value=100, initial=100, required=False, widget=forms.NumberInput(attrs=number))
+            self.fields[f"{side}_hp"] = hp_field(f"{name} HP")
+            self.fields[f"{side}_hp_percent"] = hp_percent_field(f"{name} HP %")
             for key, stat in STAT_KEYS.items():
                 label = f"{name} {STAT_LABELS[stat]}"
                 self.fields[f"{side}_iv_{key}"] = forms.IntegerField(label=f"{label} IVs", min_value=0, max_value=MAX_IV, initial=MAX_IV, required=False, widget=forms.NumberInput(attrs=number))
@@ -196,15 +197,28 @@ class DamageCalcForm(forms.Form):
     def calc_options(self, calc):
         data = self.cleaned_data
         return {"critical_hit": data["critical_hit"], "attacker_boosts": self.boosts("attacker"), "defender_boosts": self.boosts("defender"),
-                "attacker_hp": current_hp(calc.attacker_stats["hp"], data["attacker_hp_percent"]), "defender_hp": current_hp(calc.defender_stats["hp"], data["defender_hp_percent"]),
+                "attacker_hp": current_hp(calc.attacker_stats["hp"], data["attacker_hp"], data["attacker_hp_percent"]),
+                "defender_hp": current_hp(calc.defender_stats["hp"], data["defender_hp"], data["defender_hp_percent"]),
                 "reflect": data["reflect"], "light_screen": data["light_screen"], "aurora_veil": data["aurora_veil"]}
 
 
-# Turns an HP % into HP. Always at least 1, and full HP if left blank.
-def current_hp(max_hp, percent):
+# A Pokémon's current HP. The HP box wins over the HP % box, and both blank means full HP. Always between 1 and its max HP.
+def current_hp(max_hp, hp, percent):
+    if hp is not None:
+        return max(1, min(hp, max_hp))
     if percent is None:
         return max_hp
     return max(1, max_hp * percent // 100)
+
+
+# The boxes for a Pokémon's current HP and HP %. The page's script keeps them in step.
+def hp_field(label):
+    return forms.IntegerField(label=label, min_value=1, required=False, widget=forms.NumberInput(attrs={"class": "num", "inputmode": "numeric", "placeholder": "Full", "data-hp": True}))
+
+
+def hp_percent_field(label):
+    return forms.IntegerField(label=label, min_value=1, max_value=100, initial=100, required=False,
+                              widget=forms.NumberInput(attrs={"class": "num", "inputmode": "numeric", "data-hp-percent": True, "data-default": 100}))
 
 
 
@@ -391,7 +405,7 @@ class DoublesForm(TeamForm):
     ENEMY_NAME = "the enemy side"
     DEFAULT = DEFAULT_BATTLE
 
-    # Adds the weather, terrain, each side's screens and Helping Hand for each Pokémon.
+    # Adds the weather, terrain, each side's screens, and Helping Hand and current HP for each Pokémon.
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["weather"] = forms.ChoiceField(choices=WEATHER_CHOICES, required=False)
@@ -401,3 +415,5 @@ class DoublesForm(TeamForm):
                 self.fields[f"{screen}_{side}"] = forms.BooleanField(required=False)
         for slot in self.YOUR_SLOTS + self.ENEMY_SLOTS:
             self.fields[f"helping_hand_{slot}"] = forms.BooleanField(required=False)
+            self.fields[f"hp_{slot}"] = hp_field("HP")
+            self.fields[f"hp_percent_{slot}"] = hp_percent_field("HP %")

@@ -53,16 +53,12 @@
     </label>
   </div>
 
-  <div class="field-row">
-    <label class="field">
-      <span>Status</span>
-      {{ details.fields.status }}
-    </label>
-    <label class="field">
-      <span>Current HP %</span>
-      {{ details.fields.hp_percent }}
-    </label>
-  </div>
+  <label class="field">
+    <span>Status</span>
+    {{ details.fields.status }}
+  </label>
+
+  {% include "hp_box.html" with id=side hp=details.hp hp_field=details.fields.hp percent_field=details.fields.hp_percent %}
 
   <table class="stat-table">
     <thead>

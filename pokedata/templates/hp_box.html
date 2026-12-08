@@ -1,0 +1,22 @@
+{# A Pokémon's current HP as a number and a %, with its HP bar. Typing in one box fills in the other. #}
+<div class="hp-box" data-hp-box>
+  <div class="field-row">
+    <label class="field">
+      <span>HP</span>
+      <span class="hp-input">{{ hp_field }}<span class="hp-max" id="{{ id }}-max-hp" data-live data-max-hp>{% if hp %}/ {{ hp.max }}{% endif %}</span></span>
+    </label>
+    <label class="field">
+      <span>HP %</span>
+      {{ percent_field }}
+    </label>
+  </div>
+  <div id="{{ id }}-hp-bar" data-live>
+    {% if hp %}
+    <div class="hp-bar" role="img" aria-label="{{ hp.current }} of {{ hp.max }} HP ({{ hp.percent|floatformat }}%)">
+      {# djlint:off H021 #}
+      <div class="hp-fill {{ hp.color }}" style="width: {{ hp.percent }}%"></div>
+      {# djlint:on #}
+    </div>
+    {% endif %}
+  </div>
+</div>

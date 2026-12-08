@@ -138,7 +138,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         if not settings.QUICK_CALC:
-            raise CommandError("Set GEMINI_API_KEY, ANTHROPIC_API_KEY or OPENAI_API_KEY first.")
+            raise CommandError("Set GEMINI_API_KEY, GROQ_API_KEY, OPEN_ROUTER_API_KEY, ANTHROPIC_API_KEY or OPENAI_API_KEY first.")
         passed = 0
         for text, page, expected in CASES:
             try:

@@ -42,6 +42,7 @@
         {{ slot.fields.nature }}
       </label>
     </div>
+    {% if slot.hp_fields %}{% include "hp_box.html" with id="slot-"|add:slot.number hp=slot.hp hp_field=slot.hp_fields.0 percent_field=slot.hp_fields.1 %}{% endif %}
 
     <table class="stat-table">
       <thead>

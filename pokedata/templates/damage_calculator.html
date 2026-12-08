@@ -134,6 +134,7 @@
    {% for name in items %}<option value="{{ name }}"></option>{% endfor %}
 </datalist>
 
+{% include "hp_script.html" %}
 <script>
   (function () {
     const form = document.getElementById("calc-form");
@@ -173,6 +174,7 @@
         const fresh = page.getElementById(element.id);
         if (fresh) element.innerHTML = fresh.innerHTML;
       });
+      syncHpBoxes();
       history.replaceState(null, "", "?" + params);
     }
 
@@ -218,9 +220,11 @@
       if (side === "attacker" && move) select.value = move;
     }
 
-    // Loads a Pokémon's abilities, moves and common set, then recalculates.
+    // Loads a Pokémon's abilities, moves and common set, then recalculates. A new Pokémon starts at full HP.
     async function loadPokemon(side) {
       const name = slug(document.getElementById("id_" + side + "_pokemon").value);
+      document.getElementById("id_" + side + "_hp").value = "";
+      document.getElementById("id_" + side + "_hp_percent").value = 100;
       if (pokemonNames.has(name)) {
         const response = await fetch(optionsUrl.replace("POKEMON", encodeURIComponent(name)));
         if (response.ok) {

@@ -109,6 +109,12 @@
     .hp-fill { height: 100%; background: var(--hp); transition: width var(--base) var(--ease); }
     .hp-fill.range { background: repeating-linear-gradient(135deg, var(--hp) 0 3px, transparent 3px 6px); opacity: 0.55; }
     .green { --hp: var(--hp-green); } .yellow { --hp: var(--hp-yellow); } .red { --hp: var(--hp-red); }
+    /* A Pokémon's own HP box, with its max HP next to the number */
+    .hp-box { margin-bottom: 16px; }
+    .hp-box .field { margin-bottom: 8px; }
+    .hp-input { display: flex; align-items: center; gap: 8px; }
+    .hp-input input { flex: 1; min-width: 0; }
+    .hp-max { flex: none; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 
     /* Official Pokémon type colors */
     .type-normal   { background: #A8A878; }

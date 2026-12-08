@@ -1,0 +1,31 @@
+{# Keeps each Pokémon's HP and HP % boxes in step. The singles and doubles calcs both use it. #}
+<script>
+  (function () {
+    // Fills in the other box from the one just typed in. A blank HP box means full HP.
+    function syncHp(input) {
+      const box = input.closest("[data-hp-box]");
+      const max = Number(box.querySelector("[data-max-hp]").textContent.replace(/\D/g, ""));
+      if (!max) return;
+      const hp = box.querySelector("[data-hp]");
+      const percent = box.querySelector("[data-hp-percent]");
+      if (input === hp) {
+        if (hp.value === "") percent.value = 100;
+        else {
+          hp.value = Math.max(1, Math.min(Math.round(Number(hp.value)), max));
+          percent.value = Math.max(1, Math.round(hp.value * 100 / max));
+        }
+      } else if (percent.value !== "") {
+        hp.value = Number(percent.value) >= 100 ? "" : Math.max(1, Math.floor(max * percent.value / 100));
+      }
+    }
+
+    document.addEventListener("input", function (event) {
+      if (event.target.matches("[data-hp], [data-hp-percent]")) syncHp(event.target);
+    });
+
+    // After the page updates, a new max HP (from new EVs or level) can change the %, so it's worked out again.
+    window.syncHpBoxes = function () {
+      document.querySelectorAll("[data-hp]").forEach(function (hp) { if (hp.value !== "") syncHp(hp); });
+    };
+  })();
+</script>
