@@ -14,7 +14,9 @@ import config.urls
 from pokedata.models import CommonSet, Learnset, Moves, Species, Type
 from pokedata.damage_calculator import MEGA_STONES, DamageCalculator, apply_stage, held_form, mega_evolve, chain_modifiers, damage_rolls, ko_chance_text, modifier_from, poke_round, to_4096
 from pokedata.stats import DEFAULT_NATURE, calculate_stats, make_build
-from pokedata.forms import ITEMS, current_hp, learnable_moves, pretty, slug
+from pokedata.forms import ITEMS, current_hp, learnable_moves, pretty, slug, species_ids, to_id
+from pokedata.management.commands.import_species import skipped
+from pokedata.management.commands.import_learnset import SHOWDOWN_LEARNSETS, SHOWDOWN_POKEDEX, showdown_moves, showdown_sources
 from pokedata.views import hp_color, hp_details
 from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, QuickCalcError, build_link, quick_link, read_battle
 from pokedata.templatetags.names import showdown_name, sprite
@@ -1600,6 +1602,12 @@ def fake_response(data, error=False):
     return response
 
 
+# PokeAPI's list of alternate forms, which import_species asks for after the 1025 regular Pokémon. Empty unless a test fills it in.
+FORMS_LIST = "?offset=1025&limit=2000"
+# Empty Showdown data for import_learnset, so only PokeAPI's moves get saved.
+NO_SHOWDOWN = {"learnsets.json": fake_response({}), "pokedex.json": fake_response({})}
+
+
 # Runs an import command with requests.get faked. fake(key) builds the normal response, special = {key: response} for ones that need real data.
 # The key is the end of the URL, like "fire" or "25". Returns every (url, timeout) the command asked for.
 def run_import(command, fake, special=None):
@@ -1741,7 +1749,7 @@ class ImportSpeciesTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         charizard = fake_pokemon(6, "charizard", types=("fire", "flying"), abilities=("blaze", "solar-power"), stats=(78, 84, 78, 109, 85, 100))
-        cls.requests_made = run_import("import_species", fake_pokemon, {"6": fake_response(charizard)})
+        cls.requests_made = run_import("import_species", fake_pokemon, {"6": fake_response(charizard), FORMS_LIST: fake_response({"results": []})})
 
     # All 1025 Pokémon get saved.
     def test_saves_all_species(self):
@@ -1757,14 +1765,15 @@ class ImportSpeciesTests(TestCase):
         self.assertEqual((charizard.height, charizard.weight, charizard.base_experience), (10, 100, 60))
         self.assertEqual(charizard.sprite, "https://example.com/6.png")
 
-    # It asks PokeAPI for each Pokémon by its pokedex number, with a 10 second timeout.
+    # It asks PokeAPI for each Pokémon by its pokedex number, then for the list of forms, with a 10 second timeout.
     def test_api_calls(self):
-        self.assertEqual(len(self.requests_made), 1025)
+        self.assertEqual(len(self.requests_made), 1026)
         self.assertIn(("https://pokeapi.co/api/v2/pokemon/25/", 10), self.requests_made)
+        self.assertEqual(self.requests_made[-1], (f"https://pokeapi.co/api/v2/pokemon/{FORMS_LIST}", 10))
 
     # Running it again doesn't make duplicates.
     def test_run_twice(self):
-        run_import("import_species", fake_pokemon)
+        run_import("import_species", fake_pokemon, {FORMS_LIST: fake_response({"results": []})})
         self.assertEqual(Species.objects.count(), 1025)
 
     # If PokeAPI gives an error, the import stops there. Pokémon saved before the error stay saved.
@@ -1780,6 +1789,8 @@ class ImportLearnsetTests(TestCase):
     # Runs the import once with real moves for Pikachu and Garchomp. Each test checks what it saved.
     @classmethod
     def setUpTestData(cls):
+        # The learnset import goes through the Pokémon in the database.
+        run_import("import_species", fake_pokemon, {FORMS_LIST: fake_response({"results": []})})
         pikachu = fake_pokemon(25, "pikachu", moves=[("thunderbolt", ["scarlet-violet", "sword-shield"]), ("volt-tackle", ["scarlet-violet"]), ("thunder-punch", ["sword-shield"])])
         garchomp = fake_pokemon(445, "garchomp", moves=[("earthquake", ["scarlet-violet", "scarlet-violet"]), ("dragon-claw", ["scarlet-violet"])])
         alakazam = fake_pokemon(65, "alakazam", moves=[("psychic", ["champions", "sword-shield"]), ("psybeam", ["sword-shield"]), ("shadow-ball", ["legends-za"])])
@@ -1787,7 +1798,7 @@ class ImportLearnsetTests(TestCase):
         rattata = fake_pokemon(19, "rattata", moves=[("super-fang", ["legends-arceus", "lets-go-pikachu-lets-go-eevee", "brilliant-diamond-shining-pearl"]), ("tackle", ["legends-arceus"])])
         cls.pikachu = fake_response(pikachu)
         cls.requests_made = run_import("import_learnset", fake_pokemon, {"25": cls.pikachu, "445": fake_response(garchomp), "65": fake_response(alakazam),
-                                                                         "598": fake_response(ferrothorn), "19": fake_response(rattata)})
+                                                                         "598": fake_response(ferrothorn), "19": fake_response(rattata), **NO_SHOWDOWN})
 
     # A learnset gets saved for all 1025 Pokémon.
     def test_saves_all_learnsets(self):
@@ -1806,14 +1817,14 @@ class ImportLearnsetTests(TestCase):
     def test_empty_learnset(self):
         self.assertEqual(Learnset.objects.get(species_id=1).moves, [])
 
-    # It asks PokeAPI for each Pokémon by its pokedex number, with a 10 second timeout.
+    # It gets Showdown's data, then asks PokeAPI for each Pokémon by its pokedex number, with a 10 second timeout.
     def test_api_calls(self):
-        self.assertEqual(len(self.requests_made), 1025)
+        self.assertEqual(len(self.requests_made), 1027)
         self.assertIn(("https://pokeapi.co/api/v2/pokemon/1/", 10), self.requests_made)
 
     # Running it again doesn't make duplicates.
     def test_run_twice(self):
-        run_import("import_learnset", fake_pokemon)
+        run_import("import_learnset", fake_pokemon, NO_SHOWDOWN)
         self.assertEqual(Learnset.objects.count(), 1025)
 
     # A Pokémon that isn't in Scarlet and Violet gets its Pokémon Champions moves.
@@ -1831,7 +1842,7 @@ class ImportLearnsetTests(TestCase):
     # Running it again updates a learnset that's out of date.
     def test_updates_old_learnset(self):
         Learnset.objects.filter(species_id=25).update(moves=["splash"])
-        run_import("import_learnset", fake_pokemon, {"25": self.pikachu})
+        run_import("import_learnset", fake_pokemon, {"25": self.pikachu, **NO_SHOWDOWN})
         self.assertEqual(Learnset.objects.get(species_id=25).moves, ["thunderbolt", "volt-tackle"])
 
 
@@ -1947,7 +1958,7 @@ class HomePageTests(TestCase):
     def test_counts(self):
         response = self.client.get(reverse("home"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual((response.context["species_count"], response.context["moves_count"], response.context["items_count"]), ("1,025", "919", "310"))
+        self.assertEqual((response.context["species_count"], response.context["moves_count"], response.context["items_count"]), ("1,134", "919", "310"))
 
     # The home page links to the damage calculator and the Pokédex.
     def test_links(self):
@@ -4457,3 +4468,354 @@ class QuickCalcOpenRouterTests(TestCase):
     def test_reasoning_effort(self):
         _, post = self.open_router()
         self.assertEqual(post.call_args.kwargs["json"]["reasoning_effort"], "low")
+
+
+# A fake PokeAPI form, like Raichu-Alola, with the species it's a form of.
+def fake_form(pokedex_id, name, dex_number, **values):
+    return {**fake_pokemon(pokedex_id, name, **values), "species": {"name": name.split("-")[0], "url": f"https://pokeapi.co/api/v2/pokemon-species/{dex_number}/"}}
+
+
+class AlternateFormTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # Runs import_species --forms-only with the given forms in PokeAPI's list. Returns every URL it asked for.
+    def import_forms(self, *forms):
+        listing = fake_response({"results": [{"name": form["name"], "url": f"https://pokeapi.co/api/v2/pokemon/{form['id']}/"} for form in forms]})
+        pages = {str(form["id"]): fake_response(form) for form in forms}
+        with patch("pokedata.management.commands.import_species.requests.get") as get:
+            get.side_effect = lambda url, timeout: listing if FORMS_LIST in url else pages[url.rstrip("/").split("/")[-1]]
+            call_command("import_species", "--forms-only")
+        return [call.args[0] for call in get.call_args_list]
+
+    # The calc page with the given Pokémon and move.
+    def calc(self, attacker, move, defender, **values):
+        return self.client.get(reverse("damage_calculator"), {"attacker_pokemon": attacker, "move": move, "defender_pokemon": defender, **values})
+
+    # Megas, Gigantamax and Totem forms are skipped. Megas come from Mega Stones.
+    def test_skips_mega_gmax_totem(self):
+        self.assertTrue(all(skipped(name) for name in ("charizard-mega-x", "charizard-gmax", "raticate-totem-alola", "groudon-primal")))
+
+    # Forms a Pokémon only takes mid-battle are skipped.
+    def test_skips_battle_only(self):
+        self.assertTrue(all(skipped(name) for name in ("aegislash-blade", "darmanitan-galar-zen", "minior-red", "castform-sunny", "ogerpon-wellspring-mask")))
+
+    # Pikachu in costumes and caps is skipped.
+    def test_skips_pikachu(self):
+        self.assertTrue(all(skipped(name) for name in ("pikachu-rock-star", "pikachu-alola-cap", "pikachu-starter")))
+
+    # Regional and other forms are kept.
+    def test_keeps_forms(self):
+        self.assertFalse(any(skipped(name) for name in ("ninetales-alola", "ursaluna-bloodmoon", "rotom-wash", "landorus-therian", "tauros-paldea-aqua-breed")))
+
+    # A form is saved with its National Pokédex number.
+    def test_import_saves_form(self):
+        self.import_forms(fake_form(20001, "eevee-test", 133, types=("electric", "fairy")))
+        form = Species.objects.get(pokedex_id=20001)
+        self.assertEqual((form.name, form.types, form.dex_number, form.number), ("eevee-test", ["electric", "fairy"], 133, 133))
+
+    # A form that battles exactly like one already saved isn't saved again.
+    def test_import_skips_look_alike(self):
+        raichu = Species.objects.get(name="raichu")
+        stats = tuple(raichu.stats[stat] for stat in STAT_NAMES)
+        self.import_forms(fake_form(20002, "raichu-twin", 26, types=raichu.types, abilities=raichu.abilities, stats=stats))
+        self.assertFalse(Species.objects.filter(pokedex_id=20002).exists())
+
+    # Skipped forms aren't even fetched.
+    def test_import_skips_requests(self):
+        urls = self.import_forms(fake_form(20003, "garchomp-mega", 445))
+        self.assertEqual(len(urls), 1)
+
+    # --forms-only doesn't fetch the 1025 regular Pokémon.
+    def test_import_forms_only(self):
+        urls = self.import_forms(fake_form(20004, "snorlax-test", 143, types=("ice",)))
+        self.assertEqual(urls, [f"https://pokeapi.co/api/v2/pokemon/{FORMS_LIST}", "https://pokeapi.co/api/v2/pokemon/20004/"])
+
+    # A form without base experience still saves.
+    def test_import_no_base_experience(self):
+        self.import_forms({**fake_form(20005, "snorlax-test", 143, types=("ice",)), "base_experience": None})
+        self.assertEqual(Species.objects.get(pokedex_id=20005).base_experience, 0)
+
+    # import_learnset --forms-only only fetches the forms' moves.
+    def test_learnset_forms_only(self):
+        with patch("pokedata.management.commands.import_learnset.requests.get") as get:
+            get.side_effect = lambda url, timeout: fake_response({}) if url.endswith(".json") else fake_response(fake_pokemon(url.rstrip("/").split("/")[-1]))
+            call_command("import_learnset", "--forms-only")
+        self.assertEqual(get.call_count, Species.objects.filter(dex_number__isnull=False).count() + 2)
+
+    # The saved data has 109 forms, each with its own moves.
+    def test_saved_forms(self):
+        forms = Species.objects.filter(dex_number__isnull=False)
+        self.assertEqual(forms.count(), 109)
+        self.assertEqual(Learnset.objects.filter(species_id__in=forms.values("pokedex_id")).count(), 109)
+
+    # Bloodmoon Ursaluna has its own types, ability, stats and moves.
+    def test_bloodmoon_ursaluna(self):
+        bloodmoon = Species.objects.get(name="ursaluna-bloodmoon")
+        self.assertEqual((bloodmoon.types, bloodmoon.abilities, bloodmoon.number), (["ground", "normal"], ["minds-eye"], 901))
+        self.assertTrue(learnable_moves(bloodmoon).filter(name="blood-moon").exists())
+
+    # Regular Pokémon show their own number.
+    def test_number_regular(self):
+        self.assertEqual(Species.objects.get(name="ursaluna").number, 901)
+
+    # Forms used in doubles have common sets from Smogon.
+    def test_common_set(self):
+        self.assertTrue(CommonSet.objects.filter(name="ursaluna-bloodmoon").exists())
+        self.assertTrue(CommonSet.objects.filter(name="indeedee-female").exists())
+
+    # The calc works on a form and shows its National Pokédex number.
+    def test_calc_page(self):
+        response = self.calc("ursaluna-bloodmoon", "blood-moon", "flutter-mane")
+        self.assertEqual(response.context["result"], make_calc("ursaluna-bloodmoon", "flutter-mane", "blood-moon").calculate())
+        self.assertContains(response, '<div class="dex-number">#901</div>')
+
+    # A form's types change the damage, so Alolan Ninetales takes neutral damage from Dragon moves.
+    def test_calc_form_types(self):
+        self.assertEqual(self.calc("garchomp", "dragon-claw", "ninetales-alola").context["result"]["effectiveness"], 0)
+
+    # The Pokédex lists forms right after their regular form.
+    def test_pokedex_order(self):
+        names = [pokemon.name for pokemon in self.client.get(reverse("pokemon_table")).context["species_list"]]
+        self.assertEqual(names.index("ursaluna-bloodmoon"), names.index("ursaluna") + 1)
+
+    # A form and its regular form can't be on the same team.
+    def test_team_same_pokemon(self):
+        errors = self.client.get(reverse("team_builder"), {"pokemon_1": "raichu", "pokemon_2": "raichu-alola"}).context["slots"][1]["errors"]
+        self.assertIn("Raichu Alola is already on your team.", errors)
+
+    # A form can be on a team with other Pokémon.
+    def test_team_form(self):
+        slot = self.client.get(reverse("team_builder"), {"pokemon_1": "tauros-paldea-aqua-breed", "ability_1": "intimidate"}).context["slots"][0]
+        self.assertEqual((slot["species"].name, slot["errors"]), ("tauros-paldea-aqua-breed", []))
+
+    # The doubles calc labels a form by its name.
+    def test_doubles_label(self):
+        results = self.client.get(reverse("doubles_calculator"), {"pokemon_1": "raichu-alola", "move1_1": "expanding-force", "pokemon_e1": "snorlax"}).context["results"]
+        self.assertIn("Your Raichu Alola", [attacker["label"] for attacker in results["attackers"]])
+
+    # A form's sprite comes from Showdown's Gen 5 sprites.
+    def test_sprite(self):
+        self.assertEqual(sprite(Species.objects.get(name="ninetales-alola"))["still"], f"{SHOWDOWN}/ninetales-alola.png")
+
+    # A missing form sprite falls back to the form's official artwork.
+    def test_sprite_fallback(self):
+        context = sprite(Species.objects.get(name="ursaluna-bloodmoon"), back=True)
+        self.assertEqual((context["fallback"], context["pixel_fallback"]), ("https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/10272.png", False))
+
+    # Forms Showdown names its own way get the right sprite.
+    def test_sprite_showdown_names(self):
+        self.assertEqual([showdown_name(name) for name in ("indeedee-female", "tauros-paldea-aqua-breed", "necrozma-dusk")], ["indeedee-f", "tauros-paldeaaqua", "necrozma-duskmane"])
+
+    # Showdown's names find the form, like Indeedee-F.
+    def test_showdown_name_lookup(self):
+        self.assertEqual(species_ids()["indeedeef"].name, "indeedee-female")
+
+    # Quick calc reads a form's name.
+    def test_quick_calc_form(self):
+        path, params = link_parts(build_link(battle([said("Ursaluna-Bloodmoon")], [said("Flutter Mane")], "Ursaluna-Bloodmoon", "Blood Moon")))
+        self.assertEqual((params["attacker_pokemon"], params["move"]), ("ursaluna-bloodmoon", "blood-moon"))
+
+    # Quick calc reads Showdown's form names too.
+    def test_quick_calc_showdown_name(self):
+        path, params = link_parts(build_link(battle([said("Indeedee-F")], [said("Snorlax")], "Indeedee-F", "Psychic")))
+        self.assertEqual(params["attacker_pokemon"], "indeedee-female")
+
+    # Quick calc tells the AI how to name forms.
+    def test_quick_calc_prompt(self):
+        self.assertIn('"Ursaluna-Bloodmoon"', SYSTEM)
+
+    # Thick Club doubles Alolan Marowak's Attack too.
+    def test_thick_club_alolan_marowak(self):
+        calc = make_calc("marowak-alola", "snorlax", "bonemerang", attacker_item="thick-club")
+        self.assertEqual(calc.thick_club_item_attacker(), calc.attacker_stats["attack"] * 2)
+
+    # Leek raises Galarian Farfetch'd's crit ratio too.
+    def test_leek_galarian_farfetchd(self):
+        self.assertEqual(make_calc("farfetchd-galar", "snorlax", "leaf-blade", attacker_item="leek").leek_item_attacker(), 2)
+
+    # A regional form can't use its regular form's Mega Stone.
+    def test_no_mega_for_forms(self):
+        slowbro = Species.objects.get(name="slowbro-galar")
+        self.assertIs(mega_evolve(slowbro, "slowbronite"), slowbro)
+
+
+# Showdown's learnsets and Pokédex, cut down to what the tests need.
+SD_LEARNSETS = {
+    "rotom": {"learnset": {"thunderbolt": ["9M", "8M"], "voltswitch": ["9M"]}},
+    "rotomwash": {"learnset": {"hydropump": ["9R"]}},
+    "deoxys": {"learnset": {"psychoboost": ["9S0"], "calmmind": ["9M"]}},
+    "castform": {"learnset": {"weatherball": ["7L1", "6L1"], "ember": ["7L10"], "tackle": ["3L1"]}},
+    "indeedeef": {"learnset": {"psychic": ["9L1"], "expandingforce": ["8T"]}},
+    "landorus": {"learnset": {"earthquake": ["9M"]}},
+}
+SD_POKEDEX = {
+    "rotom": {"name": "Rotom"}, "rotomwash": {"name": "Rotom-Wash", "baseSpecies": "Rotom", "changesFrom": "Rotom"},
+    "deoxys": {"name": "Deoxys"}, "deoxysattack": {"name": "Deoxys-Attack", "baseSpecies": "Deoxys", "changesFrom": "Deoxys"},
+    "castform": {"name": "Castform"}, "indeedee": {"name": "Indeedee"}, "indeedeef": {"name": "Indeedee-F", "baseSpecies": "Indeedee"},
+    "landorus": {"name": "Landorus"}, "meloettapirouette": {"name": "Meloetta-Pirouette", "baseSpecies": "Meloetta"},
+    "meloetta": {"name": "Meloetta"},
+}
+
+
+class ShowdownMovesTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # The moves Showdown gives a saved Pokémon, with the test data above.
+    def moves_for(self, name):
+        names = {to_id(move): move for move in Moves.objects.values_list("name", flat=True)}
+        return showdown_moves(name, SD_LEARNSETS, SD_POKEDEX, names)
+
+    # Runs import_learnset with the given flags, PokeAPI giving each Pokémon only Tackle. Returns every URL it asked for.
+    def import_moves(self, *flags):
+        def get(url, timeout):
+            if url == SHOWDOWN_LEARNSETS:
+                return fake_response(SD_LEARNSETS)
+            if url == SHOWDOWN_POKEDEX:
+                return fake_response(SD_POKEDEX)
+            return fake_response(fake_pokemon(url.rstrip("/").split("/")[-1], moves=[("tackle", ["scarlet-violet"])]))
+        with patch("pokedata.management.commands.import_learnset.requests.get", side_effect=get) as fake:
+            call_command("import_learnset", *flags)
+        return [call.args[0] for call in fake.call_args_list]
+
+    # A saved Pokémon's moves.
+    def saved(self, name):
+        return set(Learnset.objects.get(species_id=Species.objects.get(name=name).pokedex_id).moves)
+
+    # A Pokémon's own Showdown moves are read.
+    def test_sources_own(self):
+        self.assertEqual(showdown_sources("castform", SD_LEARNSETS, SD_POKEDEX)["weatherball"], ["7L1", "6L1"])
+
+    # A form that changes from another Pokémon also gets that Pokémon's moves, like Rotom-Wash.
+    def test_sources_changes_from(self):
+        self.assertEqual(set(showdown_sources("rotomwash", SD_LEARNSETS, SD_POKEDEX)), {"hydropump", "thunderbolt", "voltswitch"})
+
+    # A form with no list of its own uses its regular form's, like Deoxys-Attack.
+    def test_sources_no_list(self):
+        self.assertEqual(set(showdown_sources("deoxysattack", SD_LEARNSETS, SD_POKEDEX)), {"psychoboost", "calmmind"})
+
+    # A form with its own list doesn't take its regular form's, like Indeedee-F.
+    def test_sources_own_list_only(self):
+        self.assertEqual(set(showdown_sources("indeedeef", SD_LEARNSETS, SD_POKEDEX)), {"psychic", "expandingforce"})
+
+    # A Pokémon Showdown doesn't have gives nothing.
+    def test_sources_unknown(self):
+        self.assertEqual(showdown_sources("missingno", SD_LEARNSETS, SD_POKEDEX), {})
+
+    # A Pokémon that's its own base species doesn't loop forever.
+    def test_sources_no_loop(self):
+        pokedex = {"castform": {"name": "Castform", "baseSpecies": "Castform"}}
+        self.assertEqual(set(showdown_sources("castform", {}, pokedex)), set())
+
+    # Only the newest generation's moves are used, so Castform gets its Gen 7 moves but not Gen 3's Tackle.
+    def test_newest_generation(self):
+        self.assertEqual(self.moves_for("castform"), {"weather-ball", "ember"})
+
+    # Showdown's names become this database's names, like weatherball to weather-ball.
+    def test_move_names(self):
+        self.assertIn("weather-ball", self.moves_for("castform"))
+
+    # Moves this database doesn't have are skipped.
+    def test_unknown_moves(self):
+        learnsets = {"castform": {"learnset": {"notamove": ["9M"], "ember": ["9M"]}}}
+        names = {to_id(move): move for move in Moves.objects.values_list("name", flat=True)}
+        self.assertEqual(showdown_moves("castform", learnsets, SD_POKEDEX, names), {"ember"})
+
+    # Forms Showdown names its own way are found, like Indeedee-F. Expanding Force is Gen 8 only, so it isn't added.
+    def test_showdown_name(self):
+        self.assertEqual(self.moves_for("indeedee-female"), {"psychic"})
+
+    # Regular forms are found by the Pokémon's name, like Landorus for landorus-incarnate.
+    def test_regular_form_name(self):
+        self.assertEqual(self.moves_for("landorus-incarnate"), {"earthquake"})
+
+    # A battle-only form with no list uses its regular form's, like Meloetta-Pirouette.
+    def test_base_species_fallback(self):
+        self.assertEqual(showdown_sources("meloettapirouette", {"meloetta": {"learnset": {"relicsong": ["9S"]}}}, SD_POKEDEX), {"relicsong": ["9S"]})
+
+    # A Pokémon with no Showdown moves gets nothing extra.
+    def test_no_moves(self):
+        self.assertEqual(self.moves_for("snorlax"), set())
+
+    # The import adds Showdown's moves to PokeAPI's.
+    def test_import_adds(self):
+        self.import_moves()
+        self.assertEqual(self.saved("rotom-wash"), {"tackle", "hydro-pump", "thunderbolt", "volt-switch"})
+
+    # The import keeps PokeAPI's moves that Showdown doesn't list.
+    def test_import_keeps_pokeapi(self):
+        self.import_moves()
+        self.assertIn("tackle", self.saved("castform"))
+
+    # The import gets Showdown's data once, with a 60 second timeout.
+    def test_import_fetches_showdown_once(self):
+        urls = self.import_moves("--forms-only")
+        self.assertEqual((urls.count(SHOWDOWN_LEARNSETS), urls.count(SHOWDOWN_POKEDEX)), (1, 1))
+
+    # --showdown-only doesn't ask PokeAPI again.
+    def test_showdown_only_no_pokeapi(self):
+        self.assertEqual(self.import_moves("--showdown-only"), [SHOWDOWN_LEARNSETS, SHOWDOWN_POKEDEX])
+
+    # --showdown-only keeps the saved moves and adds Showdown's.
+    def test_showdown_only_keeps_saved(self):
+        before = self.saved("castform")
+        self.import_moves("--showdown-only")
+        self.assertEqual(self.saved("castform"), before | {"weather-ball", "ember"})
+
+    # --showdown-only never takes a move away.
+    def test_showdown_only_never_removes(self):
+        before = {learnset.species_id: set(learnset.moves) for learnset in Learnset.objects.all()}
+        self.import_moves("--showdown-only")
+        self.assertTrue(all(before[learnset.species_id] <= set(learnset.moves) for learnset in Learnset.objects.all()))
+
+    # Moves are saved in order.
+    def test_sorted(self):
+        self.import_moves("--showdown-only")
+        moves = Learnset.objects.get(species_id=Species.objects.get(name="rotom-wash").pokedex_id).moves
+        self.assertEqual(moves, sorted(moves))
+
+    # If Showdown is down, the import stops before changing anything.
+    def test_showdown_error(self):
+        before = self.saved("castform")
+        with patch("pokedata.management.commands.import_learnset.requests.get", return_value=fake_response({}, error=True)):
+            with self.assertRaises(requests.HTTPError):
+                call_command("import_learnset", "--showdown-only")
+        self.assertEqual(self.saved("castform"), before)
+
+    # The saved data now has the moves PokeAPI was missing, like Castform's Ember.
+    def test_saved_castform(self):
+        self.assertIn("ember", self.saved("castform"))
+
+    # Kecleon can use Fire Punch.
+    def test_saved_kecleon(self):
+        self.assertIn("fire-punch", self.saved("kecleon"))
+
+    # Spinda can use Helping Hand.
+    def test_saved_spinda(self):
+        self.assertIn("helping-hand", self.saved("spinda"))
+
+    # Deoxys-Attack gets Deoxys's moves, like Calm Mind.
+    def test_saved_deoxys_attack(self):
+        self.assertIn("calm-mind", self.saved("deoxys-attack"))
+
+    # Galarian Stunfisk can use Crunch.
+    def test_saved_stunfisk_galar(self):
+        self.assertIn("crunch", self.saved("stunfisk-galar"))
+
+    # Indeedee-F still can't use Expanding Force, since it only learns it in Sword and Shield.
+    def test_saved_indeedee_female(self):
+        self.assertNotIn("expanding-force", self.saved("indeedee-female"))
+
+    # A newly added move works in the team builder.
+    def test_team_builder(self):
+        slot = self.client.get(reverse("team_builder"), {"pokemon_1": "spinda", "move1_1": "helping-hand"}).context["slots"][0]
+        self.assertEqual(slot["errors"], [])
+
+    # A newly added move works in the calc.
+    def test_calc_page(self):
+        response = self.client.get(reverse("damage_calculator"), {"attacker_pokemon": "kecleon", "move": "fire-punch", "defender_pokemon": "snorlax"})
+        self.assertEqual(response.context["result"], make_calc("kecleon", "snorlax", "fire-punch").calculate())
+
+    # Quick calc accepts a newly added move.
+    def test_quick_calc(self):
+        path, params = link_parts(build_link(battle([said("Kecleon")], [said("Snorlax")], "Kecleon", "Fire Punch")))
+        self.assertEqual(params["move"], "fire-punch")

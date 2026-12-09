@@ -6,7 +6,7 @@
       {% if details.species %}
       {% if side == "attacker" %}{% sprite details.species back=True alt=details.name %}{% else %}{% sprite details.species alt=details.name %}{% endif %}
       <div>
-        <div class="dex-number">#{{ details.species.pokedex_id }}</div>
+        <div class="dex-number">#{{ details.species.number }}</div>
         <div class="type-badges">
           {% for type in details.species.types %}<span class="type-badge type-{{ type }}">{{ type }}</span>{% endfor %}
         </div>

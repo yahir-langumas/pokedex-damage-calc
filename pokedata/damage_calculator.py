@@ -6444,23 +6444,23 @@ class DamageCalculator:
             return self.defender_stats["defense"]
         return self.defender_stats["defense"] * 2
 
-    # Thick Club: Doubles Cubone and Marowak's Attack.
+    # Thick Club: Doubles Cubone and Marowak's Attack, Alolan Marowak included.
     def thick_club_item_attacker(self):
-        if self.held_item_attacker() != "thick-club" or self.attacker.pokedex_id not in (104, 105):
+        if self.held_item_attacker() != "thick-club" or self.attacker.number not in (104, 105):
             return self.attacker_stats["attack"]
         return self.attacker_stats["attack"] * 2
     def thick_club_item_defender(self):
-        if self.held_item_defender() != "thick-club" or self.defender.pokedex_id not in (104, 105):
+        if self.held_item_defender() != "thick-club" or self.defender.number not in (104, 105):
             return self.defender_stats["attack"]
         return self.defender_stats["attack"] * 2
 
-    # Leek: Raises Farfetch'd and Sirfetch'd's critical hit ratio by 2 stages. Returns how many crit stages it adds.
+    # Leek: Raises Farfetch'd and Sirfetch'd's critical hit ratio by 2 stages, Galarian Farfetch'd included. Returns how many crit stages it adds.
     def leek_item_attacker(self):
-        if self.held_item_attacker() != "leek" or self.attacker.pokedex_id not in (83, 865):
+        if self.held_item_attacker() != "leek" or self.attacker.number not in (83, 865):
             return 0
         return 2
     def leek_item_defender(self):
-        if self.held_item_defender() != "leek" or self.defender.pokedex_id not in (83, 865):
+        if self.held_item_defender() != "leek" or self.defender.number not in (83, 865):
             return 0
         return 2
 

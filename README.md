@@ -19,10 +19,11 @@ The damage formula follows [Smogon's open-source damage calculator](https://gith
 - **Common sets:** picking a Pokémon fills in its most used ability, item, nature, EVs and moves from Smogon's monthly usage stats. Untick **Fill in common sets** to keep your own set.
 - **Mega Evolution:** give a Pokémon its Mega Stone and it battles as its Mega, with the Mega's types, stats, ability and weight. Works in every calculator and in Quick calc, and covers all 92 Mega Stones, including the new ones from Legends: Z-A that Pokémon Champions uses. The sprite switches to the Mega too, and to the Origin, Primal or masked form for those held items. A few Legends: Z-A Megas don't have a sprite yet and show the regular one.
 - **Doubles calculator:** every hit in a 2v2, with spread moves, Intimidate, Helping Hand, doubles screens and ally abilities like Friend Guard.
+- **Regional and alternate forms:** 109 forms like Alolan Ninetales, Galarian Slowking, Hisuian Arcanine, Paldean Tauros, Bloodmoon Ursaluna, Rotom's appliances and the Therian forms, each with its own types, stats, abilities, moves, sprite and common set. A form counts as the same Pokémon as its regular form on a team, like in real formats. Megas, Primals and battle-only forms like Aegislash Blade still come from their item or ability.
 - **HP bars:** set each Pokémon's current HP as a number or a %, and the other box fills itself in. A green, yellow or red HP bar shows what's left, like in the games. Works in both calculators, so abilities like Multiscale, Blaze and Sturdy use the HP you pick.
 - **Team builder and matchups:** build your team and an enemy team of up to six. The matchup grid shows each Pokémon's best hit on each enemy and the best hit back, and every square links to that calc.
 - **Damage engine:** all 314 abilities and 310 held items, plus multi-hit moves, moves whose power changes, and battle forms.
-- **Pokédex and moves:** search all 1,025 Pokémon, with links to Bulbapedia, Smogon and Limitless VGC, and every move's stats.
+- **Pokédex and moves:** search all 1,025 Pokémon plus 109 regional and alternate forms, with links to Bulbapedia, Smogon and Limitless VGC, and every move's stats.
 
 ## Screenshots
 
@@ -73,7 +74,7 @@ Then open `http://127.0.0.1:8000/`.
 
 Quick calc shows up once there's an AI key. Add `GEMINI_API_KEY` (free from [Google AI Studio](https://aistudio.google.com/)), `GROQ_API_KEY` (free from [Groq](https://console.groq.com/keys)), `OPEN_ROUTER_API_KEY` (free from [OpenRouter](https://openrouter.ai/keys)), `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` to a `.env` file in the project folder. Both `runserver` and Docker read it.
 
-The saved data covers everything. To pull fresh data from PokeAPI, run `import_types`, `import_moves`, `import_species` and `import_learnset` with `python manage.py` (this takes a while). `import_sets` loads last month's common sets from Smogon, or `import_sets --month 2026-11` for a given month.
+The saved data covers everything. To pull fresh data from PokeAPI, run `import_types`, `import_moves`, `import_species` and `import_learnset` with `python manage.py` (this takes a while). `import_species` and `import_learnset` take `--forms-only` to just refresh the alternate forms. `import_learnset` also adds the moves PokeAPI is missing from Pokémon Showdown's data, and `import_learnset --showdown-only` does only that. `import_sets` loads last month's common sets from Smogon, or `import_sets --month 2026-11` for a given month.
 
 ## Running Tests
 
@@ -81,14 +82,14 @@ The saved data covers everything. To pull fresh data from PokeAPI, run `import_t
 python manage.py test
 ```
 
-With `DJANGO_DEBUG` set, this runs 677 tests covering the damage engine, the calculators, the team builder and matchups, common sets, Quick calc, and the PokeAPI and Smogon imports. The AIs, PokeAPI and Smogon are faked, so no key or internet is needed.
+With `DJANGO_DEBUG` set, this runs 737 tests covering the damage engine, the calculators, the team builder and matchups, common sets, Quick calc, and the PokeAPI and Smogon imports. The AIs, PokeAPI and Smogon are faked, so no key or internet is needed.
 
 `python manage.py evaluate_quick_calc` sends 100 typed battles (60 singles and 40 doubles, with typos, items, natures and abilities) to the real AI and prints how many came out right. Free on Gemini's free tier.
 
 ## Credits & Attribution
 
 - **[PokeAPI](https://pokeapi.co/):** all of the Pokémon data and sprites, except for the ones below.
-- **[Pokémon Showdown](https://github.com/smogon/pokemon-showdown):** the Mega Evolution data, and the sprites for Megas and other held item forms.
+- **[Pokémon Showdown](https://github.com/smogon/pokemon-showdown):** the Mega Evolution data, the moves PokeAPI is missing, and the sprites for Megas and alternate forms.
 - **[Smogon's damage calculator](https://calc.pokemonshowdown.com/)** ([source](https://github.com/smogon/damage-calc)): the damage formula is based on it, and its results were used to check this calculator's numbers. MIT licensed, Copyright (c) 2013-2025 Honko and other contributors ([license](https://github.com/smogon/damage-calc/blob/master/LICENSE)).
 - **[Smogon's usage stats](https://www.smogon.com/stats/):** the common sets, from Doubles OU and National Dex Doubles.
 - **[Bulbapedia](https://bulbapedia.bulbagarden.net/):** reference for how abilities and held items work in battle.

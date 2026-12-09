@@ -13,9 +13,16 @@ class Species(models.Model):
     stats = models.JSONField()
     total_stats = models.IntegerField()
     sprite = models.URLField()
+    # The National Pokédex number for alternate forms like Ursaluna-Bloodmoon, whose pokedex_id is PokeAPI's form number. None for regular Pokémon.
+    dex_number = models.IntegerField(null=True, blank=True)
     def __str__(self):
         return self.name
-    
+
+    # The National Pokédex number to show, like 901 for both Ursaluna and Ursaluna-Bloodmoon.
+    @property
+    def number(self):
+        return self.dex_number or self.pokedex_id
+
 class Moves(models.Model): 
     name = models.CharField(max_length=100)
     move_id = models.IntegerField(unique = True)

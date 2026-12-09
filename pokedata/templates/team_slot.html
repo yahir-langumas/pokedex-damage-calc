@@ -13,7 +13,7 @@
       {% if slot.enemy %}{% sprite slot.species alt=slot.name %}{% else %}{% sprite slot.species back=True alt=slot.name %}{% endif %}
       <div>
         <div class="slot-name">{{ slot.name }}</div>
-        <div class="dex-number">#{{ slot.species.pokedex_id }} · Base stat total: {{ slot.species.total_stats }}</div>
+        <div class="dex-number">#{{ slot.species.number }} · Base stat total: {{ slot.species.total_stats }}</div>
         <div class="type-badges">
           {% for type in slot.species.types %}<span class="type-badge type-{{ type }}">{{ type }}</span>{% endfor %}
         </div>

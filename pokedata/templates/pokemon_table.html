@@ -46,7 +46,7 @@
     {% for pokemon in species_list %}
     <div class="pokemon-card" data-name="{{ pokemon.name }}">
       {% sprite pokemon still=True %}
-      <div class="dex-number">#{{ pokemon.pokedex_id }}</div>
+      <div class="dex-number">#{{ pokemon.number }}</div>
       <div class="pokemon-name">{{ pokemon.name|pretty }}</div>
       <div class="type-badges">
         {% for type in pokemon.types %}

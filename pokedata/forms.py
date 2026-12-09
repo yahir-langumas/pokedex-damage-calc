@@ -4,6 +4,15 @@ from .damage_calculator import MEGA_STONES, DamageCalculator, held_form
 from .models import Learnset, Moves, Species
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_EV, MAX_IV, MAX_LEVEL, MIN_LEVEL, NATURES, make_build
 
+# Forms Showdown names its own way.
+SHOWDOWN_NAMES = {
+    "meowstic-female": "meowstic-f", "indeedee-female": "indeedee-f", "basculegion-female": "basculegion-f", "oinkologne-female": "oinkologne-f",
+    "tauros-paldea-combat-breed": "tauros-paldeacombat", "tauros-paldea-blaze-breed": "tauros-paldeablaze", "tauros-paldea-aqua-breed": "tauros-paldeaaqua",
+    "mr-mime-galar": "mrmime-galar", "darmanitan-galar-standard": "darmanitan-galar", "necrozma-dusk": "necrozma-duskmane", "necrozma-dawn": "necrozma-dawnwings",
+    "maushold-family-of-three": "maushold", "squawkabilly-yellow-plumage": "squawkabilly-yellow", "rockruff-own-tempo": "rockruff",
+}
+
+
 # Damage Calculator Form
 
 SIDES = ("attacker", "defender")
@@ -80,6 +89,9 @@ def species_ids():
     species = {to_id(pokemon.name): pokemon for pokemon in Species.objects.all()}
     for pokemon in list(species.values()):
         species.setdefault(to_id(pokemon.name.split("-")[0]), pokemon)
+        # Showdown and Smogon's names for forms, like Indeedee-F.
+        if pokemon.name in SHOWDOWN_NAMES:
+            species.setdefault(to_id(SHOWDOWN_NAMES[pokemon.name]), pokemon)
     return species
 
 
@@ -329,13 +341,14 @@ class TeamForm(forms.Form):
             team.append(species)
         return team
 
-    # Looks up a slot's Pokémon. Returns None if the slot is empty, the name is wrong or the Pokémon is already on the team.
+    # Looks up a slot's Pokémon. Returns None if the slot is empty, the name is wrong or the Pokémon (or another form of it) is already on the team.
     def clean_pokemon(self, data, slot, team, team_name):
         typed = (data.get(f"pokemon_{slot}") or "").strip()
         species = Species.objects.filter(name=slug(typed)).first() if typed else None
         if typed and species is None:
             self.add_error(f"pokemon_{slot}", f"{typed} isn't a Pokémon.")
-        elif species is not None and species in team:
+        # Forms count as the same Pokémon, so Raichu and Raichu-Alola can't both be on a team.
+        elif species is not None and species.number in [pokemon.number for pokemon in team if pokemon]:
             self.add_error(f"pokemon_{slot}", f"{pretty(species.name)} is already on {team_name}.")
             return None
         return species

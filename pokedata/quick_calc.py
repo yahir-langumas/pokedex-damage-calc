@@ -25,6 +25,7 @@ SYSTEM = """You read a Pokémon battle description and fill in a damage calculat
 - format: "doubles" if it says doubles or puts two Pokémon on a side, otherwise "singles".
 - yours: the attacker's side. enemy: the other side. Use each Pokémon's English name, like "Flutter Mane".
 - For a Mega, use the regular Pokémon with its Mega Stone as the item, like "Charizard" holding "Charizardite Y".
+- For a regional or other form, put the form after the name, like "Ninetales-Alola", "Slowking-Galar", "Ursaluna-Bloodmoon" or "Rotom-Wash".
 - For each Pokémon, only fill in the item, ability, nature and moves the user said. Use "" and [] for the rest. Never guess a set.
 - attacker, move, target: who attacks, with what, and who it hits. Use "" for any the user didn't say."""
 

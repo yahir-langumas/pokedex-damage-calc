@@ -1,5 +1,6 @@
 from urllib.parse import urlencode
 from django.conf import settings
+from django.db.models.functions import Coalesce
 from django.http import Http404, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -49,7 +50,8 @@ def example_battle():
 
 
 def pokemon_table(request):
-    species_list = Species.objects.all().order_by("pokedex_id")
+    # Alternate forms go right after their regular form, like Ursaluna-Bloodmoon after Ursaluna.
+    species_list = Species.objects.all().order_by(Coalesce("dex_number", "pokedex_id"), "pokedex_id")
     return render(request, "pokemon_table.html", {"species_list": species_list})
 
 
