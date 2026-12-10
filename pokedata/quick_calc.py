@@ -30,13 +30,14 @@ SYSTEM = """You read a Pokémon battle description and fill in a damage calculat
 - For a Mega, use the regular Pokémon with its Mega Stone as the item, like "Charizard" holding "Charizardite Y".
 - For a regional or other form, put the form after the name, like "Ninetales-Alola", "Slowking-Galar", "Ursaluna-Bloodmoon" or "Rotom-Wash".
 - For each Pokémon, only fill in the item, ability, nature and moves the user said. Use "" and [] for the rest. Never guess a set.
+- hp: the percent of HP the Pokémon has left, like 50 for "50% hp", "half health" or "at half". Use 100 if the user didn't say.
 - attacker, move, target: who attacks, with what, and who it hits. Use "" for any the user didn't say."""
 
 POKEMON = {
     "type": "object",
     "properties": {"name": {"type": "string"}, "item": {"type": "string"}, "ability": {"type": "string"}, "nature": {"type": "string"},
-                   "moves": {"type": "array", "items": {"type": "string"}}},
-    "required": ["name", "item", "ability", "nature", "moves"],
+                   "moves": {"type": "array", "items": {"type": "string"}}, "hp": {"type": "integer"}},
+    "required": ["name", "item", "ability", "nature", "moves", "hp"],
     "additionalProperties": False,
 }
 SCHEMA = {
@@ -190,6 +191,9 @@ def check_pokemon(said, species, problems):
     common = CommonSet.objects.filter(name=match.name).first()
     pokemon = {"species": match, "ability": common.ability if common else match.abilities[0], "item": common.item if common else "",
                "nature": common.nature if common else DEFAULT_NATURE, "evs": common.evs if common else {}, "moves": list(common.moves) if common else []}
+    # The AI's HP percent, kept between 1 and 100. Full HP when it didn't send a number.
+    hp = said.get("hp")
+    pokemon["hp"] = max(1, min(100, int(hp))) if isinstance(hp, (int, float)) and hp > 0 else 100
     name = pretty(match.name)
     if said["item"]:
         pokemon["item"] = closest(said["item"], {to_id(item): item for item in ITEMS}) or problems.append(f"Couldn't find an item called \"{said['item']}\".")
@@ -225,6 +229,8 @@ def singles_link(attacker, defender, move):
     for side, pokemon in (("attacker", attacker), ("defender", defender)):
         params.update({f"{side}_pokemon": pokemon["species"].name, f"{side}_ability": pokemon["ability"], f"{side}_item": pokemon["item"], f"{side}_nature": pokemon["nature"]})
         params.update({f"{side}_ev_{key}": pokemon["evs"][key] for key in STAT_KEYS if pokemon["evs"].get(key)})
+        if pokemon["hp"] < 100:
+            params[f"{side}_hp_percent"] = pokemon["hp"]
     return f"{reverse('damage_calculator')}?{urlencode(params)}"
 
 
@@ -235,4 +241,6 @@ def doubles_link(yours, enemy):
         params.update({f"pokemon_{slot}": pokemon["species"].name, f"ability_{slot}": pokemon["ability"], f"item_{slot}": pokemon["item"], f"nature_{slot}": pokemon["nature"]})
         params.update({f"ev_{key}_{slot}": pokemon["evs"][key] for key in STAT_KEYS if pokemon["evs"].get(key)})
         params.update({f"move{number}_{slot}": move for number, move in enumerate(pokemon["moves"][:MOVE_SLOTS], 1)})
+        if pokemon["hp"] < 100:
+            params[f"hp_percent_{slot}"] = pokemon["hp"]
     return f"{reverse('doubles_calculator')}?{urlencode(params)}"

@@ -15,7 +15,7 @@ The damage formula follows [Smogon's open-source damage calculator](https://gith
 ## Features
 
 - **Damage calculator:** set up both Pokémon, a move, their builds, their current HP, and the weather, terrain and screens. Shows all 16 rolls, the % of HP, the KO chance and a Smogon-style summary line. Results update as you go, and every calc has a shareable link.
-- **Quick calc:** type a battle like "Flutter Mane Moonblast on Kingambit" and the calculator opens filled in. An AI reads the sentence, every Pokémon, move, item and ability is checked against the database, and the damage engine does the math. Anything left out comes from the common sets. Got 100 out of 100 typed test battles right, including typos, shorthand like "EQ", and doubles.
+- **Quick calc:** type a battle like "Flutter Mane Moonblast on Kingambit" and the calculator opens filled in. An AI reads the sentence, every Pokémon, move, item and ability is checked against the database, and the damage engine does the math. HP like "at 50%" or "half health" fills in the HP boxes. Anything left out comes from the common sets. Got 100 out of 100 typed test battles right, including typos, shorthand like "EQ", and doubles.
 - **Common sets:** picking a Pokémon fills in its most used ability, item, nature, EVs and moves from Smogon's monthly usage stats. Untick **Fill in common sets** to keep your own set.
 - **Mega Evolution:** give a Pokémon its Mega Stone and it battles as its Mega, with the Mega's types, stats, ability and weight. Works in every calculator and in Quick calc, and covers all 92 Mega Stones, including the new ones from Legends: Z-A that Pokémon Champions uses. The sprite switches to the Mega too, and to the Origin, Primal or masked form for those held items. A few Legends: Z-A Megas don't have a sprite yet and show the regular one.
 - **Doubles calculator:** every hit in a 2v2, with spread moves, Intimidate, Helping Hand, doubles screens and ally abilities like Friend Guard.
@@ -82,7 +82,7 @@ The saved data covers everything. To pull fresh data from PokeAPI, run `import_t
 python manage.py test
 ```
 
-With `DJANGO_DEBUG` set, this runs 737 tests covering the damage engine, the calculators, the team builder and matchups, common sets, Quick calc, and the PokeAPI and Smogon imports. The AIs, PokeAPI and Smogon are faked, so no key or internet is needed.
+With `DJANGO_DEBUG` set, this runs 767 tests covering the damage engine, the calculators, the team builder and matchups, common sets, Quick calc, and the PokeAPI and Smogon imports. The AIs, PokeAPI and Smogon are faked, so no key or internet is needed.
 
 `python manage.py evaluate_quick_calc` sends 100 typed battles (60 singles and 40 doubles, with typos, items, natures and abilities) to the real AI and prints how many came out right. Free on Gemini's free tier.
 

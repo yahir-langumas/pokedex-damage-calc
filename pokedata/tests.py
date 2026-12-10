@@ -18,7 +18,7 @@ from pokedata.forms import ITEMS, current_hp, learnable_moves, pretty, slug, spe
 from pokedata.management.commands.import_species import skipped
 from pokedata.management.commands.import_learnset import SHOWDOWN_LEARNSETS, SHOWDOWN_POKEDEX, showdown_moves, showdown_sources
 from pokedata.views import hp_color, hp_details
-from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, QuickCalcError, build_link, quick_link, read_battle
+from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, POKEMON, QuickCalcError, build_link, quick_link, read_battle
 from pokedata.templatetags.names import showdown_name, sprite
 
 # Builds a DamageCalculator from Pokémon and move names.
@@ -3284,8 +3284,8 @@ class CommonSetPageTests(TestCase):
 
 
 # One Pokémon the way Claude sends it back.
-def said(name, item="", ability="", nature="", moves=()):
-    return {"name": name, "item": item, "ability": ability, "nature": nature, "moves": list(moves)}
+def said(name, item="", ability="", nature="", moves=(), hp=100):
+    return {"name": name, "item": item, "ability": ability, "nature": nature, "moves": list(moves), "hp": hp}
 
 
 # A whole battle the way Claude sends it back.
@@ -4819,3 +4819,172 @@ class ShowdownMovesTests(TestCase):
     def test_quick_calc(self):
         path, params = link_parts(build_link(battle([said("Kecleon")], [said("Snorlax")], "Kecleon", "Fire Punch")))
         self.assertEqual(params["move"], "fire-punch")
+
+
+class QuickCalcHpTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # The singles link's params.
+    def build(self, yours, enemy, attacker="Garchomp", move="Earthquake", target=""):
+        return link_parts(build_link(battle(yours, enemy, attacker, move, target)))[1]
+
+    # The doubles link's params.
+    def doubles(self, yours, enemy, attacker="Garchomp", move="Earthquake"):
+        return link_parts(build_link(battle(yours, enemy, attacker, move, format="doubles")))[1]
+
+    # The link for a battle that Groq reads, with only a Groq key.
+    def groq_link(self, reply):
+        with override_settings(QUICK_CALC_KEYS={"groq": "q-key"}), patch("pokedata.quick_calc.requests.post", return_value=fake_post(reply=openai_reply(json.dumps(reply)))):
+            return quick_link("Garchomp vs Steelix 50% hp")
+
+    # The AI is asked for each Pokémon's HP.
+    def test_schema_has_hp(self):
+        self.assertIn("hp", POKEMON["properties"])
+        self.assertIn("hp", POKEMON["required"])
+
+    # HP comes back as a whole number.
+    def test_schema_integer(self):
+        self.assertEqual(POKEMON["properties"]["hp"], {"type": "integer"})
+
+    # The prompt explains HP with an example.
+    def test_prompt_mentions_hp(self):
+        self.assertIn('50 for "50% hp"', SYSTEM)
+
+    # The prompt says to use full HP when the user didn't say.
+    def test_prompt_default_full(self):
+        self.assertIn("Use 100 if the user didn't say", SYSTEM)
+
+    # The defender's HP goes in its HP % box.
+    def test_defender_hp(self):
+        self.assertEqual(self.build([said("Garchomp")], [said("Steelix", hp=50)])["defender_hp_percent"], "50")
+
+    # The attacker's HP goes in its HP % box.
+    def test_attacker_hp(self):
+        self.assertEqual(self.build([said("Garchomp", hp=30)], [said("Steelix")])["attacker_hp_percent"], "30")
+
+    # Both sides can have their own HP.
+    def test_both_sides(self):
+        params = self.build([said("Garchomp", hp=30)], [said("Steelix", hp=75)])
+        self.assertEqual((params["attacker_hp_percent"], params["defender_hp_percent"]), ("30", "75"))
+
+    # Full HP is left out of the link.
+    def test_full_left_out(self):
+        params = self.build([said("Garchomp")], [said("Steelix")])
+        self.assertNotIn("attacker_hp_percent", params)
+        self.assertNotIn("defender_hp_percent", params)
+
+    # An AI that doesn't send HP means full HP.
+    def test_missing_hp(self):
+        steelix = said("Steelix")
+        del steelix["hp"]
+        self.assertNotIn("defender_hp_percent", self.build([said("Garchomp")], [steelix]))
+
+    # Over 100 is cut down to full HP.
+    def test_over_100(self):
+        self.assertNotIn("defender_hp_percent", self.build([said("Garchomp")], [said("Steelix", hp=150)]))
+
+    # 0 means the AI didn't know, so full HP.
+    def test_zero(self):
+        self.assertNotIn("defender_hp_percent", self.build([said("Garchomp")], [said("Steelix", hp=0)]))
+
+    # Negative HP is ignored.
+    def test_negative(self):
+        self.assertNotIn("defender_hp_percent", self.build([said("Garchomp")], [said("Steelix", hp=-20)]))
+
+    # Text instead of a number is ignored.
+    def test_text(self):
+        self.assertNotIn("defender_hp_percent", self.build([said("Garchomp")], [said("Steelix", hp="half")]))
+
+    # A blank HP is ignored.
+    def test_none(self):
+        self.assertNotIn("defender_hp_percent", self.build([said("Garchomp")], [said("Steelix", hp=None)]))
+
+    # A decimal is rounded down to a whole percent.
+    def test_decimal(self):
+        self.assertEqual(self.build([said("Garchomp")], [said("Steelix", hp=33.7)])["defender_hp_percent"], "33")
+
+    # 1% is the lowest.
+    def test_one_percent(self):
+        self.assertEqual(self.build([said("Garchomp")], [said("Steelix", hp=1)])["defender_hp_percent"], "1")
+
+    # 99% still counts as hurt.
+    def test_99(self):
+        self.assertEqual(self.build([said("Garchomp")], [said("Steelix", hp=99)])["defender_hp_percent"], "99")
+
+    # HP stays with its Pokémon when the sides get swapped.
+    def test_follows_swap(self):
+        params = self.build([said("Steelix", hp=50)], [said("Garchomp")])
+        self.assertEqual((params["defender_pokemon"], params["defender_hp_percent"]), ("steelix", "50"))
+
+    # HP goes with the target, not the first enemy.
+    def test_follows_target(self):
+        params = self.build([said("Garchomp")], [said("Kingambit"), said("Steelix", hp=40)], target="Steelix")
+        self.assertEqual((params["defender_pokemon"], params["defender_hp_percent"]), ("steelix", "40"))
+
+    # Doubles puts an enemy's HP in its slot.
+    def test_doubles_enemy(self):
+        params = self.doubles([said("Garchomp")], [said("Dragonite"), said("Heatran", hp=50)])
+        self.assertEqual(params["hp_percent_e2"], "50")
+        self.assertNotIn("hp_percent_e1", params)
+
+    # Doubles puts your Pokémon's HP in its slot.
+    def test_doubles_yours(self):
+        self.assertEqual(self.doubles([said("Garchomp", hp=25)], [said("Dragonite")])["hp_percent_1"], "25")
+
+    # The attacker moves to slot 1 with its HP.
+    def test_doubles_attacker_slot(self):
+        params = self.doubles([said("Incineroar"), said("Garchomp", hp=60)], [said("Dragonite")])
+        self.assertEqual((params["pokemon_1"], params["hp_percent_1"]), ("garchomp", "60"))
+        self.assertNotIn("hp_percent_2", params)
+
+    # Full HP is left out in doubles too.
+    def test_doubles_full_left_out(self):
+        params = self.doubles([said("Garchomp")], [said("Dragonite")])
+        self.assertFalse([key for key in params if key.startswith("hp_percent")])
+
+    # The calc page opens with the defender at that HP.
+    def test_singles_page(self):
+        url = build_link(battle([said("Garchomp")], [said("Steelix", hp=50)], "Garchomp", "Earthquake"))
+        result = self.client.get(url).context["result"]
+        self.assertEqual(result["defender_hp"], result["defender_max_hp"] * 50 // 100)
+
+    # Low attacker HP sets off Blaze on the calc page.
+    def test_singles_page_blaze(self):
+        full = build_link(battle([said("Charizard", ability="Blaze")], [said("Venusaur")], "Charizard", "Flamethrower"))
+        low = build_link(battle([said("Charizard", ability="Blaze", hp=10)], [said("Venusaur")], "Charizard", "Flamethrower"))
+        self.assertGreater(self.client.get(low).context["result"]["max_damage"], self.client.get(full).context["result"]["max_damage"])
+
+    # The doubles page opens with the enemy at that HP.
+    def test_doubles_page(self):
+        def heatran_hp(hp):
+            url = build_link(battle([said("Garchomp")], [said("Dragonite"), said("Heatran", hp=hp)], "Garchomp", "Earthquake", format="doubles"))
+            attacker = self.client.get(url).context["results"]["attackers"][0]
+            column = [target["slot"] for target in attacker["targets"]].index("e2")
+            return attacker["moves"][0]["cells"][column]["result"]["defender_hp"]
+        self.assertEqual(heatran_hp(50), heatran_hp(100) * 50 // 100)
+
+    # Groq's HP makes it into the link.
+    def test_groq(self):
+        url = self.groq_link(battle([said("Garchomp")], [said("Steelix", hp=50)], "Garchomp", "Earthquake"))
+        self.assertEqual(link_parts(url)[1]["defender_hp_percent"], "50")
+
+    # The Quick calc box returns a link with the HP.
+    @override_settings(QUICK_CALC=True, QUICK_CALC_KEYS={"groq": "q-key"})
+    def test_endpoint(self):
+        reply = openai_reply(json.dumps(battle([said("Garchomp")], [said("Steelix", hp=50)], "Garchomp", "Earthquake")))
+        with patch("pokedata.quick_calc.requests.post", return_value=fake_post(reply=reply)):
+            url = self.client.post(reverse("quick_calc"), {"text": "Garchomp Earthquake on Steelix at 50% hp"}).json()["url"]
+        self.assertEqual(link_parts(url)[1]["defender_hp_percent"], "50")
+
+    # "Garchomp vs Steelix 50% hp" with no move uses Garchomp's set and keeps the HP.
+    def test_no_move(self):
+        params = link_parts(self.groq_link(battle([said("Garchomp")], [said("Steelix", hp=50)], "Garchomp")))[1]
+        self.assertEqual((params["defender_pokemon"], params["defender_hp_percent"]), ("steelix", "50"))
+        self.assertTrue(params["move"])
+
+    # HP doesn't change anything else in the link.
+    def test_rest_unchanged(self):
+        full = self.build([said("Garchomp")], [said("Steelix")])
+        hurt = self.build([said("Garchomp")], [said("Steelix", hp=50)])
+        del hurt["defender_hp_percent"]
+        self.assertEqual(full, hurt)
