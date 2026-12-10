@@ -1,4 +1,5 @@
 import json
+import logging
 from difflib import get_close_matches
 from urllib.parse import urlencode
 import anthropic
@@ -20,6 +21,8 @@ BUSY = "Quick calc is busy. Try again in a minute."
 DOWN = "Quick calc isn't working right now. Try again later."
 UNREADABLE = "Couldn't read that. Try rewording it."
 MAX_LENGTH = 300
+# Logs why an AI call failed.
+log = logging.getLogger(__name__)
 
 SYSTEM = """You read a Pokémon battle description and fill in a damage calculator. You never calculate damage.
 - format: "doubles" if it says doubles or puts two Pokémon on a side, otherwise "singles".
@@ -78,7 +81,8 @@ def ask_claude(text, key):
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}})
     except anthropic.RateLimitError:
         raise QuickCalcError(BUSY)
-    except (anthropic.APIStatusError, anthropic.APIConnectionError):
+    except (anthropic.APIStatusError, anthropic.APIConnectionError) as failure:
+        log.warning("Quick calc: Claude failed: %s", failure)
         raise QuickCalcError(DOWN)
     if response.stop_reason != "end_turn":
         raise QuickCalcError(UNREADABLE)
@@ -126,11 +130,13 @@ def ask_chat(url, model, text, key):
 def post_json(url, headers, body):
     try:
         response = requests.post(url, headers=headers, json=body, timeout=30)
-    except requests.RequestException:
+    except requests.RequestException as failure:
+        log.warning("Quick calc: %s failed: %s", url, failure)
         raise QuickCalcError(DOWN)
     if response.status_code == 429:
         raise QuickCalcError(BUSY)
     if not response.ok:
+        log.warning("Quick calc: %s returned %s: %.300s", url, response.status_code, response.text)
         raise QuickCalcError(DOWN)
     return response.json()
 
