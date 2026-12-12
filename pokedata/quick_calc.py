@@ -66,12 +66,31 @@ def read_battle(text):
         if not key:
             continue
         try:
-            return json.loads(ASK[provider](text, key))
+            return tidy(json.loads(ASK[provider](text, key)))
         except ValueError:
             error = QuickCalcError(UNREADABLE)
         except QuickCalcError as failed:
             error = failed
     raise error
+
+
+# The AI's JSON in the shape SCHEMA asks for. Free models don't always follow it, so missing or wrong-type values become blank.
+# Raises ValueError if it isn't a battle at all, so the next AI gets a try.
+def tidy(battle):
+    if not isinstance(battle, dict):
+        raise ValueError("not a battle")
+
+    def text(value):
+        return value if isinstance(value, str) else ""
+
+    def texts(value):
+        return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+    def team(value):
+        pokemon = [said for said in value if isinstance(said, dict)] if isinstance(value, list) else []
+        return [{**{key: text(said.get(key)) for key in ("name", "item", "ability", "nature")}, "moves": texts(said.get("moves")), "hp": said.get("hp")} for said in pokemon]
+
+    return {**{key: text(battle.get(key)) for key in ("format", "attacker", "move", "target")}, "yours": team(battle.get("yours")), "enemy": team(battle.get("enemy"))}
 
 
 # Claude's JSON for the text.
@@ -194,7 +213,7 @@ def check_pokemon(said, species, problems):
                "nature": common.nature if common else DEFAULT_NATURE, "evs": common.evs if common else {}, "moves": list(common.moves) if common else strongest_moves(match)}
     # The AI's HP percent, kept between 1 and 100. Full HP when it didn't send a number.
     hp = said.get("hp")
-    pokemon["hp"] = max(1, min(100, int(hp))) if isinstance(hp, (int, float)) and hp > 0 else 100
+    pokemon["hp"] = min(100, int(hp)) if isinstance(hp, (int, float)) and not isinstance(hp, bool) and 1 <= hp < float("inf") else 100
     name = pretty(match.name)
     if said["item"]:
         pokemon["item"] = closest(said["item"], {to_id(item): item for item in ITEMS}) or problems.append(f"Couldn't find an item called \"{said['item']}\".")

@@ -18,7 +18,7 @@ from pokedata.forms import ITEMS, current_hp, learnable_moves, pretty, slug, spe
 from pokedata.management.commands.import_species import skipped
 from pokedata.management.commands.import_learnset import SHOWDOWN_LEARNSETS, SHOWDOWN_POKEDEX, showdown_moves, showdown_sources
 from pokedata.views import hp_color, hp_details
-from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, POKEMON, QuickCalcError, build_link, check_pokemon, quick_link, read_battle, strongest_moves
+from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, POKEMON, QuickCalcError, build_link, check_pokemon, quick_link, read_battle, strongest_moves, tidy
 from pokedata.templatetags.names import showdown_name, sprite
 
 # Builds a DamageCalculator from Pokémon and move names.
@@ -5167,3 +5167,49 @@ class QuickCalcDoublesFixTests(TestCase):
         params = self.build([said("Pikachu"), said("Garchomp"), said("Flutter Mane")], [said("Kingambit")])[1]
         self.assertEqual((params["pokemon_1"], params["pokemon_2"]), ("flutter-mane", "pikachu"))
         self.assertNotIn("garchomp", params.values())
+
+
+class QuickCalcTidyTests(TestCase):
+    fixtures = ["pokedata"]
+    GOOD = battle([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake")
+
+    # The good battle with one key changed.
+    def changed(self, key, value):
+        return {**self.GOOD, key: value}
+
+    # The good battle with one of Garchomp's keys changed.
+    def garchomp(self, key, value):
+        return {**self.GOOD, "yours": [{**said("Garchomp"), key: value}]}
+
+    # Reads a battle from a faked Groq reply. Returns the link, or the message.
+    def read(self, reply, keys=None):
+        posts = [fake_post(reply=openai_reply(json.dumps(r))) for r in (reply if isinstance(reply, tuple) else (reply,))]
+        with override_settings(QUICK_CALC_KEYS=keys or {"groq": "q-key"}), patch("pokedata.quick_calc.requests.post", side_effect=posts):
+            try:
+                return quick_link("Garchomp Earthquake on Kingambit")
+            except QuickCalcError as error:
+                return str(error)
+
+    # Moves as one string are empty, not one move per letter.
+    def test_moves_string(self):
+        self.assertEqual(tidy(self.garchomp("moves", "Earthquake"))["yours"][0]["moves"], [])
+
+    # A side that's null asks for one on each side.
+    def test_read_null_side(self):
+        self.assertEqual(self.read({**self.GOOD, "enemy": None}), "Name at least one Pokémon on each side.")
+
+    # A reply that isn't a battle goes to the next AI.
+    def test_next_ai(self):
+        url = self.read(([self.GOOD], self.GOOD), keys={"groq": "q-key", "open_router": "o-key"})
+        self.assertTrue(url.startswith(reverse("damage_calculator")))
+
+    # HP of true isn't 1%.
+    def test_hp_true(self):
+        self.assertNotIn("hp_percent", self.read(self.changed("enemy", [said("Kingambit", hp=True)])))
+
+    # The Quick calc box answers a bad reply with a message, not a crash.
+    @override_settings(QUICK_CALC=True, QUICK_CALC_KEYS={"groq": "q-key"})
+    def test_endpoint(self):
+        with patch("pokedata.quick_calc.requests.post", return_value=fake_post(reply=openai_reply(json.dumps(["nope"])))):
+            response = self.client.post(reverse("quick_calc"), {"text": "Garchomp Earthquake on Kingambit"})
+        self.assertEqual((response.status_code, response.json()["error"]), (400, UNREADABLE))
