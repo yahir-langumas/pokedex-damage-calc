@@ -169,7 +169,8 @@ def build_link(battle):
     move = check_move(battle["move"], user) if battle["move"] else None
     if move:
         user["moves"] = [move] + [name for name in user["moves"] if name != move]
-    if battle["format"] == "doubles":
+    # Two Pokémon on a side is doubles, even if the AI said singles.
+    if battle["format"] == "doubles" or len(yours) > 1 or len(enemy) > 1:
         # The attacker goes in slot 1.
         return doubles_link(([user] + [pokemon for pokemon in yours if pokemon is not user])[:2], enemy[:2])
     target = closest(battle["target"], species) if battle["target"] else None
@@ -190,7 +191,7 @@ def check_pokemon(said, species, problems):
         return None
     common = CommonSet.objects.filter(name=match.name).first()
     pokemon = {"species": match, "ability": common.ability if common else match.abilities[0], "item": common.item if common else "",
-               "nature": common.nature if common else DEFAULT_NATURE, "evs": common.evs if common else {}, "moves": list(common.moves) if common else []}
+               "nature": common.nature if common else DEFAULT_NATURE, "evs": common.evs if common else {}, "moves": list(common.moves) if common else strongest_moves(match)}
     # The AI's HP percent, kept between 1 and 100. Full HP when it didn't send a number.
     hp = said.get("hp")
     pokemon["hp"] = max(1, min(100, int(hp))) if isinstance(hp, (int, float)) and hp > 0 else 100
@@ -205,6 +206,13 @@ def check_pokemon(said, species, problems):
     moves = [check_move(move, pokemon, problems) for move in said["moves"] if move.strip()]
     pokemon["moves"] = [move for move in moves if move] + [move for move in pokemon["moves"] if move not in moves]
     return pokemon
+
+
+# A Pokémon's strongest attacks, same-type ones first, for Pokémon without a common set so their slot can still attack.
+# shortcut: picks by power alone, so it can pick moves like Explosion, use real sets if more show up in Smogon's stats.
+def strongest_moves(species):
+    attacks = learnable_moves(species).exclude(damage_class="status").exclude(power=None)
+    return [move.name for move in sorted(attacks, key=lambda move: (move.type in species.types, move.power, move.name), reverse=True)[:MOVE_SLOTS]]
 
 
 # A move the Pokémon can learn, or None with a problem added.

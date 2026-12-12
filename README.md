@@ -82,7 +82,7 @@ Then open `http://127.0.0.1:8000/`.
 python manage.py test
 ```
 
-767 tests, no key or internet needed. `python manage.py evaluate_quick_calc` scores the real AI on 100 typed battles.
+797 tests, no key or internet needed. `python manage.py evaluate_quick_calc` scores the real AI on 100 typed battles.
 
 ## Credits
 

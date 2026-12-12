@@ -18,7 +18,7 @@ from pokedata.forms import ITEMS, current_hp, learnable_moves, pretty, slug, spe
 from pokedata.management.commands.import_species import skipped
 from pokedata.management.commands.import_learnset import SHOWDOWN_LEARNSETS, SHOWDOWN_POKEDEX, showdown_moves, showdown_sources
 from pokedata.views import hp_color, hp_details
-from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, POKEMON, QuickCalcError, build_link, quick_link, read_battle
+from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, POKEMON, QuickCalcError, build_link, check_pokemon, quick_link, read_battle, strongest_moves
 from pokedata.templatetags.names import showdown_name, sprite
 
 # Builds a DamageCalculator from Pokémon and move names.
@@ -3385,9 +3385,11 @@ class QuickCalcCheckTests(TestCase):
     def test_first_damaging_move(self):
         self.assertEqual(self.build([said("Garchomp")], [said("Kingambit")])[1]["move"], "earthquake")
 
-    # With no move named and none in a set, it asks which move.
+    # With no move named and no moves saved at all, it asks which move.
     def test_no_move(self):
-        self.assertEqual(self.problem([said("Snorlax")], [said("Kingambit")]), "Which move does Snorlax use?")
+        Species.objects.create(pokedex_id=20011, name="nomoves", types=["normal"], height=1, weight=1, base_experience=0,
+                               abilities=["run-away"], stats={}, total_stats=0, sprite="")
+        self.assertEqual(self.problem([said("Nomoves")], [said("Kingambit")]), "Which move does Nomoves use?")
 
     # No common set gives its first ability and the default nature.
     def test_no_common_set(self):
@@ -3403,10 +3405,10 @@ class QuickCalcCheckTests(TestCase):
         params = self.build([said("Kingambit")], [said("Garchomp")], "Garchomp", "Earthquake")[1]
         self.assertEqual((params["attacker_pokemon"], params["defender_pokemon"]), ("garchomp", "kingambit"))
 
-    # The target picks which enemy gets hit.
+    # Two enemies opens doubles with both, even with a target named.
     def test_target(self):
         params = self.build([said("Garchomp")], [said("Kingambit"), said("Rillaboom")], "Garchomp", "Earthquake", "Rillaboom")[1]
-        self.assertEqual(params["defender_pokemon"], "rillaboom")
+        self.assertEqual((params["pokemon_e1"], params["pokemon_e2"]), ("kingambit", "rillaboom"))
 
     # Doubles opens the doubles calc with two Pokémon a side.
     def test_doubles_link(self):
@@ -4916,10 +4918,11 @@ class QuickCalcHpTests(TestCase):
         params = self.build([said("Steelix", hp=50)], [said("Garchomp")])
         self.assertEqual((params["defender_pokemon"], params["defender_hp_percent"]), ("steelix", "50"))
 
-    # HP goes with the target, not the first enemy.
+    # HP goes with its enemy, not the first one.
     def test_follows_target(self):
         params = self.build([said("Garchomp")], [said("Kingambit"), said("Steelix", hp=40)], target="Steelix")
-        self.assertEqual((params["defender_pokemon"], params["defender_hp_percent"]), ("steelix", "40"))
+        self.assertEqual((params["pokemon_e2"], params["hp_percent_e2"]), ("steelix", "40"))
+        self.assertNotIn("hp_percent_e1", params)
 
     # Doubles puts an enemy's HP in its slot.
     def test_doubles_enemy(self):
@@ -4988,3 +4991,179 @@ class QuickCalcHpTests(TestCase):
         hurt = self.build([said("Garchomp")], [said("Steelix", hp=50)])
         del hurt["defender_hp_percent"]
         self.assertEqual(full, hurt)
+
+
+class QuickCalcDoublesFixTests(TestCase):
+    fixtures = ["pokedata"]
+    NO_SET = ("beedrill", "bulbasaur", "seel")
+
+    # Pokémon without a common set, so they need their own moves.
+    @classmethod
+    def setUpTestData(cls):
+        CommonSet.objects.filter(name__in=cls.NO_SET).delete()
+
+    # The link's page and params.
+    def build(self, yours, enemy, attacker="Flutter Mane", move="", format="singles"):
+        return link_parts(build_link(battle(yours, enemy, attacker, move, format=format)))
+
+    # A slot's moves in a doubles link.
+    def slot_moves(self, params, slot):
+        return [params[f"move{number}_{slot}"] for number in range(1, 5) if f"move{number}_{slot}" in params]
+
+    # The AI's reply for Groq, with only a Groq key.
+    def groq(self, reply):
+        return override_settings(QUICK_CALC=True, QUICK_CALC_KEYS={"groq": "q-key"}), patch("pokedata.quick_calc.requests.post", return_value=fake_post(reply=openai_reply(json.dumps(reply))))
+
+    # Two of yours is doubles, even if the AI said singles.
+    def test_two_yours(self):
+        self.assertEqual(self.build([said("Flutter Mane"), said("Pikachu")], [said("Garchomp")])[0], reverse("doubles_calculator"))
+
+    # Two enemies is doubles, even if the AI said singles.
+    def test_two_enemies(self):
+        self.assertEqual(self.build([said("Flutter Mane")], [said("Garchomp"), said("Kingambit")])[0], reverse("doubles_calculator"))
+
+    # Two on each side is doubles.
+    def test_two_each(self):
+        self.assertEqual(self.build([said("Flutter Mane"), said("Pikachu")], [said("Garchomp"), said("Kingambit")])[0], reverse("doubles_calculator"))
+
+    # One on each side stays singles.
+    def test_one_each(self):
+        self.assertEqual(self.build([said("Flutter Mane")], [said("Garchomp")], move="Moonblast")[0], reverse("damage_calculator"))
+
+    # One on each side still goes to doubles when the user said doubles.
+    def test_one_each_doubles(self):
+        self.assertEqual(self.build([said("Flutter Mane")], [said("Garchomp")], format="doubles")[0], reverse("doubles_calculator"))
+
+    # Blank Pokémon from the AI don't count as a second Pokémon.
+    def test_blank_not_counted(self):
+        self.assertEqual(self.build([said("Flutter Mane"), said("")], [said("Garchomp")], move="Moonblast")[0], reverse("damage_calculator"))
+
+    # The attacker still goes in slot 1.
+    def test_attacker_slot(self):
+        params = self.build([said("Pikachu"), said("Flutter Mane")], [said("Garchomp")])[1]
+        self.assertEqual((params["pokemon_1"], params["pokemon_2"]), ("flutter-mane", "pikachu"))
+
+    # HP stays with its Pokémon.
+    def test_hp_kept(self):
+        params = self.build([said("Flutter Mane"), said("Pikachu")], [said("Garchomp", hp=50)])[1]
+        self.assertEqual(params["hp_percent_e1"], "50")
+
+    # Enemies with a common set get its moves.
+    def test_enemy_common_moves(self):
+        params = self.build([said("Flutter Mane"), said("Pikachu")], [said("Garchomp"), said("Kingambit")])[1]
+        self.assertTrue(self.slot_moves(params, "e1") and self.slot_moves(params, "e2"))
+
+    # Only two enemies fit.
+    def test_two_slots_max(self):
+        params = self.build([said("Flutter Mane"), said("Pikachu")], [said("Garchomp"), said("Kingambit"), said("Incineroar")])[1]
+        self.assertNotIn("pokemon_e3", params)
+        self.assertNotIn("incineroar", params.values())
+
+    # Up to 4 strongest moves.
+    def test_strongest_four(self):
+        self.assertEqual(len(strongest_moves(Species.objects.get(name="beedrill"))), 4)
+
+    # No status moves.
+    def test_strongest_no_status(self):
+        moves = Moves.objects.filter(name__in=strongest_moves(Species.objects.get(name="beedrill")))
+        self.assertFalse(moves.filter(damage_class="status").exists())
+
+    # No moves without power.
+    def test_strongest_has_power(self):
+        self.assertFalse(Moves.objects.filter(name__in=strongest_moves(Species.objects.get(name="seel")), power=None).exists())
+
+    # Same-type moves come first.
+    def test_strongest_same_type(self):
+        seel = Species.objects.get(name="seel")
+        first = Moves.objects.get(name=strongest_moves(seel)[0])
+        self.assertIn(first.type, seel.types)
+
+    # Stronger moves come first.
+    def test_strongest_order(self):
+        powers = [Moves.objects.get(name=name).power for name in strongest_moves(Species.objects.get(name="bulbasaur"))]
+        self.assertEqual(powers, sorted(powers, reverse=True))
+
+    # Only moves it can learn.
+    def test_strongest_learnable(self):
+        bulbasaur = Species.objects.get(name="bulbasaur")
+        self.assertLessEqual(set(strongest_moves(bulbasaur)), set(learnable_moves(bulbasaur).values_list("name", flat=True)))
+
+    # Always the same moves.
+    def test_strongest_same_twice(self):
+        beedrill = Species.objects.get(name="beedrill")
+        self.assertEqual(strongest_moves(beedrill), strongest_moves(beedrill))
+
+    # A Pokémon with no moves saved gets none.
+    def test_strongest_no_learnset(self):
+        species = Species.objects.create(pokedex_id=20010, name="nomoves-test", types=["normal"], height=1, weight=1, base_experience=0,
+                                         abilities=["run-away"], stats={}, total_stats=0, sprite="")
+        self.assertEqual(strongest_moves(species), [])
+
+    # A common set's moves still win.
+    def test_common_set_wins(self):
+        garchomp = check_pokemon(said("Garchomp"), species_ids(), [])
+        self.assertEqual(garchomp["moves"], CommonSet.objects.get(name="garchomp").moves)
+
+    # No common set means the strongest moves.
+    def test_no_set_strongest(self):
+        beedrill = check_pokemon(said("Beedrill"), species_ids(), [])
+        self.assertEqual(beedrill["moves"], strongest_moves(Species.objects.get(name="beedrill")))
+
+    # Moves the user said come first.
+    def test_said_moves_first(self):
+        beedrill = check_pokemon(said("Beedrill", moves=["Poison Jab"]), species_ids(), [])
+        self.assertEqual(beedrill["moves"][0], "poison-jab")
+        self.assertIn(strongest_moves(Species.objects.get(name="beedrill"))[0], beedrill["moves"])
+
+    # Saying only an ability keeps the strongest moves.
+    def test_ability_only(self):
+        beedrill = check_pokemon(said("Beedrill", ability="Sniper"), species_ids(), [])
+        self.assertEqual((beedrill["ability"], beedrill["moves"]), ("sniper", strongest_moves(Species.objects.get(name="beedrill"))))
+
+    # An enemy without a set gets moves in doubles.
+    def test_enemy_no_set(self):
+        params = self.build([said("Flutter Mane"), said("Pikachu")], [said("Garchomp"), said("Beedrill")])[1]
+        self.assertEqual(self.slot_moves(params, "e2"), strongest_moves(Species.objects.get(name="beedrill")))
+
+    # Your Pokémon without a set gets moves in doubles.
+    def test_yours_no_set(self):
+        params = self.build([said("Flutter Mane"), said("Bulbasaur")], [said("Garchomp")])[1]
+        self.assertEqual(len(self.slot_moves(params, "2")), 4)
+
+    # A singles attacker without a set or a move uses its strongest one.
+    def test_singles_no_set(self):
+        params = self.build([said("Seel")], [said("Garchomp")], attacker="Seel")[1]
+        self.assertEqual(params["move"], strongest_moves(Species.objects.get(name="seel"))[0])
+
+    # The doubles page shows the no-set enemy's hits.
+    def test_doubles_page(self):
+        path, params = self.build([said("Flutter Mane"), said("Pikachu")], [said("Garchomp"), said("Beedrill")])
+        response = self.client.get(path, params)
+        attackers = {attacker["slot"]: attacker for attacker in response.context["results"]["attackers"]}
+        self.assertTrue(attackers["e2"]["moves"])
+
+    # The no-set slot has no errors on the page.
+    def test_doubles_page_no_errors(self):
+        path, params = self.build([said("Flutter Mane"), said("Pikachu")], [said("Garchomp"), said("Beedrill")])
+        self.assertFalse(self.client.get(path, params).context["form"].errors)
+
+    # Through Groq, a 2v2 that the AI calls singles opens doubles.
+    def test_groq_singles_reply(self):
+        settings_patch, post_patch = self.groq(battle([said("Flutter Mane"), said("Pikachu")], [said("Garchomp"), said("Kingambit")], "Flutter Mane"))
+        with settings_patch, post_patch:
+            self.assertEqual(link_parts(quick_link("flutter mane pikachu vs garchomp kingambit"))[0], reverse("doubles_calculator"))
+
+    # The Quick calc box gives the doubles link with every enemy's moves.
+    def test_endpoint(self):
+        settings_patch, post_patch = self.groq(battle([said("Flutter Mane"), said("Pikachu")], [said("Garchomp"), said("Beedrill")], "Flutter Mane"))
+        with settings_patch, post_patch:
+            url = self.client.post(reverse("quick_calc"), {"text": "flutter mane pikachu vs garchomp beedrill"}).json()["url"]
+        path, params = link_parts(url)
+        self.assertEqual(path, reverse("doubles_calculator"))
+        self.assertTrue(self.slot_moves(params, "e1") and self.slot_moves(params, "e2"))
+
+    # Three of yours keeps the attacker and the first ally.
+    def test_three_yours(self):
+        params = self.build([said("Pikachu"), said("Garchomp"), said("Flutter Mane")], [said("Kingambit")])[1]
+        self.assertEqual((params["pokemon_1"], params["pokemon_2"]), ("flutter-mane", "pikachu"))
+        self.assertNotIn("garchomp", params.values())
