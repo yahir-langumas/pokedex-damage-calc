@@ -5213,3 +5213,32 @@ class QuickCalcTidyTests(TestCase):
         with patch("pokedata.quick_calc.requests.post", return_value=fake_post(reply=openai_reply(json.dumps(["nope"])))):
             response = self.client.post(reverse("quick_calc"), {"text": "Garchomp Earthquake on Kingambit"})
         self.assertEqual((response.status_code, response.json()["error"]), (400, UNREADABLE))
+
+
+class QuickCalcNoItemTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # The link's params for a battle.
+    def params(self, yours, enemy, format="singles"):
+        return link_parts(build_link(battle(yours, enemy, format=format)))[1]
+
+    # "none" clears the common set's item.
+    def test_none(self):
+        self.assertEqual(self.params([said("Garchomp", item="none")], [said("Kingambit")])["attacker_item"], "")
+
+    # Other ways of saying it work too.
+    def test_no_item(self):
+        self.assertEqual(self.params([said("Garchomp", item="No Item")], [said("Kingambit")])["attacker_item"], "")
+
+    # It works for the enemy in doubles.
+    def test_doubles_enemy(self):
+        params = self.params([said("Garchomp")], [said("Kingambit", item="nothing"), said("Rillaboom")], "doubles")
+        self.assertEqual((params["item_e1"], params["item_e2"]), ("", "assault-vest"))
+
+    # A blank item still uses the common set's.
+    def test_blank_keeps_set(self):
+        self.assertEqual(self.params([said("Garchomp")], [said("Kingambit")])["attacker_item"], "life-orb")
+
+    # The AI is told to send "none".
+    def test_prompt(self):
+        self.assertIn('"none" if the user said it has no item', SYSTEM)

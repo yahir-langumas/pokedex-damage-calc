@@ -23,6 +23,8 @@ UNREADABLE = "Couldn't read that. Try rewording it."
 MAX_LENGTH = 300
 # Logs why an AI call failed.
 log = logging.getLogger(__name__)
+# Ways the AI says a Pokémon holds nothing.
+NO_ITEM = {"none", "noitem", "nothing"}
 
 SYSTEM = """You read a Pokémon battle description and fill in a damage calculator. You never calculate damage.
 - format: "doubles" if it says doubles or puts two Pokémon on a side, otherwise "singles".
@@ -30,6 +32,7 @@ SYSTEM = """You read a Pokémon battle description and fill in a damage calculat
 - For a Mega, use the regular Pokémon with its Mega Stone as the item, like "Charizard" holding "Charizardite Y".
 - For a regional or other form, put the form after the name, like "Ninetales-Alola", "Slowking-Galar", "Ursaluna-Bloodmoon" or "Rotom-Wash".
 - For each Pokémon, only fill in the item, ability, nature and moves the user said. Use "" and [] for the rest. Never guess a set.
+- item: "none" if the user said it has no item, like "no item" or "holding nothing".
 - hp: the percent of HP the Pokémon has left, like 50 for "50% hp", "half health" or "at half". Use 100 if the user didn't say.
 - attacker, move, target: who attacks, with what, and who it hits. Use "" for any the user didn't say."""
 
@@ -215,7 +218,9 @@ def check_pokemon(said, species, problems):
     hp = said.get("hp")
     pokemon["hp"] = min(100, int(hp)) if isinstance(hp, (int, float)) and not isinstance(hp, bool) and 1 <= hp < float("inf") else 100
     name = pretty(match.name)
-    if said["item"]:
+    if to_id(said["item"]) in NO_ITEM:
+        pokemon["item"] = ""
+    elif said["item"]:
         pokemon["item"] = closest(said["item"], {to_id(item): item for item in ITEMS}) or problems.append(f"Couldn't find an item called \"{said['item']}\".")
     if said["ability"]:
         abilities = match.abilities + mega_evolve(match, pokemon["item"]).abilities
