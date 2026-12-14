@@ -280,21 +280,29 @@ def intimidate(data, on_field):
         for target in foe_slots(source):
             if target not in on_field:
                 continue
-            ability, name = data[f"ability_{target}"], slot_label(data, target, lower=True)
-            if ability in INTIMIDATE_BLOCKERS or data[f"item_{target}"] == "clear-amulet":
-                blocker = pretty(ability) if ability in INTIMIDATE_BLOCKERS else "Clear Amulet"
-                effects.append(f"{slot_label(data, source)}'s Intimidate doesn't affect {name} ({blocker}).")
-                continue
-            change = 1 if ability in INTIMIDATE_RAISERS else -2 if ability == "simple" else -1
-            boosts[target]["attack"] = max(-6, min(6, boosts[target]["attack"] + change))
-            text = f"{'raises' if change > 0 else 'lowers'} {name}'s Atk by {abs(change)}"
-            if ability == "competitive":
-                boosts[target]["special-attack"] = min(6, boosts[target]["special-attack"] + 2)
-                text += " and raises its SpA by 2"
-            if ability in INTIMIDATE_RAISERS or ability in ("simple", "competitive"):
-                text += f" ({pretty(ability)})"
+            # Mirror Armor bounces the drop back onto the Intimidate user.
+            if data[f"ability_{target}"] == "mirror-armor":
+                text = f"bounces off {slot_label(data, target, lower=True)}'s Mirror Armor and {intimidated(data, boosts, source)}"
+            else:
+                text = intimidated(data, boosts, target)
             effects.append(f"{slot_label(data, source)}'s Intimidate {text}.")
     return boosts, effects
+
+
+# What Intimidate does to one Pokémon, with its stat stages changed in boosts. Returns the end of the line, like "lowers enemy Garchomp's Atk by 1".
+def intimidated(data, boosts, slot):
+    ability, name = data[f"ability_{slot}"], slot_label(data, slot, lower=True)
+    if ability in INTIMIDATE_BLOCKERS or data[f"item_{slot}"] == "clear-amulet":
+        return f"doesn't affect {name} ({pretty(ability) if ability in INTIMIDATE_BLOCKERS else 'Clear Amulet'})"
+    change = 1 if ability in INTIMIDATE_RAISERS else -2 if ability == "simple" else -1
+    boosts[slot]["attack"] = max(-6, min(6, boosts[slot]["attack"] + change))
+    text = f"{'raises' if change > 0 else 'lowers'} {name}'s Atk by {abs(change)}"
+    if ability == "competitive":
+        boosts[slot]["special-attack"] = min(6, boosts[slot]["special-attack"] + 2)
+        text += " and raises its SpA by 2"
+    if ability in INTIMIDATE_RAISERS or ability in ("simple", "competitive"):
+        text += f" ({pretty(ability)})"
+    return text
 
 
 # What each ally ability does to its partner, for the lines above the damage.

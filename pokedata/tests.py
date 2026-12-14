@@ -1,23 +1,24 @@
 import importlib
 import json
 import re
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 import anthropic
 import httpx2
 from unittest.mock import Mock, patch
 import requests
 from django.core.management import CommandError, call_command
 from django.template import Context, Template
+from django.http import QueryDict
 from django.test import TestCase, override_settings
 from django.urls import clear_url_caches, reverse
 import config.urls
 from pokedata.models import CommonSet, Learnset, Moves, Species, Type
 from pokedata.damage_calculator import MEGA_STONES, DamageCalculator, apply_stage, held_form, mega_evolve, chain_modifiers, damage_rolls, ko_chance_text, modifier_from, poke_round, to_4096
 from pokedata.stats import DEFAULT_NATURE, calculate_stats, make_build
-from pokedata.forms import ITEMS, current_hp, learnable_moves, pretty, slug, species_ids, to_id
+from pokedata.forms import ITEMS, DoublesForm, current_hp, learnable_moves, pretty, slug, species_ids, to_id
 from pokedata.management.commands.import_species import skipped
 from pokedata.management.commands.import_learnset import SHOWDOWN_LEARNSETS, SHOWDOWN_POKEDEX, showdown_moves, showdown_sources
-from pokedata.views import hp_color, hp_details
+from pokedata.views import form_from_query, hp_color, hp_details, intimidate, ready_slots
 from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, POKEMON, QuickCalcError, build_link, check_pokemon, quick_link, read_battle, strongest_moves, tidy
 from pokedata.templatetags.names import showdown_name, sprite
 
@@ -5242,3 +5243,47 @@ class QuickCalcNoItemTests(TestCase):
     # The AI is told to send "none".
     def test_prompt(self):
         self.assertIn('"none" if the user said it has no item', SYSTEM)
+
+
+class MirrorArmorTests(TestCase):
+    fixtures = ["pokedata"]
+    BATTLE = {"pokemon_1": "incineroar", "ability_1": "intimidate", "move1_1": "flare-blitz", "pokemon_2": "clefairy",
+              "pokemon_e1": "corviknight", "ability_e1": "mirror-armor", "move1_e1": "brave-bird", "pokemon_e2": "heatran"}
+
+    # The battle's effect lines and Atk stages, with some fields changed.
+    def run_battle(self, **changes):
+        form = form_from_query(QueryDict(urlencode({**self.BATTLE, **changes})), DoublesForm)
+        on_field = dict(ready_slots(form, DoublesForm.YOUR_SLOTS, form.cleaned_data["team"]) + ready_slots(form, DoublesForm.ENEMY_SLOTS, form.cleaned_data["enemy_team"]))
+        boosts, effects = intimidate(form.cleaned_data, on_field)
+        return effects, {slot: stages["attack"] for slot, stages in boosts.items()}
+
+    # Mirror Armor bounces the drop back onto the Intimidate user.
+    def test_bounces(self):
+        effects, attack = self.run_battle()
+        self.assertIn("Your Incineroar's Intimidate bounces off enemy Corviknight's Mirror Armor and lowers your Incineroar's Atk by 1.", effects)
+        self.assertEqual((attack["e1"], attack["1"]), (0, -1))
+
+    # The other foe still loses Atk as usual.
+    def test_other_foe(self):
+        effects, attack = self.run_battle()
+        self.assertIn("Your Incineroar's Intimidate lowers enemy Heatran's Atk by 1.", effects)
+        self.assertEqual(attack["e2"], -1)
+
+    # Two Intimidate users each get their own drop back, and Corviknight never loses Atk.
+    def test_two_intimidates(self):
+        attack = self.run_battle(pokemon_2="gyarados", ability_2="intimidate")[1]
+        self.assertEqual((attack["1"], attack["2"], attack["e1"], attack["e2"]), (-1, -1, 0, -2))
+
+    # Clear Amulet on the Intimidate user stops the bounced drop.
+    def test_clear_amulet(self):
+        effects, attack = self.run_battle(item_1="clear-amulet")
+        self.assertIn("Your Incineroar's Intimidate bounces off enemy Corviknight's Mirror Armor and doesn't affect your Incineroar (Clear Amulet).", effects)
+        self.assertEqual(attack["1"], 0)
+
+    # The bounced drop weakens Incineroar's Flare Blitz on the page.
+    def test_damage(self):
+        def flare_blitz(ability):
+            response = self.client.get(reverse("doubles_calculator"), {**self.BATTLE, "ability_e1": ability})
+            attacker = next(attacker for attacker in response.context["results"]["attackers"] if attacker["slot"] == "1")
+            return attacker["moves"][0]["cells"][0]["result"]["max_damage"]
+        self.assertLess(flare_blitz("mirror-armor"), flare_blitz("pressure"))
