@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 import requests
 from django.core.management import CommandError, call_command
 from django.template import Context, Template
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 from django.test import TestCase, override_settings
 from django.urls import clear_url_caches, reverse
@@ -19,7 +20,7 @@ from pokedata.forms import ITEMS, DoublesForm, current_hp, learnable_moves, pret
 from pokedata.management.commands.import_species import skipped
 from pokedata.management.commands.import_learnset import SHOWDOWN_LEARNSETS, SHOWDOWN_POKEDEX, showdown_moves, showdown_sources
 from pokedata.views import form_from_query, hp_color, hp_details, intimidate, ready_slots
-from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNREADABLE, POKEMON, QuickCalcError, build_link, check_pokemon, quick_link, read_battle, strongest_moves, tidy
+from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, MAX_AUDIO, MAX_LENGTH, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNHEARD, UNREADABLE, VOICE_MODEL, POKEMON, QuickCalcError, build_link, check_pokemon, quick_link, read_battle, strongest_moves, tidy
 from pokedata.templatetags.names import showdown_name, sprite
 
 # Builds a DamageCalculator from Pokémon and move names.
@@ -5240,9 +5241,9 @@ class QuickCalcNoItemTests(TestCase):
     def test_blank_keeps_set(self):
         self.assertEqual(self.params([said("Garchomp")], [said("Kingambit")])["attacker_item"], "life-orb")
 
-    # The AI is told to send "none".
+    # The AI is told to send "none" only when the user said so.
     def test_prompt(self):
-        self.assertIn('"none" if the user said it has no item', SYSTEM)
+        self.assertIn('Only use "none" when the user said the Pokémon holds nothing', SYSTEM)
 
 
 class MirrorArmorTests(TestCase):
@@ -5287,3 +5288,89 @@ class MirrorArmorTests(TestCase):
             attacker = next(attacker for attacker in response.context["results"]["attackers"] if attacker["slot"] == "1")
             return attacker["moves"][0]["cells"][0]["result"]["max_damage"]
         self.assertLess(flare_blitz("mirror-armor"), flare_blitz("pressure"))
+
+
+@override_settings(QUICK_CALC=True, VOICE=True, QUICK_CALC_KEYS={"groq": "q-key"})
+class QuickCalcVoiceTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # Posts a recording to Quick calc with Groq's replies faked: what it heard, then the battle.
+    def speak(self, heard, audio=b"voice"):
+        replies = [fake_post(reply={"text": heard}), fake_post(reply=openai_reply(json.dumps(battle([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake"))))]
+        with patch("pokedata.quick_calc.requests.post", side_effect=replies) as post:
+            response = self.client.post(reverse("quick_calc"), {"text": "", "audio": SimpleUploadedFile("voice.webm", audio, content_type="audio/webm")})
+        return response, post
+
+    # A recording opens the calc and sends back what it heard for the box.
+    def test_opens_calc(self):
+        data = self.speak("Garchomp Earthquake on Kingambit")[0].json()
+        self.assertEqual(data["text"], "Garchomp Earthquake on Kingambit")
+        self.assertEqual(link_parts(data["url"])[1]["attacker_pokemon"], "garchomp")
+
+    # The recording goes to Groq's speech-to-text model, then the text goes to the battle AI.
+    def test_sends_to_groq(self):
+        post = self.speak("Garchomp Earthquake on Kingambit")[1]
+        speech, chat = post.call_args_list
+        self.assertEqual((speech.args[0], speech.kwargs["data"]["model"]), ("https://api.groq.com/openai/v1/audio/transcriptions", VOICE_MODEL))
+        self.assertEqual(chat.kwargs["json"]["messages"][1]["content"], "Garchomp Earthquake on Kingambit")
+
+    # Silence asks the user to try again.
+    def test_silence(self):
+        response = self.speak("  ")[0]
+        self.assertEqual((response.status_code, response.json()["error"]), (400, UNHEARD))
+
+    # A recording over the limit is turned away without calling Groq.
+    def test_too_long(self):
+        response, post = self.speak("Garchomp", audio=b"x" * (MAX_AUDIO + 1))
+        self.assertEqual(response.status_code, 400)
+        post.assert_not_called()
+
+    # The mic button only shows up with a Groq key.
+    def test_mic_button(self):
+        self.assertContains(self.client.get(reverse("damage_calculator")), 'id="quick-calc-mic"')
+        with override_settings(VOICE=False):
+            self.assertNotContains(self.client.get(reverse("damage_calculator")), 'id="quick-calc-mic"')
+
+    # Groq's limit shows the busy message.
+    def test_busy(self):
+        with patch("pokedata.quick_calc.requests.post", return_value=fake_post(status=429)):
+            response = self.client.post(reverse("quick_calc"), {"audio": SimpleUploadedFile("voice.webm", b"voice", content_type="audio/webm")})
+        self.assertEqual(response.json()["error"], BUSY)
+
+    # Groq being down shows the down message.
+    def test_down(self):
+        with patch("pokedata.quick_calc.requests.post", return_value=fake_post(status=500, reply={})):
+            response = self.client.post(reverse("quick_calc"), {"audio": SimpleUploadedFile("voice.webm", b"voice", content_type="audio/webm")})
+        self.assertEqual(response.json()["error"], DOWN)
+
+    # A long recording's text is cut to the box's limit.
+    def test_long_text_cut(self):
+        self.assertEqual(len(self.speak("Garchomp " * 100)[0].json()["text"]), MAX_LENGTH)
+
+    # When the battle can't be read, the box still shows what was heard so it can be fixed.
+    def test_error_keeps_text(self):
+        replies = [fake_post(reply={"text": "Garchomp versus"}), fake_post(reply=openai_reply(json.dumps(battle([said("Garchomp")], []))))]
+        with patch("pokedata.quick_calc.requests.post", side_effect=replies):
+            data = self.client.post(reverse("quick_calc"), {"audio": SimpleUploadedFile("voice.webm", b"voice", content_type="audio/webm")}).json()
+        self.assertEqual((data["error"], data["text"]), ("Name at least one Pokémon on each side.", "Garchomp versus"))
+
+    # Without a Groq key a recording is ignored and the typed text is used.
+    def test_voice_off(self):
+        reply = fake_post(reply=openai_reply(json.dumps(battle([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake"))))
+        with override_settings(VOICE=False), patch("pokedata.quick_calc.requests.post", return_value=reply) as post:
+            response = self.client.post(reverse("quick_calc"), {"text": "Garchomp Earthquake on Kingambit", "audio": SimpleUploadedFile("voice.webm", b"voice")})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("audio/transcriptions", post.call_args.args[0])
+
+    # Whisper is told it's English and about Pokémon, with the recording attached.
+    def test_whisper_request(self):
+        speech = self.speak("Garchomp Earthquake on Kingambit")[1].call_args_list[0]
+        self.assertEqual((speech.kwargs["data"]["language"], speech.kwargs["files"]["file"][:2]), ("en", ("voice.webm", b"voice")))
+        self.assertIn("Pokémon", speech.kwargs["data"]["prompt"])
+
+    # Typing still works and sends the text back too.
+    def test_typed(self):
+        reply = fake_post(reply=openai_reply(json.dumps(battle([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake"))))
+        with patch("pokedata.quick_calc.requests.post", return_value=reply):
+            data = self.client.post(reverse("quick_calc"), {"text": "Garchomp Earthquake on Kingambit"}).json()
+        self.assertEqual((data["text"], link_parts(data["url"])[1]["move"]), ("Garchomp Earthquake on Kingambit", "earthquake"))

@@ -15,7 +15,7 @@ The formula follows [Smogon's damage calculator](https://github.com/smogon/damag
 ## Features
 
 - **Damage calculator:** builds, HP, weather, terrain and screens, with a Smogon-style summary and a shareable link.
-- **Quick calc:** type "Flutter Mane Moonblast on Kingambit at 50%" and the calc opens filled in. 100/100 on typed test battles, typos and doubles included.
+- **Quick calc:** type "Flutter Mane Moonblast on Kingambit at 50%" and the calc opens filled in. 100/100 on typed test battles, typos and doubles included. Or click Speak and say it.
 - **Doubles calculator:** spread moves, Intimidate, Helping Hand and ally abilities.
 - **Team builder:** your team against an enemy team, with each Pokémon's best hit both ways.
 - **Common sets:** abilities, items, EVs and moves filled in from Smogon's usage stats.
@@ -50,7 +50,7 @@ The formula follows [Smogon's damage calculator](https://github.com/smogon/damag
 ## Tech Stack
 
 - **Backend:** Django, SQLite and [PokeAPI](https://pokeapi.co/) data
-- **AI:** [Gemini](https://aistudio.google.com/) Flash-Lite, with [Groq](https://console.groq.com/), [OpenRouter](https://openrouter.ai/), [Claude](https://platform.claude.com/) and [OpenAI](https://platform.openai.com/) as backups
+- **AI:** [Gemini](https://aistudio.google.com/) Flash-Lite, with [Groq](https://console.groq.com/), [OpenRouter](https://openrouter.ai/), [Claude](https://platform.claude.com/) and [OpenAI](https://platform.openai.com/) as backups. Groq Whisper turns the mic into text
 - **Frontend:** HTML, CSS and plain JavaScript
 - **CI:** GitHub Actions running the tests, Ruff and coverage
 - **Deployment:** Docker on AWS Lightsail
@@ -72,7 +72,7 @@ python manage.py runserver
 
 Then open `http://127.0.0.1:8000/`.
 
-**Quick calc** needs one AI key in a `.env` file: `GEMINI_API_KEY`, `GROQ_API_KEY` or `OPEN_ROUTER_API_KEY` (all free), or `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.
+**Quick calc** needs one AI key in a `.env` file: `GEMINI_API_KEY`, `GROQ_API_KEY` or `OPEN_ROUTER_API_KEY` (all free), or `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. The mic needs `GROQ_API_KEY`.
 
 **Fresh data:** run `import_types`, `import_moves`, `import_species` and `import_learnset` with `python manage.py`. Add `--forms-only` to refresh just the forms, or `import_learnset --showdown-only` for just Showdown's moves. `import_sets` loads last month's common sets (`--month 2026-11` for another month).
 
@@ -82,7 +82,7 @@ Then open `http://127.0.0.1:8000/`.
 python manage.py test
 ```
 
-812 tests, no key or internet needed. `python manage.py evaluate_quick_calc` scores the real AI on 100 typed battles.
+824 tests, no key or internet needed. `python manage.py evaluate_quick_calc` scores the real AI on 100 typed battles.
 
 ## Credits
 

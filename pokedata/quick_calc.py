@@ -21,6 +21,10 @@ BUSY = "Quick calc is busy. Try again in a minute."
 DOWN = "Quick calc isn't working right now. Try again later."
 UNREADABLE = "Couldn't read that. Try rewording it."
 MAX_LENGTH = 300
+# Groq's free speech-to-text model for the mic, and the biggest recording it gets (about a minute).
+VOICE_MODEL = "whisper-large-v3-turbo"
+MAX_AUDIO = 1_000_000
+UNHEARD = "Couldn't hear that. Try again."
 # Logs why an AI call failed.
 log = logging.getLogger(__name__)
 # Ways the AI says a Pokémon holds nothing.
@@ -32,7 +36,7 @@ SYSTEM = """You read a Pokémon battle description and fill in a damage calculat
 - For a Mega, use the regular Pokémon with its Mega Stone as the item, like "Charizard" holding "Charizardite Y".
 - For a regional or other form, put the form after the name, like "Ninetales-Alola", "Slowking-Galar", "Ursaluna-Bloodmoon" or "Rotom-Wash".
 - For each Pokémon, only fill in the item, ability, nature and moves the user said. Use "" and [] for the rest. Never guess a set.
-- item: "none" if the user said it has no item, like "no item" or "holding nothing".
+- item: "" if the user didn't name an item. Only use "none" when the user said the Pokémon holds nothing, like "no item" or "holding nothing".
 - hp: the percent of HP the Pokémon has left, like 50 for "50% hp", "half health" or "at half". Use 100 if the user didn't say.
 - attacker, move, target: who attacks, with what, and who it hits. Use "" for any the user didn't say."""
 
@@ -149,10 +153,21 @@ def ask_chat(url, model, text, key):
     return choice["message"]["content"]
 
 
-# Posts to an AI's API and returns its JSON reply.
-def post_json(url, headers, body):
+# The words in a mic recording, from Groq. The prompt helps it spell Pokémon names.
+def transcribe(audio):
+    reply = post_json("https://api.groq.com/openai/v1/audio/transcriptions", {"Authorization": f"Bearer {settings.QUICK_CALC_KEYS['groq']}"},
+                      data={"model": VOICE_MODEL, "language": "en", "prompt": "A Pokémon battle, like Garchomp Earthquake on Kingambit at 50% hp."},
+                      files={"file": (audio.name, audio.read(), audio.content_type)})
+    text = reply.get("text", "").strip() if isinstance(reply, dict) else ""
+    if not text:
+        raise QuickCalcError(UNHEARD)
+    return text[:MAX_LENGTH]
+
+
+# Posts to an AI's API and returns its JSON reply. upload is for files, like the mic's recording.
+def post_json(url, headers, body=None, **upload):
     try:
-        response = requests.post(url, headers=headers, json=body, timeout=30)
+        response = requests.post(url, headers=headers, json=body, timeout=30, **upload)
     except requests.RequestException as failure:
         log.warning("Quick calc: %s failed: %s", url, failure)
         raise QuickCalcError(DOWN)

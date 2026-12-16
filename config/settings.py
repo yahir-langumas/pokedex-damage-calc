@@ -28,6 +28,8 @@ ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").sp
 CSRF_TRUSTED_ORIGINS = [f"https://{host}" for host in ALLOWED_HOSTS if host not in ("localhost", "127.0.0.1", "*")]
 QUICK_CALC_KEYS = {provider: os.environ.get(f"{provider.upper()}_API_KEY", "") for provider in ("gemini", "groq", "open_router", "anthropic", "openai")}
 QUICK_CALC = any(QUICK_CALC_KEYS.values())
+# The Quick calc mic turns speech into text with Groq, so it only shows up with a Groq key.
+VOICE = bool(QUICK_CALC_KEYS["groq"])
 
 
 INSTALLED_APPS = [

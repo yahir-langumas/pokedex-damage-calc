@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 from .damage_calculator import ALL_SPREAD_MOVES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator
 from .forms import ENEMY, ITEMS, MOVE_SLOTS, SCREENS, STAT_KEYS, STAT_LABELS, TEAM_SIZE, DamageCalcForm, DoublesForm, TeamForm, current_hp, learnable_moves, pretty, slug, team_slots
 from .models import CommonSet, Moves, Species
-from .quick_calc import MAX_LENGTH, QuickCalcError, quick_link
+from .quick_calc import MAX_AUDIO, MAX_LENGTH, QuickCalcError, quick_link, transcribe
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_IV, NATURES, calculate_stats
 
 
@@ -229,6 +229,7 @@ def doubles_calculator(request):
         "species_names": species_names(),
         "items": [pretty(item) for item in ITEMS],
         "quick_calc": settings.QUICK_CALC,
+        "voice": settings.VOICE,
     }
     return render(request, "doubles_calculator.html", context)
 
@@ -395,22 +396,28 @@ def damage_calculator(request):
         "items": [pretty(item) for item in ITEMS],
         "effectiveness": effectiveness_text(result["effectiveness"]) if result else None,
         "quick_calc": settings.QUICK_CALC,
+        "voice": settings.VOICE,
     }
     return render(request, "damage_calculator.html", context)
 
 
-# Turns a typed battle into a calc link. 404 without an API key.
+# Turns a typed or spoken battle into a calc link. Sends back the text too, so the box shows what the mic heard. 404 without an API key.
 @require_POST
 def quick_calc(request):
     if not settings.QUICK_CALC:
         raise Http404
     text = request.POST.get("text", "").strip()
-    if not text or len(text) > MAX_LENGTH:
-        return JsonResponse({"error": f"Describe a battle in {MAX_LENGTH} characters or less."}, status=400)
+    audio = request.FILES.get("audio")
     try:
-        return JsonResponse({"url": quick_link(text)})
+        if audio and settings.VOICE:
+            if audio.size > MAX_AUDIO:
+                raise QuickCalcError("That recording is too long. Keep it under a minute.")
+            text = transcribe(audio)
+        if not text or len(text) > MAX_LENGTH:
+            raise QuickCalcError(f"Describe a battle in {MAX_LENGTH} characters or less.")
+        return JsonResponse({"url": quick_link(text), "text": text})
     except QuickCalcError as error:
-        return JsonResponse({"error": str(error)}, status=400)
+        return JsonResponse({"error": str(error), "text": text}, status=400)
 
 
 # A Pokémon's abilities, damaging moves and common set for the calc page.

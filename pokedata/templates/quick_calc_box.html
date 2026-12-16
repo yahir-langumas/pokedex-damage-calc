@@ -1,41 +1,97 @@
-{# The Quick calc box. Describe a battle and it opens the calc filled in. #}
+{# The Quick calc box. Describe a battle, or say it with the mic, and it opens the calc filled in. #}
 <style>
   .quick-calc { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 24px; }
   .quick-calc input { flex: 1 1 320px; height: 40px; }
+  .quick-calc-mic.recording { background: var(--bad); border-color: var(--bad); color: #fff; }
   .quick-calc-error { flex-basis: 100%; margin: 0; font-size: 14px; color: var(--bad); }
 </style>
 <form class="quick-calc" id="quick-calc" method="post" action="{% url 'quick_calc' %}">
   {% csrf_token %}
   <input type="text" name="text" maxlength="300" placeholder="{{ placeholder }}" aria-label="Describe a battle" autocomplete="off" required>
-  <button class="btn btn-primary" type="submit">Quick calc</button>
+  {% if voice %}<button class="btn quick-calc-mic" id="quick-calc-mic" type="button" aria-label="Say a battle" hidden>Speak</button>{% endif %}
+  <button class="btn btn-primary" id="quick-calc-send" type="submit">Quick calc</button>
   <p class="quick-calc-error" id="quick-calc-error" role="alert" hidden></p>
 </form>
 <script>
   (function () {
     const form = document.getElementById("quick-calc");
+    const input = form.querySelector("input[name=text]");
     const error = document.getElementById("quick-calc-error");
-    const button = form.querySelector("button");
+    const button = document.getElementById("quick-calc-send");
+    const mic = document.getElementById("quick-calc-mic");
+    // A recording stops on its own after this long.
+    const MAX_SECONDS = 30;
+    let recorder = null;
 
-    // Sends the text, then opens the calc or shows what went wrong.
-    form.addEventListener("submit", async function (event) {
-      event.preventDefault();
+    function showError(message) {
+      error.textContent = message;
+      error.hidden = false;
+    }
+
+    // Sends the text or recording, then opens the calc or shows what went wrong. The box shows what the mic heard.
+    async function send(body) {
       button.disabled = true;
+      if (mic) mic.disabled = true;
       button.textContent = "Reading...";
       error.hidden = true;
       try {
-        const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+        const response = await fetch(form.action, { method: "POST", body: body });
         const data = await response.json();
+        if (data.text) input.value = data.text;
         if (data.url) {
           location.href = data.url;
           return;
         }
-        error.textContent = data.error;
+        showError(data.error);
       } catch (failure) {
-        error.textContent = "Quick calc isn't working right now. Try again later.";
+        showError("Quick calc isn't working right now. Try again later.");
       }
-      error.hidden = false;
       button.disabled = false;
+      if (mic) mic.disabled = false;
       button.textContent = "Quick calc";
+    }
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      send(new FormData(form));
+    });
+
+    // The mic needs a browser that can record, and https or localhost.
+    if (!mic || !navigator.mediaDevices || !window.MediaRecorder) return;
+    mic.hidden = false;
+
+    // Click to start talking, click again to send. Stops on its own after MAX_SECONDS.
+    mic.addEventListener("click", async function () {
+      if (recorder) {
+        recorder.stop();
+        return;
+      }
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (failure) {
+        showError("Allow the mic to say a battle.");
+        return;
+      }
+      const chunks = [];
+      const current = recorder = new MediaRecorder(stream);
+      current.addEventListener("dataavailable", function (event) { chunks.push(event.data); });
+      current.addEventListener("stop", function () {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        recorder = null;
+        mic.classList.remove("recording");
+        mic.textContent = "Speak";
+        // Safari records mp4 and the rest record webm.
+        const type = current.mimeType || "audio/webm";
+        const body = new FormData(form);
+        body.set("audio", new Blob(chunks, { type: type }), type.includes("mp4") ? "voice.mp4" : "voice.webm");
+        send(body);
+      });
+      current.start();
+      mic.classList.add("recording");
+      mic.textContent = "Stop";
+      error.hidden = true;
+      setTimeout(function () { if (current.state === "recording") current.stop(); }, MAX_SECONDS * 1000);
     });
   })();
 </script>
