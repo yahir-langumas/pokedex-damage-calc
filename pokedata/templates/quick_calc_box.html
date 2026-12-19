@@ -53,6 +53,11 @@
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
+      // Quick calc while recording sends the recording, so it doesn't send a second time when it stops.
+      if (recorder) {
+        recorder.stop();
+        return;
+      }
       send(new FormData(form));
     });
 

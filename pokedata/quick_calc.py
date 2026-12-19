@@ -155,7 +155,7 @@ def ask_chat(url, model, text, key):
 
 # The words in a mic recording, from Groq. The prompt helps it spell Pokémon names.
 def transcribe(audio):
-    reply = post_json("https://api.groq.com/openai/v1/audio/transcriptions", {"Authorization": f"Bearer {settings.QUICK_CALC_KEYS['groq']}"},
+    reply = post_json("https://api.groq.com/openai/v1/audio/transcriptions", {"Authorization": f"Bearer {settings.QUICK_CALC_KEYS['groq']}"}, rejected=UNHEARD,
                       data={"model": VOICE_MODEL, "language": "en", "prompt": "A Pokémon battle, like Garchomp Earthquake on Kingambit at 50% hp."},
                       files={"file": (audio.name, audio.read(), audio.content_type)})
     text = reply.get("text", "").strip() if isinstance(reply, dict) else ""
@@ -165,7 +165,8 @@ def transcribe(audio):
 
 
 # Posts to an AI's API and returns its JSON reply. upload is for files, like the mic's recording.
-def post_json(url, headers, body=None, **upload):
+# rejected is the message when the API turns down what was sent (a 400), like an empty recording.
+def post_json(url, headers, body=None, rejected=DOWN, **upload):
     try:
         response = requests.post(url, headers=headers, json=body, timeout=30, **upload)
     except requests.RequestException as failure:
@@ -175,7 +176,7 @@ def post_json(url, headers, body=None, **upload):
         raise QuickCalcError(BUSY)
     if not response.ok:
         log.warning("Quick calc: %s returned %s: %.300s", url, response.status_code, response.text)
-        raise QuickCalcError(DOWN)
+        raise QuickCalcError(rejected if response.status_code == 400 else DOWN)
     return response.json()
 
 

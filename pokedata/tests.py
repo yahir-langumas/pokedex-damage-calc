@@ -5374,3 +5374,43 @@ class QuickCalcVoiceTests(TestCase):
         with patch("pokedata.quick_calc.requests.post", return_value=reply):
             data = self.client.post(reverse("quick_calc"), {"text": "Garchomp Earthquake on Kingambit"}).json()
         self.assertEqual((data["text"], link_parts(data["url"])[1]["move"]), ("Garchomp Earthquake on Kingambit", "earthquake"))
+
+
+@override_settings(QUICK_CALC=True, VOICE=True, QUICK_CALC_KEYS={"groq": "q-key"})
+class QuickCalcRejectedTests(TestCase):
+    fixtures = ["pokedata"]
+    GOOD = battle([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake")
+
+    # Posts a recording with Groq turning it down.
+    def speak(self, message):
+        with patch("pokedata.quick_calc.requests.post", return_value=fake_post(status=400, reply={"error": {"message": message}})):
+            return self.client.post(reverse("quick_calc"), {"audio": SimpleUploadedFile("voice.webm", b"", content_type="audio/webm")})
+
+    # An empty recording asks the user to try again, not that Quick calc is down.
+    def test_empty(self):
+        response = self.speak("file is empty")
+        self.assertEqual((response.status_code, response.json()["error"]), (400, UNHEARD))
+
+    # A recording that's too short does the same.
+    def test_too_short(self):
+        self.assertEqual(self.speak("Audio file is too short.").json()["error"], UNHEARD)
+
+    # A battle AI turning down the text still says Quick calc is down.
+    def test_battle_ai_rejects(self):
+        with patch("pokedata.quick_calc.requests.post", return_value=fake_post(status=400, reply={})):
+            response = self.client.post(reverse("quick_calc"), {"text": "Garchomp Earthquake on Kingambit"})
+        self.assertEqual(response.json()["error"], DOWN)
+
+    # A battle AI turning down the text moves on to the next AI.
+    @override_settings(QUICK_CALC_KEYS={"groq": "q-key", "open_router": "o-key"})
+    def test_next_ai(self):
+        replies = [fake_post(status=400, reply={}), fake_post(reply=openai_reply(json.dumps(self.GOOD)))]
+        with patch("pokedata.quick_calc.requests.post", side_effect=replies):
+            response = self.client.post(reverse("quick_calc"), {"text": "Garchomp Earthquake on Kingambit"})
+        self.assertEqual(response.status_code, 200)
+
+    # Pressing Quick calc while recording stops the recording instead of sending twice.
+    def test_submit_stops_recording(self):
+        page = self.client.get(reverse("damage_calculator")).content.decode()
+        submit = page[page.index('form.addEventListener("submit"'):]
+        self.assertLess(submit.index("recorder.stop()"), submit.index("send(new FormData(form))"))
