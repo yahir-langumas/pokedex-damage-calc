@@ -14,7 +14,7 @@ from django.test import TestCase, override_settings
 from django.urls import clear_url_caches, reverse
 import config.urls
 from pokedata.models import CommonSet, Learnset, Moves, Species, Type
-from pokedata.damage_calculator import MEGA_STONES, DamageCalculator, apply_stage, held_form, mega_evolve, chain_modifiers, damage_rolls, ko_chance_text, modifier_from, poke_round, to_4096
+from pokedata.damage_calculator import MEGA_STONES, DamageCalculator, apply_stage, field_from_abilities, held_form, mega_evolve, chain_modifiers, damage_rolls, ko_chance_text, modifier_from, poke_round, to_4096
 from pokedata.stats import DEFAULT_NATURE, calculate_stats, make_build
 from pokedata.forms import ITEMS, DoublesForm, current_hp, learnable_moves, pretty, slug, species_ids, to_id
 from pokedata.management.commands.import_species import skipped
@@ -1409,7 +1409,7 @@ class DamageCalcTests(TestCase):
         knock_off = make_calc("weavile", "alakazam", "knock-off", defender_item="leftovers").calculate()
         self.assertEqual((knock_off["base_power"], knock_off["min_damage"], knock_off["max_damage"]), (97, 236, 278))
         self.assertEqual(make_calc("machamp", "snorlax", "low-kick").calculate()["base_power"], 120)
-        eruption = make_calc("typhlosion", "snorlax", "eruption").calculate(attacker_hp=50)
+        eruption = make_calc("typhlosion", "snorlax", "eruption", attacker_ability="flash-fire").calculate(attacker_hp=50)
         self.assertEqual((eruption["base_power"], eruption["min_damage"], eruption["max_damage"]), (49, 28, 34))
         gyro_ball = make_calc("ferrothorn", "weavile", "gyro-ball").calculate()
         self.assertEqual((gyro_ball["base_power"], gyro_ball["min_damage"], gyro_ball["max_damage"]), (91, 138, 164))
@@ -1644,7 +1644,7 @@ def fake_pokemon(pokedex_id, name=None, types=("normal",), abilities=("run-away"
     return {
         "id": int(pokedex_id), "name": name or f"pokemon-{pokedex_id}", "height": 10, "weight": 100, "base_experience": 60,
         "types": [{"slot": slot, "type": {"name": type_name}} for slot, type_name in enumerate(types, 1)],
-        "abilities": [{"ability": {"name": ability}} for ability in abilities],
+        "abilities": [{"slot": slot, "ability": {"name": ability}} for slot, ability in enumerate(abilities, 1)],
         "stats": [{"base_stat": value, "stat": {"name": stat}} for stat, value in zip(STAT_NAMES, stats)],
         "sprites": {"other": {"official-artwork": {"front_default": f"https://example.com/{pokedex_id}.png"}}},
         "moves": [{"move": {"name": move}, "version_group_details": [{"version_group": {"name": group}} for group in groups]} for move, groups in moves],
@@ -2561,13 +2561,13 @@ class MatchupGridTests(TestCase):
         response = self.get(empty=1)
         self.assertContains(response, "Pick Pokémon for both teams to see the matchups.")
 
-    # With nothing in the link, the grid uses the default teams like the page does: 6 by 6, with Primal Kyogre's Water Spout OHKOing Evans' Groudon.
+    # With nothing in the link, the grid uses the default teams like the page does: 6 by 6. Evans' Primal Groudon is slower, so its extreme sun
+    # stays and Primal Kyogre's best hit on it is Ice Beam, since Water Spout fails.
     def test_default_team_grid(self):
         response = self.get()
         rows = response.context["rows"]
         self.assertEqual((len(rows), len(response.context["enemies"])), (6, 6))
-        kyogre_on_groudon = rows[1]["cells"][3]["yours"]
-        self.assertEqual((kyogre_on_groudon["move"], kyogre_on_groudon["ko"]), ("Water Spout", "ko-1"))
+        self.assertEqual(rows[1]["cells"][3]["yours"]["move"], "Ice Beam")
 
     # With only your team, the grid asks for enemies.
     def test_only_your_team(self):
@@ -2616,9 +2616,10 @@ class MatchupGridTests(TestCase):
         theirs = self.cell(self.get(**self.TEAMS), 0, 1)["theirs"]
         self.assertEqual((theirs["move"], theirs["result"]["max_damage"], theirs["result"]["ko_chance"]), ("Thunderbolt", 0, "No damage"))
 
-    # Every square gives the same numbers as the damage calculator page, both ways.
+    # Every square gives the same numbers as the damage calculator page, both ways. Kyogre's rain is on in both.
     def test_every_square_matches_calc_page(self):
-        for row in self.rows(self.get(**self.TEAMS)):
+        weather = {"pokemon_1": "kyogre", "move1_1": "surf", "pokemon_e1": "incineroar", "move1_e1": "flare-blitz"}
+        for row in self.rows(self.get(**self.TEAMS)) + self.rows(self.get(**weather)):
             for cell in row["cells"]:
                 for hit in (cell["yours"], cell["theirs"]):
                     page = self.calc_page_result(hit)
@@ -3291,8 +3292,8 @@ def said(name, item="", ability="", nature="", moves=(), hp=100):
 
 
 # A whole battle the way Claude sends it back.
-def battle(yours, enemy, attacker="", move="", target="", format="singles"):
-    return {"format": format, "yours": yours, "enemy": enemy, "attacker": attacker, "move": move, "target": target}
+def battle(yours, enemy, attacker="", move="", target="", format="singles", weather="", terrain=""):
+    return {"format": format, "yours": yours, "enemy": enemy, "attacker": attacker, "move": move, "target": target, "weather": weather, "terrain": terrain}
 
 
 # A link's page and its params.
@@ -3637,7 +3638,7 @@ class MegaEvolutionTests(TestCase):
     # A Mega Stone does nothing on the wrong Pokémon.
     def test_wrong_pokemon(self):
         calc = make_calc("venusaur", "snorlax", "giga-drain", attacker_item="charizardite-y")
-        self.assertEqual((calc.attacker.name, calc.attacker_abilities), ("venusaur", ["chlorophyll"]))
+        self.assertEqual((calc.attacker.name, calc.attacker_abilities), ("venusaur", ["overgrow"]))
 
     # The defender Mega Evolves too.
     def test_defender(self):
@@ -3728,9 +3729,9 @@ class MegaPageTests(TestCase):
         response = self.calc_page(attacker_ability="drought", attacker_item="")
         self.assertIn("Charizard can't have Drought.", response.context["form"].errors["attacker_ability"])
 
-    # The page gives the same result as calling calculate() directly.
+    # The page gives the same result as calling calculate() directly, in the sun from Drought.
     def test_calc_matches_calculate(self):
-        self.assertEqual(self.calc_page().context["result"], make_calc("charizard", "venusaur", "flamethrower", attacker_item="charizardite-y").calculate())
+        self.assertEqual(self.calc_page().context["result"], make_calc("charizard", "venusaur", "flamethrower", attacker_item="charizardite-y", weather="sun").calculate())
 
     # Mega Stones are in the item list.
     def test_calc_item_list(self):
@@ -4149,7 +4150,7 @@ class QuickCalcGroqTests(TestCase):
         _, post = self.groq()
         schema = post.call_args.kwargs["json"]["response_format"]["json_schema"]
         self.assertTrue(schema["strict"])
-        self.assertEqual(schema["schema"]["required"], ["format", "yours", "enemy", "attacker", "move", "target"])
+        self.assertEqual(schema["schema"]["required"], ["format", "yours", "enemy", "attacker", "move", "target", "weather", "terrain"])
 
     # Groq thinks briefly, to stay fast.
     def test_reasoning_effort(self):
@@ -5414,3 +5415,75 @@ class QuickCalcRejectedTests(TestCase):
         page = self.client.get(reverse("damage_calculator")).content.decode()
         submit = page[page.index('form.addEventListener("submit"'):]
         self.assertLess(submit.index("recorder.stop()"), submit.index("send(new FormData(form))"))
+
+
+class AbilityWeatherTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # The weather and terrain the Pokémon set, with a default build. Each is a name or (name, ability, item).
+    def field(self, *pokemon):
+        pokemon = [(said, None, None) if isinstance(said, str) else said for said in pokemon]
+        return field_from_abilities([(Species.objects.get(name=name), ability, item, None) for name, ability, item in pokemon])
+
+    # The slower Pokémon's weather stays, and terrain comes in too.
+    def test_slower_weather_stays(self):
+        self.assertEqual(self.field("kyogre", "tyranitar", ("rillaboom", "grassy-surge", None)), ("sandstorm", "grassy-terrain"))
+
+    # Primal Kyogre's heavy rain can't be replaced by a slower Pokémon's Drizzle.
+    def test_primal_weather_stays(self):
+        self.assertEqual(self.field(("kyogre", None, "blue-orb"), "pelipper"), ("heavy-rain", None))
+
+    # Rayquaza's Air Lock means no weather.
+    def test_air_lock(self):
+        self.assertEqual(self.field("kyogre", "groudon", "rayquaza"), (None, None))
+
+    # A blank weather box on the calc uses Kyogre's rain, and a weather picked by hand still wins.
+    def test_calc_page(self):
+        page = {"attacker_pokemon": "kyogre", "move": "surf", "defender_pokemon": "incineroar"}
+        response = self.client.get(reverse("damage_calculator"), page)
+        self.assertEqual(response.context["result"], make_calc("kyogre", "incineroar", "surf", weather="rain").calculate())
+        self.assertIn("in Rain", response.context["description"])
+        response = self.client.get(reverse("damage_calculator"), {**page, "weather": "sun"})
+        self.assertEqual(response.context["result"], make_calc("kyogre", "incineroar", "surf", weather="sun").calculate())
+
+    # Quick calc puts the weather and terrain the user said in the link, and drops ones the calc doesn't know.
+    def test_quick_calc_field(self):
+        _, params = link_parts(build_link(battle([said("Rillaboom")], [said("Incineroar")], move="Grassy Glide", weather="rain", terrain="grassy-terrain")))
+        self.assertEqual((params["weather"], params["terrain"]), ("rain", "grassy-terrain"))
+        _, params = link_parts(build_link(battle([said("Rillaboom")], [said("Incineroar")], move="Grassy Glide", weather="acid-rain")))
+        self.assertNotIn("weather", params)
+
+
+class AbilityOrderTests(TestCase):
+    fixtures = ["pokedata"]
+
+    # The import saves abilities in PokeAPI's slot order, even when PokeAPI lists the hidden one first.
+    def test_import_uses_slot_order(self):
+        Species.objects.all().delete()
+        charizard = fake_pokemon(6, "charizard", abilities=("blaze", "solar-power"))
+        charizard["abilities"].reverse()
+        run_import("import_species", fake_pokemon, {"6": fake_response(charizard), FORMS_LIST: fake_response({"results": []})})
+        self.assertEqual(Species.objects.get(name="charizard").abilities, ["blaze", "solar-power"])
+
+    # The saved data has each Pokémon's regular ability first and its hidden ability last.
+    def test_regular_ability_first(self):
+        abilities = {name: Species.objects.get(name=name).abilities for name in ("bulbasaur", "politoed", "tapu-koko", "tornadus-incarnate")}
+        self.assertEqual(abilities, {"bulbasaur": ["overgrow", "chlorophyll"], "politoed": ["water-absorb", "damp", "drizzle"], "tapu-koko": ["electric-surge", "telepathy"],
+                                     "tornadus-incarnate": ["prankster", "defiant"]})
+
+    # Tapu Koko with no ability picked uses Electric Surge, so the calc is on Electric Terrain.
+    def test_tapu_koko_terrain(self):
+        response = self.client.get(reverse("damage_calculator"), {"attacker_pokemon": "tapu-koko", "move": "thunderbolt", "defender_pokemon": "incineroar"})
+        self.assertIn("on Electric Terrain", response.context["description"])
+
+    # Politoed only makes rain when Drizzle is picked, since its regular ability is Water Absorb.
+    def test_politoed_drizzle_picked(self):
+        page = {"attacker_pokemon": "politoed", "move": "surf", "defender_pokemon": "incineroar"}
+        self.assertNotIn("in Rain", self.client.get(reverse("damage_calculator"), page).context["description"])
+        self.assertIn("in Rain", self.client.get(reverse("damage_calculator"), {**page, "attacker_ability": "drizzle"}).context["description"])
+
+    # The team matchup grid uses Kyogre's rain, like the calc page its link opens.
+    def test_grid_uses_rain(self):
+        response = self.client.get(reverse("team_matchups"), {"pokemon_1": "kyogre", "move1_1": "surf", "pokemon_e1": "incineroar", "move1_e1": "flare-blitz"})
+        hit = response.context["rows"][0]["cells"][0]["yours"]["result"]
+        self.assertEqual(hit["max_damage"], make_calc("kyogre", "incineroar", "surf", weather="rain").calculate()["max_damage"])

@@ -5,7 +5,7 @@ from django.http import Http404, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
-from .damage_calculator import ALL_SPREAD_MOVES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator
+from .damage_calculator import ALL_SPREAD_MOVES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator, field_from_abilities
 from .forms import ENEMY, ITEMS, MOVE_SLOTS, SCREENS, STAT_KEYS, STAT_LABELS, TEAM_SIZE, DamageCalcForm, DoublesForm, TeamForm, current_hp, learnable_moves, pretty, slug, team_slots
 from .models import CommonSet, Moves, Species
 from .quick_calc import MAX_AUDIO, MAX_LENGTH, QuickCalcError, quick_link, transcribe
@@ -133,13 +133,15 @@ def ready_slots(form, slots, team):
     return [(slot, species) for slot, species in zip(slots, team) if species is not None and not form.slot_errors(slot, True)]
 
 
-# The attacker's strongest move on the defender, at full HP with no weather, terrain, boosts or screens. None if it has no damaging moves picked.
+# The attacker's strongest move on the defender, at full HP with no boosts or screens. None if it has no damaging moves picked.
+# Weather and terrain come from the two Pokémon's abilities, like on the damage calculator page its link opens.
 def best_hit(data, attacker, defender):
     best = None
+    weather, terrain = field_from_abilities([(data[f"species_{slot}"], data[f"ability_{slot}"], data[f"item_{slot}"], data[f"build_{slot}"]) for slot in (attacker, defender)])
     for move in data[f"moves_{attacker}"]:
         if move.damage_class == "status":
             continue
-        calc = DamageCalculator(data[f"species_{attacker}"], data[f"species_{defender}"], move.type, move.power, move.name, None, None, None, None,
+        calc = DamageCalculator(data[f"species_{attacker}"], data[f"species_{defender}"], move.type, move.power, move.name, None, None, weather, terrain,
                                 data[f"ability_{attacker}"], data[f"ability_{defender}"], data[f"item_{attacker}"], data[f"item_{defender}"],
                                 data[f"build_{attacker}"], data[f"build_{defender}"])
         result = calc.calculate()
@@ -238,6 +240,10 @@ def doubles_calculator(request):
 def doubles_results(form):
     data = form.cleaned_data
     on_field = dict(ready_slots(form, DoublesForm.YOUR_SLOTS, data["team"]) + ready_slots(form, DoublesForm.ENEMY_SLOTS, data["enemy_team"]))
+    # A blank weather or terrain box uses what the abilities on the field set.
+    weather, terrain = field_from_abilities([(data[f"species_{slot}"], data[f"ability_{slot}"], data[f"item_{slot}"], data[f"build_{slot}"]) for slot in on_field])
+    data["weather"] = data["weather"] or weather or ""
+    data["terrain"] = data["terrain"] or terrain or ""
     boosts, effects = intimidate(data, on_field)
     effects += doubles_effects(data, on_field)
     return {"attackers": [doubles_attacker(data, slot, on_field, boosts) for slot in on_field], "effects": effects}

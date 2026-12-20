@@ -14,7 +14,7 @@ The formula follows [Smogon's damage calculator](https://github.com/smogon/damag
 
 ## Features
 
-- **Damage calculator:** builds, HP, weather, terrain and screens, with a Smogon-style summary and a shareable link.
+- **Damage calculator:** builds, HP, weather, terrain and screens, with a Smogon-style summary and a shareable link. A blank weather or terrain box uses what abilities like Drizzle set.
 - **Quick calc:** type "Flutter Mane Moonblast on Kingambit at 50%" and the calc opens filled in. 100/100 on typed test battles, typos and doubles included. Or click Speak and say it.
 - **Doubles calculator:** spread moves, Intimidate, Helping Hand and ally abilities.
 - **Team builder:** your team against an enemy team, with each Pokémon's best hit both ways.
@@ -82,7 +82,7 @@ Then open `http://127.0.0.1:8000/`.
 python manage.py test
 ```
 
-829 tests, no key or internet needed. `python manage.py evaluate_quick_calc` scores the real AI on 100 typed battles.
+839 tests, no key or internet needed. `python manage.py evaluate_quick_calc` scores the real AI on 100 typed battles.
 
 ## Credits
 

@@ -37,7 +37,8 @@ class Command(BaseCommand):
             poke_api_response.raise_for_status()  # Raise an error if the request was unsuccessful
             pokemon_data = poke_api_response.json()
             pokemon_types = [type_info["type"]["name"] for type_info in pokemon_data["types"]]
-            pokemon_abilities = [ability_info["ability"]["name"] for ability_info in pokemon_data["abilities"]]
+            # PokeAPI's slot order: regular abilities first, hidden last. The first one is the default.
+            pokemon_abilities = [ability_info["ability"]["name"] for ability_info in sorted(pokemon_data["abilities"], key=lambda ability_info: ability_info["slot"])]
             pokemon_stats = {stat_info["stat"]["name"]: stat_info["base_stat"] for stat_info in pokemon_data["stats"]}
             pokemon_total_stats = sum(pokemon_stats.values())
             Species.objects.get_or_create(
@@ -67,7 +68,7 @@ class Command(BaseCommand):
             poke_api_response.raise_for_status()
             pokemon_data = poke_api_response.json()
             pokemon_types = [type_info["type"]["name"] for type_info in pokemon_data["types"]]
-            pokemon_abilities = [ability_info["ability"]["name"] for ability_info in pokemon_data["abilities"]]
+            pokemon_abilities = [ability_info["ability"]["name"] for ability_info in sorted(pokemon_data["abilities"], key=lambda ability_info: ability_info["slot"])]
             pokemon_stats = {stat_info["stat"]["name"]: stat_info["base_stat"] for stat_info in pokemon_data["stats"]}
             pokemon_total_stats = sum(pokemon_stats.values())
             # The form's National Pokédex number, from its species, like 901 for Ursaluna-Bloodmoon.

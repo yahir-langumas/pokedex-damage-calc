@@ -813,6 +813,37 @@ def held_form(species, item):
     return form
 
 
+# The weather or terrain each ability sets when its Pokémon comes in.
+ABILITY_WEATHER = {"drizzle": "rain", "drought": "sun", "orichalcum-pulse": "sun", "sand-stream": "sandstorm", "snow-warning": "snow",
+                   "primordial-sea": "heavy-rain", "desolate-land": "extreme-sun", "delta-stream": "strong-winds"}
+ABILITY_TERRAIN = {"electric-surge": "electric-terrain", "hadron-engine": "electric-terrain", "grassy-surge": "grassy-terrain",
+                   "psychic-surge": "psychic-terrain", "misty-surge": "misty-terrain"}
+PRIMAL_ORBS = {"red-orb": (383, "desolate-land"), "blue-orb": (382, "primordial-sea")}
+
+
+# The weather and terrain the Pokémon on the field set with their abilities. pokemon = (species, ability, item, build) for each one.
+# The slowest one comes in last, so its weather stays. On a Speed tie the later one in the list wins. Normal weather can't replace primal weather. Cloud Nine and Air Lock mean no weather.
+# shortcut: uses the plain Speed stat, so Choice Scarf, boosts and Tailwind don't change who comes in last. Use final speed if that matters.
+def field_from_abilities(pokemon):
+    setters = []
+    for species, ability, item, build in pokemon:
+        form = mega_evolve(species, item)
+        ability = form.abilities[0] if form is not species else ability or species.abilities[0]
+        orb = PRIMAL_ORBS.get(item)
+        if orb and orb[0] == species.pokedex_id:
+            ability = orb[1]
+        setters.append((calculate_stats(form.stats, make_build(build), form.pokedex_id)["speed"], ability))
+    weather = terrain = None
+    for _, ability in sorted(setters, key=lambda setter: setter[0], reverse=True):
+        new_weather = ABILITY_WEATHER.get(ability)
+        if new_weather and (WEATHER_EFFECTS[new_weather].get("primal") or not WEATHER_EFFECTS.get(weather, {}).get("primal")):
+            weather = new_weather
+        terrain = ABILITY_TERRAIN.get(ability, terrain)
+    if any(ability in ("cloud-nine", "air-lock") for _, ability in setters):
+        weather = None
+    return weather, terrain
+
+
 class DamageCalculator:
     # attacker_ability and defender_ability = the ability each Pokémon is using. If it's not given, it uses the Pokémon's first ability.
     # attacker_item and defender_item = the item each Pokémon is holding. If it's not given, the Pokémon isn't holding anything.

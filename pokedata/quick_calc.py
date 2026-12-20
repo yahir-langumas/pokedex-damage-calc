@@ -7,7 +7,7 @@ import requests
 from django.conf import settings
 from django.urls import reverse
 from .damage_calculator import mega_evolve
-from .forms import ITEMS, MOVE_SLOTS, STAT_KEYS, learnable_moves, pretty, species_ids, to_id
+from .forms import ITEMS, MOVE_SLOTS, STAT_KEYS, TERRAIN_CHOICES, WEATHER_CHOICES, learnable_moves, pretty, species_ids, to_id
 from .models import CommonSet, Moves
 from .stats import DEFAULT_NATURE, NATURES
 
@@ -29,6 +29,9 @@ UNHEARD = "Couldn't hear that. Try again."
 log = logging.getLogger(__name__)
 # Ways the AI says a Pokémon holds nothing.
 NO_ITEM = {"none", "noitem", "nothing"}
+# The calc's weather and terrain values. "" means none.
+WEATHERS = [value for value, _ in WEATHER_CHOICES]
+TERRAINS = [value for value, _ in TERRAIN_CHOICES]
 
 SYSTEM = """You read a Pokémon battle description and fill in a damage calculator. You never calculate damage.
 - format: "doubles" if it says doubles or puts two Pokémon on a side, otherwise "singles".
@@ -38,7 +41,8 @@ SYSTEM = """You read a Pokémon battle description and fill in a damage calculat
 - For each Pokémon, only fill in the item, ability, nature and moves the user said. Use "" and [] for the rest. Never guess a set.
 - item: "" if the user didn't name an item. Only use "none" when the user said the Pokémon holds nothing, like "no item" or "holding nothing".
 - hp: the percent of HP the Pokémon has left, like 50 for "50% hp", "half health" or "at half". Use 100 if the user didn't say.
-- attacker, move, target: who attacks, with what, and who it hits. Use "" for any the user didn't say."""
+- attacker, move, target: who attacks, with what, and who it hits. Use "" for any the user didn't say.
+- weather: the weather the user said, like "rain" for "in rain". terrain: the terrain the user said, like "grassy-terrain". Use "" if they didn't say."""
 
 POKEMON = {
     "type": "object",
@@ -50,8 +54,9 @@ POKEMON = {
 SCHEMA = {
     "type": "object",
     "properties": {"format": {"type": "string", "enum": ["singles", "doubles"]}, "yours": {"type": "array", "items": POKEMON},
-                   "enemy": {"type": "array", "items": POKEMON}, "attacker": {"type": "string"}, "move": {"type": "string"}, "target": {"type": "string"}},
-    "required": ["format", "yours", "enemy", "attacker", "move", "target"],
+                   "enemy": {"type": "array", "items": POKEMON}, "attacker": {"type": "string"}, "move": {"type": "string"}, "target": {"type": "string"},
+                   "weather": {"type": "string", "enum": WEATHERS}, "terrain": {"type": "string", "enum": TERRAINS}},
+    "required": ["format", "yours", "enemy", "attacker", "move", "target", "weather", "terrain"],
     "additionalProperties": False,
 }
 
@@ -97,7 +102,7 @@ def tidy(battle):
         pokemon = [said for said in value if isinstance(said, dict)] if isinstance(value, list) else []
         return [{**{key: text(said.get(key)) for key in ("name", "item", "ability", "nature")}, "moves": texts(said.get("moves")), "hp": said.get("hp")} for said in pokemon]
 
-    return {**{key: text(battle.get(key)) for key in ("format", "attacker", "move", "target")}, "yours": team(battle.get("yours")), "enemy": team(battle.get("enemy"))}
+    return {**{key: text(battle.get(key)) for key in ("format", "attacker", "move", "target", "weather", "terrain")}, "yours": team(battle.get("yours")), "enemy": team(battle.get("enemy"))}
 
 
 # Claude's JSON for the text.
@@ -203,6 +208,8 @@ def build_link(battle):
         problems.append("Name at least one Pokémon on each side.")
     if problems:
         raise QuickCalcError(" ".join(problems))
+    # Weather and terrain the calc doesn't know are dropped.
+    field = {key: battle.get(key) for key, options in (("weather", WEATHERS), ("terrain", TERRAINS)) if battle.get(key) and battle.get(key) in options}
     user = next((pokemon for pokemon in yours if attacker and pokemon["species"] == attacker), yours[0])
     move = check_move(battle["move"], user) if battle["move"] else None
     if move:
@@ -210,10 +217,10 @@ def build_link(battle):
     # Two Pokémon on a side is doubles, even if the AI said singles.
     if battle["format"] == "doubles" or len(yours) > 1 or len(enemy) > 1:
         # The attacker goes in slot 1.
-        return doubles_link(([user] + [pokemon for pokemon in yours if pokemon is not user])[:2], enemy[:2])
+        return doubles_link(([user] + [pokemon for pokemon in yours if pokemon is not user])[:2], enemy[:2], field)
     target = closest(battle["target"], species) if battle["target"] else None
     defender = next((pokemon for pokemon in enemy if target and pokemon["species"] == target), enemy[0])
-    return singles_link(user, defender, move)
+    return singles_link(user, defender, move, field)
 
 
 # The species names in a list of checked Pokémon.
@@ -269,11 +276,11 @@ def check_move(said, pokemon, problems=None):
 
 
 # The damage calculator link.
-def singles_link(attacker, defender, move):
+def singles_link(attacker, defender, move, field=None):
     move = move or Moves.objects.filter(name__in=attacker["moves"]).exclude(damage_class="status").values_list("name", flat=True).first()
     if move is None:
         raise QuickCalcError(f"Which move does {pretty(attacker['species'].name)} use?")
-    params = {"move": move}
+    params = {"move": move, **(field or {})}
     for side, pokemon in (("attacker", attacker), ("defender", defender)):
         params.update({f"{side}_pokemon": pokemon["species"].name, f"{side}_ability": pokemon["ability"], f"{side}_item": pokemon["item"], f"{side}_nature": pokemon["nature"]})
         params.update({f"{side}_ev_{key}": pokemon["evs"][key] for key in STAT_KEYS if pokemon["evs"].get(key)})
@@ -283,8 +290,8 @@ def singles_link(attacker, defender, move):
 
 
 # The doubles calc link.
-def doubles_link(yours, enemy):
-    params = {}
+def doubles_link(yours, enemy, field=None):
+    params = dict(field or {})
     for slot, pokemon in list(zip(("1", "2"), yours)) + list(zip(("e1", "e2"), enemy)):
         params.update({f"pokemon_{slot}": pokemon["species"].name, f"ability_{slot}": pokemon["ability"], f"item_{slot}": pokemon["item"], f"nature_{slot}": pokemon["nature"]})
         params.update({f"ev_{key}_{slot}": pokemon["evs"][key] for key in STAT_KEYS if pokemon["evs"].get(key)})

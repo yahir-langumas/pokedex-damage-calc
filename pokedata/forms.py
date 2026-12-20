@@ -1,6 +1,6 @@
 import re
 from django import forms
-from .damage_calculator import MEGA_STONES, DamageCalculator, held_form
+from .damage_calculator import MEGA_STONES, DamageCalculator, field_from_abilities, held_form
 from .models import Learnset, Moves, Species
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_EV, MAX_IV, MAX_LEVEL, MIN_LEVEL, NATURES, make_build
 
@@ -200,6 +200,10 @@ class DamageCalcForm(forms.Form):
     def make_calculator(self):
         data = self.cleaned_data
         move = data["move_data"]
+        # A blank weather or terrain box uses what the abilities set.
+        weather, terrain = field_from_abilities([(data[f"{side}_species"], data[f"{side}_ability"], data[f"{side}_item"], data[f"{side}_build"]) for side in ("attacker", "defender")])
+        data["weather"] = data["weather"] or weather or ""
+        data["terrain"] = data["terrain"] or terrain or ""
         return DamageCalculator(data["attacker_species"], data["defender_species"], move.type, move.power, move.name,
                                 data["attacker_status"] or None, data["defender_status"] or None, data["weather"] or None, data["terrain"] or None,
                                 data["attacker_ability"] or None, data["defender_ability"] or None, data["attacker_item"] or None, data["defender_item"] or None,
