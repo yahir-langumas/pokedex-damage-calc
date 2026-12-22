@@ -23,7 +23,7 @@
   .hits-table { width: 100%; border-collapse: separate; border-spacing: 4px; font-size: 13px; }
   .hits-table thead th { font-size: 12px; font-weight: 500; color: var(--text-3); text-align: left; vertical-align: bottom; }
   .hits-table tbody th { text-align: left; font-weight: 500; color: var(--text); white-space: nowrap; }
-  .hits-table td { min-width: 120px; vertical-align: top; }
+  .hits-table td { min-width: 150px; vertical-align: top; }
   .ally-tag, .spread-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 500; line-height: 18px; vertical-align: 1px; }
   .ally-tag { background: var(--warn-bg); color: var(--warn); }
   .spread-tag { background: var(--accent-soft); color: var(--accent); }
@@ -35,6 +35,15 @@
   .hit-cell.theirs.ko-1 { background: var(--bad-bg); color: var(--bad); }
   .hit-cell.theirs.ko-2 { background: var(--bad-bg-2); color: var(--bad); }
   .hit-cell.ally.ko-1, .hit-cell.ally.ko-2 { background: var(--warn-bg); color: var(--warn); }
+  .hit-helped { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--line); font-size: 12px; }
+  .hit-helped + .hit-helped { margin-top: 3px; padding-top: 0; border-top: 0; }
+  .helped-tag { padding: 0 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; line-height: 16px; text-decoration: none; white-space: nowrap; }
+  abbr.helped-tag { cursor: help; }
+  .hit-helped.guard .helped-tag { background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line); }
+  .helped-range { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
+  .helped-ko { flex-basis: 100%; font-weight: 600; }
+  .hit-helped.yours .helped-ko { color: var(--good); }
+  .hit-helped.theirs .helped-ko { color: var(--bad); }
   .hit-none { display: block; padding: 6px 8px; color: var(--text-3); }
   .doubles-empty { display: flex; align-items: center; justify-content: center; min-height: 104px; margin: 0; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); color: var(--text-3); font-size: 14px; text-align: center; }
   .hits-empty { margin: 0; color: var(--text-3); font-size: 14px; }
@@ -152,6 +161,13 @@
                         <span class="hit-range">{{ cell.result.min_percent|floatformat:"-1" }}–{{ cell.result.max_percent|floatformat:"-1" }}%</span>
                         <span class="hit-ko">{{ cell.result.ko_chance }}</span>
                         <span class="hp-bar mini" aria-hidden="true"><span class="hp-fill {{ cell.bar.color }}" style="width: {{ cell.bar.after_max }}%"></span><span class="hp-fill range {{ cell.bar.color }}" style="width: {{ cell.bar.range }}%"></span></span>
+                        {% for line in cell.support %}
+                        <span class="hit-helped {{ cell.kind }}{% if line.guard %} guard{% endif %}" title="If {{ line.by }} uses {{ line.move }}: {{ line.result.ko_chance }}">
+                          {% if line.short != line.move %}<abbr class="helped-tag" title="{{ line.move }} from {{ line.by }}">{{ line.short }}</abbr>{% else %}<span class="helped-tag">{{ line.move }}</span>{% endif %}
+                          <span class="helped-range">{{ line.result.min_percent|floatformat:"-1" }}–{{ line.result.max_percent|floatformat:"-1" }}%</span>
+                          {% if line.new_ko %}<span class="helped-ko">{{ line.result.ko_chance }}</span>{% endif %}
+                        </span>
+                        {% endfor %}
                       </span>
                       {% else %}
                       <span class="hit-none" title="This move can't hit it">—</span>

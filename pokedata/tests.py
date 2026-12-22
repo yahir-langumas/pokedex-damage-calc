@@ -5487,3 +5487,89 @@ class AbilityOrderTests(TestCase):
         response = self.client.get(reverse("team_matchups"), {"pokemon_1": "kyogre", "move1_1": "surf", "pokemon_e1": "incineroar", "move1_e1": "flare-blitz"})
         hit = response.context["rows"][0]["cells"][0]["yours"]["result"]
         self.assertEqual(hit["max_damage"], make_calc("kyogre", "incineroar", "surf", weather="rain").calculate()["max_damage"])
+
+
+class HelpingHandLineTests(TestCase):
+    fixtures = ["pokedata"]
+    get, results, attacker, cell = DoublesPageTests.get, DoublesPageTests.results, DoublesPageTests.attacker, DoublesPageTests.cell
+
+    # Your Garchomp next to an Indeedee that knows Helping Hand, against Heatran and Incineroar.
+    BATTLE = {"pokemon_1": "garchomp", "move1_1": "earthquake", "move2_1": "dragon-claw",
+              "pokemon_2": "indeedee-female", "move1_2": "helping-hand", "move2_2": "psychic",
+              "pokemon_e1": "heatran", "move1_e1": "heat-wave", "pokemon_e2": "incineroar", "move1_e2": "flare-blitz"}
+
+    # The line under a hit for one support move, or None.
+    def line(self, cell, move):
+        return next((line for line in cell["support"] if line["move"] == move), None)
+
+    # The HH line is the same damage as ticking Helping Hand for that slot.
+    def test_matches_helping_hand_box(self):
+        helped = self.line(self.cell(self.results(**self.BATTLE), "Your Garchomp", "Dragon Claw", "Enemy Heatran"), "Helping Hand")
+        ticked = self.cell(self.results(**self.BATTLE, helping_hand_1="on"), "Your Garchomp", "Dragon Claw", "Enemy Heatran")
+        self.assertEqual((helped["result"]["min_damage"], helped["result"]["max_damage"]), (ticked["result"]["min_damage"], ticked["result"]["max_damage"]))
+        self.assertEqual((helped["short"], helped["by"]), ("HH", "Your Indeedee Female"))
+
+    # No lines when the ally has no support moves picked.
+    def test_ally_without_support_moves(self):
+        results = self.results(**{**self.BATTLE, "move1_2": "psychic", "move2_2": ""})
+        self.assertEqual(self.cell(results, "Your Garchomp", "Dragon Claw", "Enemy Heatran")["support"], [])
+
+    # No HH line when the Helping Hand box is already ticked, since the damage already has it.
+    def test_box_already_ticked(self):
+        results = self.results(**self.BATTLE, helping_hand_1="on")
+        self.assertIsNone(self.line(self.cell(results, "Your Garchomp", "Dragon Claw", "Enemy Heatran"), "Helping Hand"))
+
+    # Earthquake on your own ally gets no lines, but it does on the foes.
+    def test_not_on_ally_hits(self):
+        results = self.results(**self.BATTLE)
+        self.assertEqual(self.cell(results, "Your Garchomp", "Earthquake", "Your Indeedee Female")["support"], [])
+        self.assertIsNotNone(self.line(self.cell(results, "Your Garchomp", "Earthquake", "Enemy Incineroar"), "Helping Hand"))
+
+    # The page shows the HH tag and a note saying what the ally knows.
+    def test_page_shows_line(self):
+        response = self.get(**self.BATTLE)
+        self.assertContains(response, 'class="helped-tag"')
+        self.assertIn("Your Indeedee Female knows Helping Hand.", " ".join(response.context["results"]["effects"]))
+
+
+class SupportMoveLineTests(TestCase):
+    fixtures = ["pokedata"]
+    get, results, attacker, cell = DoublesPageTests.get, DoublesPageTests.results, DoublesPageTests.attacker, DoublesPageTests.cell
+    line = HelpingHandLineTests.line
+
+    # Your Garchomp next to an Arcanine that knows Howl, against Heatran and Incineroar.
+    BATTLE = {"pokemon_1": "garchomp", "move1_1": "dragon-claw", "move2_1": "draco-meteor",
+              "pokemon_2": "arcanine", "move1_2": "howl", "move2_2": "flare-blitz",
+              "pokemon_e1": "heatran", "move1_e1": "heat-wave", "pokemon_e2": "incineroar", "move1_e2": "flare-blitz"}
+
+    # Howl's line is the damage at +1 Atk.
+    def test_howl(self):
+        howl = self.line(self.cell(self.results(**self.BATTLE), "Your Garchomp", "Dragon Claw", "Enemy Heatran"), "Howl")
+        expected = make_calc("garchomp", "heatran", "dragon-claw").calculate(attacker_boosts={"attack": 1}, doubles=True)
+        self.assertEqual((howl["result"]["min_damage"], howl["result"]["max_damage"], howl["guard"]), (expected["min_damage"], expected["max_damage"], False))
+
+    # Howl doesn't change a special move, so Draco Meteor gets no line.
+    def test_no_line_when_damage_is_the_same(self):
+        self.assertEqual(self.cell(self.results(**self.BATTLE), "Your Garchomp", "Draco Meteor", "Enemy Heatran")["support"], [])
+
+    # Aromatic Mist on the target's side lowers special damage, and its line is marked as the target's guard.
+    def test_aromatic_mist(self):
+        results = self.results(**{**self.BATTLE, "pokemon_e2": "ribombee", "move1_e2": "aromatic-mist"})
+        cell = self.cell(results, "Your Garchomp", "Draco Meteor", "Enemy Heatran")
+        mist = self.line(cell, "Aromatic Mist")
+        self.assertLess(mist["result"]["max_damage"], cell["result"]["max_damage"])
+        self.assertEqual((mist["guard"], mist["by"]), (True, "Enemy Ribombee"))
+
+    # Gear Up only helps Plus and Minus.
+    def test_gear_up_needs_plus_or_minus(self):
+        battle = {**self.BATTLE, "pokemon_2": "klinklang", "move1_2": "gear-up", "move2_2": ""}
+        self.assertEqual(self.cell(self.results(**battle), "Your Garchomp", "Dragon Claw", "Enemy Heatran")["support"], [])
+        results = self.results(**{**battle, "pokemon_1": "plusle", "move1_1": "thunderbolt", "move2_1": ""})
+        self.assertIsNotNone(self.line(self.cell(results, "Your Plusle", "Thunderbolt", "Enemy Heatran"), "Gear Up"))
+
+    # Coaching raises the ally's Atk on its hits and its Def when it gets hit. Lines and the note follow the move order.
+    def test_coaching_both_ways(self):
+        results = self.results(**{**self.BATTLE, "pokemon_2": "machamp", "move1_2": "coaching", "move2_2": "helping-hand"})
+        self.assertEqual([line["move"] for line in self.cell(results, "Your Garchomp", "Dragon Claw", "Enemy Heatran")["support"]], ["Coaching", "Helping Hand"])
+        self.assertTrue(self.line(self.cell(results, "Enemy Incineroar", "Flare Blitz", "Your Garchomp"), "Coaching")["guard"])
+        self.assertIn("Your Machamp knows Coaching, Helping Hand.", " ".join(results["effects"]))

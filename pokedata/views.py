@@ -332,6 +332,10 @@ def doubles_effects(data, on_field):
             effects.append(ALLY_EFFECTS[ability].format(ally=slot_label(data, ally), pokemon=slot_label(data, slot, lower=True)))
         if data[f"helping_hand_{slot}"]:
             effects.append(f"Helping Hand: {slot_label(data, slot, lower=True)}'s moves do 50% more damage.")
+        known = [pretty(name) for name in dict.fromkeys(ally_support(data, slot, on_field, ATTACK_SUPPORT) + ally_support(data, slot, on_field, DEFENSE_SUPPORT))
+                 if name != "helping-hand" or not data[f"helping_hand_{slot}"]]
+        if known:
+            effects.append(f"{slot_label(data, ally)} knows {', '.join(known)}. Tagged lines show the damage if it helps {slot_label(data, slot, lower=True)}.")
     for side, name in (("yours", "your side"), ("enemy", "the enemy side")):
         for screen in SCREENS:
             if data[f"{screen}_{side}"]:
@@ -362,14 +366,60 @@ def doubles_hit(data, attacker, defender, move, targets, boosts, on_field):
                             data[f"ability_{attacker}"], data[f"ability_{defender}"], data[f"item_{attacker}"], data[f"item_{defender}"], data[f"build_{attacker}"], data[f"build_{defender}"])
     spreads = move.name in FOE_SPREAD_MOVES or move.name in ALL_SPREAD_MOVES or (move.name == "expanding-force" and data["terrain"] == "psychic-terrain" and calc.grounded_attacker())
     spread = spreads and len(targets) > 1
-    result = calc.calculate(attacker_boosts=boosts[attacker], defender_boosts=boosts[defender],
-                            attacker_hp=current_hp(calc.attacker_stats["hp"], data[f"hp_{attacker}"], data[f"hp_percent_{attacker}"]),
-                            defender_hp=current_hp(calc.defender_stats["hp"], data[f"hp_{defender}"], data[f"hp_percent_{defender}"]),
-                            reflect=data[f"reflect_{side}"], light_screen=data[f"light_screen_{side}"], aurora_veil=data[f"aurora_veil_{side}"],
-                            doubles=True, spread=spread, helping_hand=data[f"helping_hand_{attacker}"],
-                            attacker_ally_ability=ally_ability(data, attacker, on_field), defender_ally_ability=ally_ability(data, defender, on_field))
+    options = {"attacker_boosts": boosts[attacker], "defender_boosts": boosts[defender],
+               "attacker_hp": current_hp(calc.attacker_stats["hp"], data[f"hp_{attacker}"], data[f"hp_percent_{attacker}"]),
+               "defender_hp": current_hp(calc.defender_stats["hp"], data[f"hp_{defender}"], data[f"hp_percent_{defender}"]),
+               "reflect": data[f"reflect_{side}"], "light_screen": data[f"light_screen_{side}"], "aurora_veil": data[f"aurora_veil_{side}"],
+               "doubles": True, "spread": spread, "helping_hand": data[f"helping_hand_{attacker}"],
+               "attacker_ally_ability": ally_ability(data, attacker, on_field), "defender_ally_ability": ally_ability(data, defender, on_field)}
+    result = calc.calculate(**options)
     kind = "ally" if side == ("enemy" if attacker.startswith(ENEMY) else "yours") else "theirs" if attacker.startswith(ENEMY) else "yours"
-    return {"result": result, "ko": ko_class(result["ko_chance"]), "spread": spread, "kind": kind, "bar": hp_bar_widths(result)}
+    support = [] if kind == "ally" else support_lines(data, calc, attacker, defender, options, result, on_field)
+    return {"result": result, "ko": ko_class(result["ko_chance"]), "spread": spread, "kind": kind, "bar": hp_bar_widths(result), "support": support}
+
+
+# Ally moves that raise the attacker's damage, and the stat stages they give. Helping Hand boosts power instead.
+# Gear Up only helps Plus and Minus, and Rototiller only helps grounded Grass types.
+ATTACK_SUPPORT = {"helping-hand": None, "howl": {"attack": 1}, "coaching": {"attack": 1}, "decorate": {"attack": 2, "special-attack": 2},
+                  "gear-up": {"attack": 1, "special-attack": 1}, "rototiller": {"attack": 1, "special-attack": 1}}
+# Ally moves that lower the damage the target takes. Flower Shield only helps Grass types, and Magnetic Flux only helps Plus and Minus.
+DEFENSE_SUPPORT = {"coaching": {"defense": 1}, "aromatic-mist": {"special-defense": 1}, "flower-shield": {"defense": 1}, "magnetic-flux": {"defense": 1, "special-defense": 1}}
+PLUS_MINUS = ("plus", "minus")
+# Short tags for the long names, so a line fits in a narrow cell.
+SUPPORT_TAGS = {"helping-hand": "HH", "aromatic-mist": "A. Mist", "flower-shield": "F. Shield", "magnetic-flux": "M. Flux"}
+
+
+# The support moves a slot's ally has picked, in move order. None if the ally isn't on the field.
+def ally_support(data, slot, on_field, table):
+    ally = ally_slot(slot)
+    return [move.name for move in data[f"moves_{ally}"] if move.name in table] if ally in on_field else []
+
+
+# Stat stages with a support move's stages added, kept between -6 and +6.
+def with_stages(boosts, stages):
+    return {**boosts, **{stat: max(-6, min(6, boosts.get(stat, 0) + stage)) for stat, stage in stages.items()}}
+
+
+# The extra lines under a hit: the damage if an ally uses a support move. Only moves the ally has picked that change this hit's damage.
+def support_lines(data, calc, attacker, defender, options, result, on_field):
+    tries = []
+    for name in ally_support(data, attacker, on_field, ATTACK_SUPPORT):
+        if name == "helping-hand":
+            if not options["helping_hand"]:
+                tries.append((name, attacker, {"helping_hand": True}))
+        elif (name != "gear-up" or data[f"ability_{attacker}"] in PLUS_MINUS) and (name != "rototiller" or ("grass" in calc.attacker.types and calc.grounded_attacker())):
+            tries.append((name, attacker, {"attacker_boosts": with_stages(options["attacker_boosts"], ATTACK_SUPPORT[name])}))
+    for name in ally_support(data, defender, on_field, DEFENSE_SUPPORT):
+        if (name != "flower-shield" or "grass" in calc.defender.types) and (name != "magnetic-flux" or data[f"ability_{defender}"] in PLUS_MINUS):
+            tries.append((name, defender, {"defender_boosts": with_stages(options["defender_boosts"], DEFENSE_SUPPORT[name])}))
+    lines = []
+    for name, helped, change in tries:
+        boosted = calc.calculate(**{**options, **change})
+        if (boosted["min_damage"], boosted["max_damage"]) != (result["min_damage"], result["max_damage"]):
+            # The KO only gets its own line when it's a 2HKO or OHKO that changed. The rest is in the hover text.
+            lines.append({"move": pretty(name), "short": SUPPORT_TAGS.get(name, pretty(name)), "by": slot_label(data, ally_slot(helped)), "result": boosted,
+                          "new_ko": boosted["ko_chance"] != result["ko_chance"] and bool(ko_class(boosted["ko_chance"])), "guard": helped == defender})
+    return lines
 
 
 def moves(request):
