@@ -257,7 +257,7 @@ class StatTests(TestCase):
         garchomp = Species.objects.get(name="garchomp")
         self.assertEqual(calculate_stats(garchomp.stats, {"ivs": {"speed": 0}})["speed"], 107)
 
-# Tests for the calc's helper functions: Speed, Protosynthesis/Quark Drive, weight, battle forms, ignored abilities and move type.
+# Calc helpers: Speed, Protosynthesis, weight, forms, ignored abilities and move type.
 class SpeedTests(TestCase):
     fixtures = ["pokedata"]
 
@@ -365,7 +365,7 @@ class WeightTests(TestCase):
 class BattleFormTests(TestCase):
     fixtures = ["pokedata"]
 
-    # change_form swaps in the new form and recalculates its stats, without changing the Pokémon from the database.
+    # change_form swaps the form and stats without touching the database Pokémon.
     def test_change_form(self):
         calc = make_calc("groudon", "snorlax", "earthquake")
         original = calc.attacker
@@ -477,7 +477,7 @@ class MoveTypeTests(TestCase):
     def test_weather_ball_umbrella(self):
         self.assertEqual(make_calc("pelipper", "snorlax", "weather-ball", attacker_item="utility-umbrella", weather="rain").final_move_type(), ("normal", False))
 
-    # Plates, Drives, Memories and Masks change Judgment, Techno Blast, Multi-Attack and Ivy Cudgel.
+    # Plates, Drives, Memories and Masks change their signature moves' types.
     def test_item_moves(self):
         self.assertEqual(make_calc("arceus", "snorlax", "judgment", attacker_item="zap-plate").final_move_type(), ("electric", False))
         self.assertEqual(make_calc("genesect", "snorlax", "techno-blast", attacker_item="douse-drive").final_move_type(), ("water", False))
@@ -526,7 +526,7 @@ class MoveTypeTests(TestCase):
     def test_no_change(self):
         self.assertEqual(make_calc("gengar", "snorlax", "shadow-ball").final_move_type(), ("ghost", False))
 
-    # Aerilate, Galvanize and Refrigerate turn Normal moves Flying, Electric and Ice, and boost them.
+    # Aerilate, Galvanize and Refrigerate change Normal moves and boost them.
     def test_other_ate_abilities(self):
         self.assertEqual(make_calc("salamence", "snorlax", "double-edge", attacker_ability="aerilate").final_move_type(), ("flying", True))
         self.assertEqual(make_calc("golem", "snorlax", "double-edge", attacker_ability="galvanize").final_move_type(), ("electric", True))
@@ -546,7 +546,7 @@ class TypeEffectivenessTests(TestCase):
     def test_scrappy(self):
         self.assertEqual(make_calc("kangaskhan", "gengar", "tackle", attacker_ability="scrappy").final_type_effectiveness(120), 1)
 
-    # Mind's Eye lets Fighting moves hit Ghost types. Fighting is resisted by Gengar's Poison type.
+    # Mind's Eye lets Fighting hit Ghost. Gengar still resists it.
     def test_minds_eye(self):
         self.assertEqual(make_calc("machamp", "gengar", "close-combat", attacker_ability="minds-eye").final_type_effectiveness(120), 0.5)
 
@@ -569,7 +569,7 @@ class TypeEffectivenessTests(TestCase):
         self.assertEqual(make_calc("garchomp", "charizard", "earthquake", defender_item="iron-ball").final_type_effectiveness(153), 1)
         self.assertEqual(make_calc("garchomp", "charizard", "thousand-arrows").final_type_effectiveness(153), 1)
 
-    # Strong winds take away the Flying type's weaknesses, so Electric only hits Gyarados 2x instead of 4x.
+    # Strong winds make Electric only 2x on Gyarados.
     def test_strong_winds(self):
         self.assertEqual(make_calc("pikachu", "gyarados", "thunderbolt").final_type_effectiveness(170), 4)
         self.assertEqual(make_calc("pikachu", "gyarados", "thunderbolt", weather="strong-winds").final_type_effectiveness(170), 2)
@@ -628,13 +628,13 @@ class MoveBlockedTests(TestCase):
         self.assertTrue(grounded.move_blocked())
         self.assertFalse(flying.move_blocked())
 
-    # Heavy rain stops Fire moves and extreme sun stops Water moves. Regular sun doesn't stop anything.
+    # Heavy rain stops Fire, extreme sun stops Water, regular sun stops nothing.
     def test_primal_weather(self):
         self.assertTrue(make_calc("charizard", "snorlax", "flamethrower", weather="heavy-rain").move_blocked())
         self.assertTrue(make_calc("blastoise", "snorlax", "surf", weather="extreme-sun").move_blocked())
         self.assertFalse(make_calc("blastoise", "snorlax", "surf", weather="sun").move_blocked())
 
-    # Poltergeist needs the target to hold an item, Dream Eater needs it asleep and Steel Roller needs terrain.
+    # Poltergeist needs an item, Dream Eater needs sleep, Steel Roller needs terrain.
     def test_moves_that_need_something(self):
         self.assertTrue(make_calc("gengar", "machamp", "poltergeist").move_blocked())
         self.assertFalse(make_calc("gengar", "machamp", "poltergeist", defender_item="leftovers").move_blocked())
@@ -644,7 +644,7 @@ class MoveBlockedTests(TestCase):
         self.assertFalse(asleep.move_blocked())
         self.assertTrue(make_calc("melmetal", "machamp", "steel-roller").move_blocked())
 
-    # Synchronoise needs a shared type, Burn Up needs a Fire-type user, Double Shock needs an Electric-type user, and Sky Drop can't lift Flying types or anything 200 kg or heavier.
+    # Synchronoise, Burn Up, Double Shock and Sky Drop fail when their conditions aren't met.
     def test_moves_that_need_types_or_weight(self):
         self.assertTrue(make_calc("alakazam", "machamp", "synchronoise").move_blocked())
         self.assertFalse(make_calc("alakazam", "espeon", "synchronoise").move_blocked())
@@ -686,12 +686,12 @@ class FixedDamageTests(TestCase):
     def test_final_gambit(self):
         self.assertEqual(make_calc("machamp", "snorlax", "final-gambit").fixed_damage(120, 235), 120)
 
-    # Endeavor brings the target down to the user's HP, and does nothing if the user has more HP.
+    # Endeavor brings the target down to the user's HP.
     def test_endeavor(self):
         self.assertEqual(make_calc("machamp", "snorlax", "endeavor").fixed_damage(10, 150), 140)
         self.assertEqual(make_calc("machamp", "snorlax", "endeavor").fixed_damage(150, 10), 0)
 
-    # One-hit KO moves do all the target's HP, unless it has Sturdy, is a higher level, or is an Ice type hit by Sheer Cold.
+    # OHKO moves do all its HP unless Sturdy, a higher level, or Sheer Cold on an Ice type.
     def test_ohko_moves(self):
         self.assertEqual(make_calc("garchomp", "snorlax", "fissure").fixed_damage(183, 200), 200)
         self.assertEqual(make_calc("garchomp", "snorlax", "fissure", defender_ability="sturdy").fixed_damage(183, 200), 0)
@@ -750,7 +750,7 @@ class KnockOffTests(TestCase):
 class VariablePowerTests(TestCase):
     fixtures = ["pokedata"]
 
-    # Calls variable_move_power with full HP, no stat stages and equal Speed unless a test says otherwise.
+    # Full HP, no stages and equal Speed unless a test says otherwise.
     def power(self, calc, attacker_hp=None, defender_hp=None, attacker_boosts=None, defender_boosts=None, attacker_speed=100, defender_speed=100):
         attacker_hp = calc.attacker_stats["hp"] if attacker_hp is None else attacker_hp
         defender_hp = calc.defender_stats["hp"] if defender_hp is None else defender_hp
@@ -764,7 +764,7 @@ class VariablePowerTests(TestCase):
     def test_set_damage_move(self):
         self.assertIsNone(self.power(make_calc("machamp", "snorlax", "seismic-toss")))
 
-    # Low Kick gets stronger the heavier the target is. Float Stone and Heavy Metal change the target's weight.
+    # Low Kick scales with weight. Float Stone and Heavy Metal change it.
     def test_low_kick(self):
         self.assertEqual(self.power(make_calc("machamp", "snorlax", "low-kick")), 120)
         self.assertEqual(self.power(make_calc("machamp", "machamp", "low-kick")), 100)
@@ -778,7 +778,7 @@ class VariablePowerTests(TestCase):
         self.assertEqual(self.power(make_calc("snorlax", "machamp", "heavy-slam")), 80)
         self.assertEqual(self.power(make_calc("snorlax", "snorlax", "heavy-slam")), 40)
 
-    # Gyro Ball is stronger when the user is slower. Electro Ball is stronger when the user is faster.
+    # Gyro Ball likes being slower, Electro Ball likes being faster.
     def test_speed_moves(self):
         self.assertEqual(self.power(make_calc("ferrothorn", "machamp", "gyro-ball"), attacker_speed=30, defender_speed=200), 150)
         self.assertEqual(self.power(make_calc("ferrothorn", "machamp", "gyro-ball")), 26)
@@ -807,7 +807,7 @@ class VariablePowerTests(TestCase):
         self.assertEqual(self.power(crush_grip, defender_hp=crush_grip.defender_stats["hp"] // 2), 60)
         self.assertEqual(self.power(make_calc("regigigas", "snorlax", "hard-press")), 100)
 
-    # Stored Power counts the user's stat boosts and Punishment counts the target's. Drops don't count.
+    # Stored Power counts the user's boosts, Punishment the target's. Drops don't count.
     def test_stat_stage_moves(self):
         self.assertEqual(self.power(make_calc("espeon", "snorlax", "stored-power"), attacker_boosts={"attack": 2, "speed": 1}), 80)
         self.assertEqual(self.power(make_calc("espeon", "snorlax", "stored-power"), attacker_boosts={"attack": -2}), 20)
@@ -818,7 +818,7 @@ class VariablePowerTests(TestCase):
         self.assertEqual(self.power(make_calc("snorlax", "machamp", "return")), 102)
         self.assertEqual(self.power(make_calc("snorlax", "machamp", "frustration")), 102)
 
-    # Weather Ball doubles in weather (not with Utility Umbrella in rain). Terrain Pulse, Rising Voltage and Psyblade get stronger in terrain.
+    # Weather Ball doubles in weather, terrain moves get stronger in terrain.
     def test_weather_and_terrain(self):
         self.assertEqual(self.power(make_calc("castform", "snorlax", "weather-ball", weather="rain")), 100)
         self.assertEqual(self.power(make_calc("pelipper", "snorlax", "weather-ball", attacker_item="utility-umbrella", weather="rain")), 50)
@@ -830,7 +830,7 @@ class VariablePowerTests(TestCase):
         psyblade = DamageCalculator(Species.objects.get(name="iron-leaves"), Species.objects.get(name="snorlax"), "psychic", 80, "psyblade", None, None, terrain="electric-terrain")
         self.assertEqual(self.power(psyblade), 120)
 
-    # Hex doubles on a target with a status, Acrobatics doubles with no item, Payback doubles moving last and Bolt Beak doubles moving first.
+    # Hex, Acrobatics, Payback and Bolt Beak double when their condition is met.
     def test_doubled_power(self):
         burned = DamageCalculator(Species.objects.get(name="gengar"), Species.objects.get(name="machamp"), "ghost", 65, "hex", None, "burn")
         self.assertEqual(self.power(burned), 130)
@@ -853,7 +853,7 @@ class VariablePowerTests(TestCase):
         self.assertEqual(self.power(make_calc("grimmsnarl", "snorlax", "power-trip"), attacker_boosts={"attack": 1, "defense": 1, "speed": 1}), 80)
         self.assertEqual(self.power(make_calc("weavile", "snorlax", "punishment"), defender_boosts={"attack": 6, "defense": 6}), 200)
 
-    # Wake-Up Slap doubles on a sleeping target, Smelling Salts on a paralyzed one and Barb Barrage on a poisoned one.
+    # Wake-Up Slap, Smelling Salts and Barb Barrage double on the right status.
     def test_status_doubled_moves(self):
         asleep = DamageCalculator(Species.objects.get(name="machamp"), Species.objects.get(name="snorlax"), "fighting", 70, "wake-up-slap", None, "sleep")
         self.assertEqual(self.power(asleep), 140)
@@ -909,7 +909,7 @@ class HitCountTests(TestCase):
 class BasePowerTests(TestCase):
     fixtures = ["pokedata"]
 
-    # Calls final_base_power as a physical, neutral, non-contact move at full HP unless a test says otherwise.
+    # Physical, neutral, non-contact at full HP unless a test says otherwise.
     def power(self, calc, physical=True, effectiveness=1, ate_changed=False, moves_last=False, makes_contact=False, attacker_boosts=None, defender_hp=None):
         defender_hp = calc.defender_stats["hp"] if defender_hp is None else defender_hp
         return calc.final_base_power(physical, effectiveness, ate_changed, moves_last, makes_contact, attacker_boosts or {}, defender_hp)
@@ -918,7 +918,7 @@ class BasePowerTests(TestCase):
     def test_regular_move(self):
         self.assertEqual(self.power(make_calc("snorlax", "machamp", "tackle")), 40)
 
-    # Facade doubles when the user has a status and Brine doubles when the target is at half HP or less.
+    # Facade doubles with a status, Brine doubles at half HP.
     def test_facade_and_brine(self):
         burned = DamageCalculator(Species.objects.get(name="snorlax"), Species.objects.get(name="machamp"), "normal", 70, "facade", "burn", None)
         self.assertEqual(self.power(burned), 140)
@@ -954,19 +954,19 @@ class BasePowerTests(TestCase):
         self.assertEqual(self.power(make_calc("scizor", "snorlax", "bullet-punch", attacker_ability="technician")), 60)
         self.assertEqual(self.power(make_calc("scizor", "snorlax", "iron-head", attacker_ability="technician")), 80)
 
-    # Iron Fist boosts punches by 1.2x, Strong Jaw boosts bites by 1.5x and Sheer Force boosts moves with added effects by 1.3x.
+    # Iron Fist 1.2x, Strong Jaw 1.5x, Sheer Force 1.3x.
     def test_boosting_abilities(self):
         self.assertEqual(self.power(make_calc("hitmonchan", "snorlax", "mach-punch", attacker_ability="iron-fist")), 48)
         self.assertEqual(self.power(make_calc("feraligatr", "snorlax", "crunch", attacker_ability="strong-jaw")), 120)
         self.assertEqual(self.power(make_calc("nidoking", "machamp", "flamethrower", attacker_ability="sheer-force"), physical=False), 117)
 
-    # Tough Claws boosts contact moves by 1.3x and -ate abilities boost the moves they change by 1.2x.
+    # Tough Claws 1.3x on contact, -ate abilities 1.2x.
     def test_tough_claws_and_ate(self):
         self.assertEqual(self.power(make_calc("barbaracle", "snorlax", "tackle", attacker_ability="tough-claws"), makes_contact=True), 52)
         self.assertEqual(self.power(make_calc("barbaracle", "snorlax", "tackle", attacker_ability="tough-claws")), 40)
         self.assertEqual(self.power(make_calc("sylveon", "snorlax", "hyper-voice"), physical=False, ate_changed=True), 108)
 
-    # Type boosting items give 1.2x, Gems give 1.3x, Muscle Band boosts physical moves and Wise Glasses boosts special moves.
+    # Type items 1.2x, Gems 1.3x, Muscle Band and Wise Glasses by category.
     def test_items(self):
         self.assertEqual(self.power(make_calc("charizard", "machamp", "flamethrower", attacker_item="charcoal"), physical=False), 108)
         self.assertEqual(self.power(make_calc("charizard", "machamp", "flamethrower", attacker_item="fire-gem"), physical=False), 117)
@@ -994,7 +994,7 @@ class BasePowerTests(TestCase):
 class AttackStatTests(TestCase):
     fixtures = ["pokedata"]
 
-    # Calls final_attack as a physical, non-crit move at full HP with no stat stages unless a test says otherwise.
+    # Physical, no crit, full HP, no stages unless a test says otherwise.
     def attack(self, calc, physical=True, critical_hit=False, attacker_boosts=None, defender_boosts=None, attacker_hp=None):
         attacker_hp = calc.attacker_stats["hp"] if attacker_hp is None else attacker_hp
         return calc.final_attack(physical, critical_hit, attacker_boosts or {}, defender_boosts or {}, attacker_hp)
@@ -1049,7 +1049,7 @@ class AttackStatTests(TestCase):
         self.assertEqual(self.attack(calc, physical=False, attacker_hp=third), 193)
         self.assertEqual(self.attack(calc, physical=False, attacker_hp=third + 1), 129)
 
-    # Thick Fat halves Fire and Ice moves and Tablets of Ruin lowers the attacker's Attack to 0.75x.
+    # Thick Fat halves Fire and Ice, Tablets of Ruin is 0.75x Atk.
     def test_defender_abilities(self):
         self.assertEqual(self.attack(make_calc("charizard", "snorlax", "flamethrower", defender_ability="thick-fat"), physical=False), 64)
         self.assertEqual(self.attack(make_calc("garchomp", "machamp", "earthquake", defender_ability="tablets-of-ruin")), 112)
@@ -1057,7 +1057,7 @@ class AttackStatTests(TestCase):
 class DefenseStatTests(TestCase):
     fixtures = ["pokedata"]
 
-    # Calls final_defense as a physical, non-crit hit with no stat stages unless a test says otherwise.
+    # Physical, no crit, no stages unless a test says otherwise.
     def defense(self, calc, physical_hit=True, critical_hit=False, attacker_boosts=None, defender_boosts=None):
         return calc.final_defense(physical_hit, critical_hit, attacker_boosts or {}, defender_boosts or {})
 
@@ -1082,7 +1082,7 @@ class DefenseStatTests(TestCase):
         self.assertEqual(self.defense(make_calc("gallade", "snorlax", "sacred-sword"), defender_boosts={"defense": 2}), 85)
         self.assertEqual(self.defense(make_calc("gallade", "snorlax", "sacred-sword"), defender_boosts={"defense": -2}), 85)
 
-    # Sandstorm boosts Rock types' Sp. Def by 1.5x, but not their Defense or anyone else's Sp. Def.
+    # Sand gives Rock types 1.5x SpD and nothing else.
     def test_sandstorm(self):
         self.assertEqual(self.defense(make_calc("machamp", "tyranitar", "tackle", weather="sandstorm"), physical_hit=False), 180)
         self.assertEqual(self.defense(make_calc("machamp", "tyranitar", "tackle", weather="sandstorm")), 130)
@@ -1104,14 +1104,14 @@ class DefenseStatTests(TestCase):
         self.assertEqual(self.defense(make_calc("machamp", "snorlax", "tackle", defender_item="assault-vest"), physical_hit=False), 195)
         self.assertEqual(self.defense(make_calc("machamp", "snorlax", "tackle", defender_item="assault-vest")), 85)
 
-    # Fur Coat doubles Defense and Marvel Scale boosts it by 1.5x when the defender has a status.
+    # Fur Coat doubles Def, Marvel Scale is 1.5x with a status.
     def test_fur_coat_and_marvel_scale(self):
         self.assertEqual(self.defense(make_calc("machamp", "snorlax", "tackle", defender_ability="fur-coat")), 170)
         burned = DamageCalculator(Species.objects.get(name="machamp"), Species.objects.get(name="milotic"), "normal", 40, "tackle", None, "burn", defender_ability="marvel-scale")
         self.assertEqual(self.defense(burned), 148)
         self.assertEqual(self.defense(make_calc("machamp", "milotic", "tackle", defender_ability="marvel-scale")), 99)
 
-    # Sword of Ruin lowers the defender's Defense and Beads of Ruin lowers its Sp. Def to 0.75x. 97.5 rounds down to 97.
+    # Sword and Beads of Ruin are 0.75x. 97.5 rounds down to 97.
     def test_ruin_abilities(self):
         self.assertEqual(self.defense(make_calc("chien-pao", "snorlax", "tackle", attacker_ability="sword-of-ruin")), 64)
         self.assertEqual(self.defense(make_calc("chi-yu", "snorlax", "tackle", attacker_ability="beads-of-ruin"), physical_hit=False), 97)
@@ -1125,7 +1125,7 @@ class DefenseStatTests(TestCase):
 class FinalModifierTests(TestCase):
     fixtures = ["pokedata"]
 
-    # Calls final_modifiers as a physical, non-crit, neutral, non-contact first hit at full HP with no screens unless a test says otherwise.
+    # Physical, no crit, neutral, first hit, full HP, no screens unless a test says otherwise.
     def modifier(self, calc, physical=True, critical_hit=False, effectiveness=1, defender_hp=None, makes_contact=False, reflect=False, light_screen=False, aurora_veil=False, first_hit=True):
         defender_hp = calc.defender_stats["hp"] if defender_hp is None else defender_hp
         return calc.final_modifiers(physical, critical_hit, effectiveness, defender_hp, makes_contact, reflect, light_screen, aurora_veil, first_hit)
@@ -1171,7 +1171,7 @@ class FinalModifierTests(TestCase):
         self.assertEqual(self.modifier(make_calc("charizard", "frosmoth", "flamethrower", defender_ability="ice-scales"), physical=False), 2048)
         self.assertEqual(self.modifier(make_calc("machamp", "frosmoth", "tackle", defender_ability="ice-scales")), 4096)
 
-    # Tinted Lens doubles not very effective dmg, Neuroforce gives 1.25x on super effective hits and Sniper gives 1.5x on crits.
+    # Tinted Lens doubles resisted hits, Neuroforce 1.25x super effective, Sniper 1.5x crits.
     def test_attacker_abilities(self):
         self.assertEqual(self.modifier(make_calc("butterfree", "machamp", "bug-buzz", attacker_ability="tinted-lens"), physical=False, effectiveness=0.5), 8192)
         self.assertEqual(self.modifier(make_calc("necrozma", "machamp", "psychic", attacker_ability="neuroforce"), physical=False, effectiveness=2), 5120)
@@ -1183,7 +1183,7 @@ class FinalModifierTests(TestCase):
         self.assertEqual(self.modifier(make_calc("snorlax", "machamp", "tackle", attacker_item="expert-belt")), 4096)
         self.assertEqual(self.modifier(make_calc("snorlax", "machamp", "tackle", attacker_item="life-orb")), 5324)
 
-    # Resist Berries halve super effective dmg of their type on the first hit. Ripen makes it 1/4 and Chilan Berry works on neutral Normal moves.
+    # Resist Berries halve the first hit. Ripen makes it 1/4, Chilan works on Normal.
     def test_resist_berries(self):
         self.assertEqual(self.modifier(make_calc("charizard", "scizor", "flamethrower", defender_item="occa-berry"), physical=False, effectiveness=4), 2048)
         self.assertEqual(self.modifier(make_calc("charizard", "snorlax", "flamethrower", defender_item="occa-berry"), physical=False), 4096)
@@ -1195,7 +1195,7 @@ class FinalModifierTests(TestCase):
     def test_unnerve(self):
         self.assertEqual(self.modifier(make_calc("charizard", "scizor", "flamethrower", attacker_ability="unnerve", defender_item="occa-berry"), physical=False, effectiveness=4), 4096)
 
-    # Modifiers combine and round after each one. Reflect and Life Orb is 2662.5, which rounds down to 2662.
+    # Modifiers round after each one. Reflect plus Life Orb is 2662.5 -> 2662.
     def test_modifiers_stack(self):
         self.assertEqual(self.modifier(make_calc("snorlax", "machamp", "tackle", attacker_item="life-orb"), reflect=True), 2662)
 
@@ -1359,13 +1359,13 @@ class DamageCalcTests(TestCase):
         grassy = DamageCalculator(Species.objects.get(name="garchomp"), Species.objects.get(name="snorlax"), "ground", 100, "earthquake", None, None, terrain="grassy-terrain")
         self.assertEqual(self.damage(grassy), (51, 60))
 
-    # Life Orb boosts everything, Expert Belt boosts super effective hits, and Sheer Force still gets the Life Orb boost.
+    # Life Orb boosts everything, Expert Belt only super effective, Sheer Force keeps Life Orb.
     def test_life_orb_and_expert_belt(self):
         self.assertEqual(self.damage(make_calc("garchomp", "snorlax", "earthquake", attacker_item="life-orb")), (130, 153))
         self.assertEqual(self.damage(make_calc("garchomp", "heatran", "earthquake", attacker_item="expert-belt")), (322, 389))
         self.assertEqual(self.damage(make_calc("nidoking", "snorlax", "flamethrower", attacker_ability="sheer-force", attacker_item="life-orb")), (47, 56))
 
-    # Yache Berry halves a super effective Ice move. On a multi-hit move it only halves the first hit.
+    # Yache Berry only halves the first hit of a multi-hit move.
     def test_resist_berries(self):
         self.assertEqual(self.damage(make_calc("lapras", "garchomp", "ice-beam", defender_item="yache-berry")), (102, 122))
         self.assertEqual(self.damage(make_calc("cloyster", "garchomp", "icicle-spear", attacker_ability="skill-link")), (320, 380))
@@ -1386,7 +1386,7 @@ class DamageCalcTests(TestCase):
         spread = make_calc("machamp", "snorlax", "close-combat", attacker_build={"evs": {"attack": 252}, "nature": "adamant"}, defender_build={"evs": {"hp": 252, "defense": 252}, "nature": "impish"})
         self.assertEqual(self.damage(spread), (212, 252))
 
-    # Guts ignores the burn's dmg drop and boosts Attack. Facade doubles and also ignores the burn.
+    # Guts ignores the burn drop. Facade does too and doubles.
     def test_guts_and_facade(self):
         guts = DamageCalculator(Species.objects.get(name="machamp"), Species.objects.get(name="snorlax"), "fighting", 120, "close-combat", "burn", None, attacker_ability="guts")
         self.assertEqual(self.damage(guts), (356, 422))
@@ -1418,7 +1418,7 @@ class DamageCalcTests(TestCase):
     def test_sandstorm(self):
         self.assertEqual(self.damage(make_calc("gardevoir", "tyranitar", "moonblast", weather="sandstorm")), (86, 104))
 
-    # Sacred Sword ignores the defender's Defense boosts and Unaware ignores the attacker's Attack boosts.
+    # Sacred Sword ignores Def boosts, Unaware ignores Atk boosts.
     def test_ignoring_stat_changes(self):
         self.assertEqual(self.damage(make_calc("gallade", "snorlax", "sacred-sword"), defender_boosts={"defense": 2}), (174, 206))
         self.assertEqual(self.damage(make_calc("machamp", "snorlax", "close-combat", defender_ability="unaware"), attacker_boosts={"attack": 2}), (240, 284))
@@ -1439,7 +1439,7 @@ class DamageCalcTests(TestCase):
         self.assertEqual(result["hits"], 4)
         self.assertEqual((result["min_damage"], result["max_damage"]), (52, 64))
 
-    # Spectral Thief steals the target's boosts, Meteor Beam raises Sp. Atk before hitting and Photon Geyser turns physical when Attack is higher.
+    # Spectral Thief, Meteor Beam and Photon Geyser.
     def test_stat_changing_moves(self):
         self.assertEqual(self.damage(make_calc("marshadow", "garchomp", "spectral-thief"), defender_boosts={"attack": 2}), (127, 151))
         self.assertEqual(self.damage(make_calc("gardevoir", "snorlax", "meteor-beam")), (76, 90))
@@ -1447,7 +1447,7 @@ class DamageCalcTests(TestCase):
         self.assertEqual(photon_geyser["category"], "physical")
         self.assertEqual((photon_geyser["min_damage"], photon_geyser["max_damage"]), (169, 199))
 
-    # Freeze-Dry is super effective on Water types, Scrappy hits Ghost types with Normal moves and Mold Breaker ignores Levitate.
+    # Freeze-Dry hits Water, Scrappy hits Ghost, Mold Breaker skips Levitate.
     def test_type_tricks(self):
         freeze_dry = make_calc("lapras", "gyarados", "freeze-dry").calculate()
         self.assertEqual(freeze_dry["effectiveness"], 4)
@@ -1590,12 +1590,12 @@ class MathHelperTests(TestCase):
         self.assertEqual(damage_rolls(1, 4096, 0.25, False, 4096), [1] * 16)
 
 
-# Tests for the commands that import data from PokeAPI. requests.get is faked, so no real API calls are made.
+# Import commands. requests.get is faked, so no real API calls.
 
 STAT_NAMES = ["hp", "attack", "defense", "special-attack", "special-defense", "speed"]
 
 
-# A fake PokeAPI response that returns the given JSON. Pass error=True to make raise_for_status fail like a 404 would.
+# Fake PokeAPI response. error=True acts like a 404.
 def fake_response(data, error=False):
     response = Mock()
     response.json.return_value = data
@@ -1604,14 +1604,14 @@ def fake_response(data, error=False):
     return response
 
 
-# PokeAPI's list of alternate forms, which import_species asks for after the 1025 regular Pokémon. Empty unless a test fills it in.
+# PokeAPI's form list. Empty unless a test fills it.
 FORMS_LIST = "?offset=1025&limit=2000"
 # Empty Showdown data for import_learnset, so only PokeAPI's moves get saved.
 NO_SHOWDOWN = {"learnsets.json": fake_response({}), "pokedex.json": fake_response({})}
 
 
-# Runs an import command with requests.get faked. fake(key) builds the normal response, special = {key: response} for ones that need real data.
-# The key is the end of the URL, like "fire" or "25". Returns every (url, timeout) the command asked for.
+# Runs an import with requests.get faked. special = {url end: response} for ones that need real data.
+# Returns every (url, timeout) it asked for.
 def run_import(command, fake, special=None):
     special = special or {}
     with patch(f"pokedata.management.commands.{command}.requests.get") as get:
@@ -1620,7 +1620,7 @@ def run_import(command, fake, special=None):
     return [(call.args[0], call.kwargs["timeout"]) for call in get.call_args_list]
 
 
-# A fake /type/ response. relations = {"double_damage_to": ["grass"], ...}. Anything left out is empty.
+# Fake /type/ response. Missing relations are empty.
 def fake_type(name, relations=None):
     keys = ["double_damage_from", "double_damage_to", "half_damage_from", "half_damage_to", "no_damage_from", "no_damage_to"]
     relations = relations or {}
@@ -1639,7 +1639,7 @@ def fake_move(move_id, **changes):
     return move
 
 
-# A fake /pokemon/ response. stats = the 6 base stats in order. moves = [(move name, [version groups])].
+# Fake /pokemon/ response. moves = [(name, [version groups])].
 def fake_pokemon(pokedex_id, name=None, types=("normal",), abilities=("run-away",), stats=(50, 50, 50, 50, 50, 50), moves=()):
     return {
         "id": int(pokedex_id), "name": name or f"pokemon-{pokedex_id}", "height": 10, "weight": 100, "base_experience": 60,
@@ -1682,7 +1682,7 @@ class ImportTypesTests(TestCase):
         run_import("import_types", fake_type)
         self.assertEqual(Type.objects.count(), 18)
 
-    # If PokeAPI gives an error, the import stops there. Types saved before the error stay saved.
+    # An API error stops the import, and earlier types stay saved.
     def test_api_error(self):
         Type.objects.all().delete()
         with self.assertRaises(requests.HTTPError):
@@ -1758,7 +1758,7 @@ class ImportSpeciesTests(TestCase):
         self.assertEqual(Species.objects.count(), 1025)
         self.assertEqual(Species.objects.get(pokedex_id=1025).name, "pokemon-1025")
 
-    # Types, abilities, base stats, size and sprite get saved. Charizard's base stats add up to 534.
+    # Types, abilities, stats, size and sprite get saved.
     def test_species_fields(self):
         charizard = Species.objects.get(name="charizard")
         self.assertEqual((charizard.pokedex_id, charizard.types, charizard.abilities), (6, ["fire", "flying"], ["blaze", "solar-power"]))
@@ -1767,7 +1767,7 @@ class ImportSpeciesTests(TestCase):
         self.assertEqual((charizard.height, charizard.weight, charizard.base_experience), (10, 100, 60))
         self.assertEqual(charizard.sprite, "https://example.com/6.png")
 
-    # It asks PokeAPI for each Pokémon by its pokedex number, then for the list of forms, with a 10 second timeout.
+    # One request per Pokémon, then the form list, 10 second timeout.
     def test_api_calls(self):
         self.assertEqual(len(self.requests_made), 1026)
         self.assertIn(("https://pokeapi.co/api/v2/pokemon/25/", 10), self.requests_made)
@@ -1778,7 +1778,7 @@ class ImportSpeciesTests(TestCase):
         run_import("import_species", fake_pokemon, {FORMS_LIST: fake_response({"results": []})})
         self.assertEqual(Species.objects.count(), 1025)
 
-    # If PokeAPI gives an error, the import stops there. Pokémon saved before the error stay saved.
+    # An API error stops the import, and earlier Pokémon stay saved.
     def test_api_error(self):
         Species.objects.all().delete()
         with self.assertRaises(requests.HTTPError):
@@ -1788,7 +1788,7 @@ class ImportSpeciesTests(TestCase):
 
 class ImportLearnsetTests(TestCase):
 
-    # Runs the import once with real moves for Pikachu and Garchomp. Each test checks what it saved.
+    # Imports once with real moves for a few Pokémon.
     @classmethod
     def setUpTestData(cls):
         # The learnset import goes through the Pokémon in the database.
@@ -1811,7 +1811,7 @@ class ImportLearnsetTests(TestCase):
     def test_scarlet_violet_only(self):
         self.assertEqual(sorted(Learnset.objects.get(species_id=25).moves), ["thunderbolt", "volt-tackle"])
 
-    # A move learned more than one way in Scarlet and Violet (level up and TM) only shows up once.
+    # A move learned two ways only shows up once.
     def test_no_duplicate_moves(self):
         self.assertEqual(sorted(Learnset.objects.get(species_id=445).moves), ["dragon-claw", "earthquake"])
 
@@ -1819,7 +1819,7 @@ class ImportLearnsetTests(TestCase):
     def test_empty_learnset(self):
         self.assertEqual(Learnset.objects.get(species_id=1).moves, [])
 
-    # It gets Showdown's data, then asks PokeAPI for each Pokémon by its pokedex number, with a 10 second timeout.
+    # Showdown first, then one PokeAPI request per Pokémon, 10 second timeout.
     def test_api_calls(self):
         self.assertEqual(len(self.requests_made), 1027)
         self.assertIn(("https://pokeapi.co/api/v2/pokemon/1/", 10), self.requests_made)
@@ -1833,7 +1833,7 @@ class ImportLearnsetTests(TestCase):
     def test_champions_next(self):
         self.assertEqual(Learnset.objects.get(species_id=65).moves, ["psychic"])
 
-    # Without Scarlet and Violet or Champions, it gets the moves from the newest main game it's in. Sword and Shield beats X and Y.
+    # Without SV or Champions it uses the newest game. Sword and Shield beats X and Y.
     def test_newest_main_game_next(self):
         self.assertEqual(Learnset.objects.get(species_id=598).moves, ["power-whip"])
 
@@ -1890,20 +1890,20 @@ class CalcPageTests(TestCase):
         band = self.get(attacker_pokemon="azumarill", move="aqua-tail", defender_pokemon="snorlax", attacker_ability="huge-power", attacker_item="choice-band").context["result"]
         self.assertEqual((band["min_damage"], band["max_damage"]), (126, 148))
 
-    # Current HP % sets the defender's HP. Half of Snorlax's 235 HP is 117, so Earthquake now has a chance to OHKO.
+    # HP % sets the defender's HP, so Earthquake can now OHKO.
     def test_hp_percent(self):
         result = self.get(defender_hp_percent=50).context["result"]
         self.assertEqual(result["defender_hp"], 117)
         self.assertEqual(result["ko_chance"], "12.5% chance to OHKO")
 
-    # The summary line reads like Smogon's, with EVs, nature, item, level, stat stages, weather and crits.
+    # The summary reads like Smogon's.
     def test_description(self):
         band = self.get(attacker_pokemon="garchomp", move="earthquake", defender_pokemon="heatran", attacker_ev_atk=252, attacker_nature="adamant", attacker_item="choice-band", defender_ev_hp=4)
         self.assertEqual(band.context["description"], "252+ Atk Choice Band Garchomp Earthquake vs. 4 HP / 0 Def Heatran: 540-636 (323.3 - 380.8%) -- Guaranteed OHKO")
         sun = self.get(attacker_pokemon="charizard", move="flamethrower", defender_pokemon="venusaur", weather="sun", critical_hit="on", attacker_boost_spa=1, attacker_level=30)
         self.assertEqual(sun.context["description"], "+1 0 SpA Lvl 30 Charizard Flamethrower vs. 0 HP / 0 SpD Venusaur in Sun on a critical hit: 146-174 (94.1 - 112.2%) -- 68.8% chance to OHKO")
 
-    # Reset opens a blank calc: no Garchomp or Snorlax, no errors for the empty boxes, just a note asking for the picks.
+    # Reset opens a blank calc with a note instead of errors.
     def test_blank_calc(self):
         response = self.get(empty=1)
         self.assertIsNone(response.context["result"])
@@ -1912,7 +1912,7 @@ class CalcPageTests(TestCase):
         self.assertContains(response, "Pick an attacker, a defender and a move to see the damage.")
         self.assertNotContains(response, "is required")
 
-    # A half-filled calc still asks for the missing picks instead of showing errors, and the attacker's moves load.
+    # A half-filled calc asks for what's missing and still loads moves.
     def test_half_filled_calc(self):
         response = self.client.get(reverse("damage_calculator"), {"empty": 1, "attacker_pokemon": "garchomp", "defender_pokemon": "", "move": ""})
         self.assertEqual(response.context["form"].error_list(), [])
@@ -1927,14 +1927,14 @@ class CalcPageTests(TestCase):
             self.assertIsNone(response.context["result"])
             self.assertTrue(response.context["form"].error_list())
 
-    # EVs over 252, more than 510 total EVs, levels over 50 and abilities the Pokémon can't have show errors.
+    # Bad EVs, levels and abilities show errors.
     def test_bad_builds(self):
         self.assertIn("Attacker Spe EVs: Ensure this value is less than or equal to 252.", self.get(attacker_ev_spe=300).context["form"].error_list())
         self.assertIn("Attacker: EVs can't add up to more than 510.", self.get(attacker_ev_hp=252, attacker_ev_atk=252, attacker_ev_spe=252).context["form"].error_list())
         self.assertIn("Attacker level: Ensure this value is less than or equal to 50.", self.get(attacker_level=60).context["form"].error_list())
         self.assertIn("Attacker ability: Garchomp can't have Levitate.", self.get(attacker_ability="levitate").context["form"].error_list())
 
-    # The options endpoint gives a Pokémon's abilities and only the moves it learns that do damage.
+    # The options endpoint gives abilities and damaging moves only.
     def test_pokemon_options(self):
         data = self.client.get(reverse("pokemon_options", args=["garchomp"])).json()
         self.assertEqual([ability["name"] for ability in data["abilities"]], ["sand-veil", "rough-skin"])
@@ -1975,7 +1975,7 @@ class HomePageTests(TestCase):
         self.assertNotContains(response, "Coming soon")
 
 
-# The singles calc, the doubles calc and the team builder each have a Reset button in the same spot, at the top right of the page header.
+# Every page has its Reset button in the same spot.
 class ResetButtonTests(TestCase):
     fixtures = ["pokedata"]
 
@@ -1992,7 +1992,7 @@ class ResetButtonTests(TestCase):
 
 
 class HealthCheckTests(TestCase):
-    # The health check answers even when the Host header isn't in ALLOWED_HOSTS, like Lightsail's load balancer.
+    # The health check works even with an unknown Host, like Lightsail's.
     def test_health_check_any_host(self):
         response = self.client.get("/health/", HTTP_HOST="10.0.0.5")
         self.assertEqual(response.status_code, 200)
@@ -2033,7 +2033,7 @@ class NameFormatTests(TestCase):
         self.assertEqual(slug("  Choice Scarf "), "choice-scarf")
         self.assertEqual((pretty(""), slug(None)), ("", ""))
 
-    # Every Pokémon, move and item name turns back into the same database name, so typing what the page shows always works.
+    # Every name the page shows turns back into the same database name.
     def test_every_name_round_trips(self):
         names = list(Species.objects.values_list("name", flat=True)) + list(Moves.objects.values_list("name", flat=True)) + ITEMS
         self.assertEqual([name for name in names if slug(pretty(name)) != name], [])
@@ -2083,7 +2083,7 @@ class NameFormatTests(TestCase):
         self.assertContains(response, "<td>Physical</td>")
         self.assertNotContains(response, ">close-combat<")
 
-    # The name boxes are marked so the page's links use database names and stay short. The team builder has six for each team.
+    # Name boxes are marked so links use short database names.
     def test_name_boxes_marked_for_links(self):
         for page, boxes in (("damage_calculator", 4), ("team_builder", 12)):
             html = self.client.get(reverse(page), {"empty": 1}).content.decode()
@@ -2117,7 +2117,7 @@ class TeamBuilderTests(TestCase):
         self.assertContains(response, "0 / 6 Pokémon")
         self.assertContains(response, "Empty slot", count=6)
 
-    # With nothing in the link, the team builder opens on the 2016 World Championships final: Wolfe Glick's team against Jonathan Evans', with every set valid.
+    # An empty link opens the 2016 Worlds final, with every set valid.
     def test_default_team(self):
         response = self.get()
         self.assertEqual(self.team_names(response), ["rayquaza", "kyogre", "gengar-mega", "hitmontop", "raichu", "bronzong"])
@@ -2190,7 +2190,7 @@ class TeamBuilderTests(TestCase):
         self.assertEqual(self.team_names(response), [None] * 6)
         self.assertContains(response, "0 / 6 Pokémon")
 
-    # A new Pokémon starts at level 50 with a neutral nature, 31 IVs, 0 EVs and its first ability.
+    # A new Pokémon starts at level 50, neutral, 31 IVs, 0 EVs, first ability.
     def test_default_set(self):
         response = self.get(pokemon_1="garchomp")
         self.assertEqual(self.stats(response), {"HP": 183, "Atk": 150, "Def": 115, "SpA": 100, "SpD": 105, "Spe": 122})
@@ -2313,7 +2313,7 @@ class TeamBuilderTests(TestCase):
 class EnemyTeamTests(TestCase):
     fixtures = ["pokedata"]
 
-    # Loads the team builder with the given slots filled in. Enemy slots end in e1 to e6, like pokemon_e1.
+    # Loads the team builder with these slots. Enemy slots end in e1-e6.
     def get(self, **slots):
         return self.client.get(reverse("team_builder"), slots)
 
@@ -2389,7 +2389,7 @@ class EnemyTeamTests(TestCase):
         self.assertEqual(self.enemy_names(response)[0], "garchomp")
         self.assertEqual(self.errors(response), [])
 
-    # The two teams don't mix: your picks stay on your team and enemy picks stay on the enemy team.
+    # Your picks stay on your team and enemy picks stay on theirs.
     def test_teams_are_separate(self):
         response = self.get(pokemon_1="garchomp", pokemon_e2="heatran")
         self.assertEqual(self.team_names(response), ["garchomp", None, None, None, None, None])
@@ -2494,7 +2494,7 @@ class EnemyTeamTests(TestCase):
         self.assertEqual(response.context["slots"][0]["errors"], [])
         self.assertEqual(self.errors(response), ["SpA EVs: Ensure this value is less than or equal to 252."])
 
-    # The boxes keep the enemy's set from the link, so a shared link opens with both teams filled in.
+    # Shared links open with both teams filled in.
     def test_enemy_set_saved_in_link(self):
         response = self.get(pokemon_1="garchomp", pokemon_e1="heatran", item_e1="leftovers", nature_e1="modest", ev_spa_e1=252)
         self.assertEqual(self.team_names(response)[0], "garchomp")
@@ -2508,7 +2508,7 @@ class EnemyTeamTests(TestCase):
         self.assertEqual(response.context["clear_team_link"], reverse("team_builder") + "?pokemon_e1=heatran&ev_spa_e1=252")
         self.assertEqual(response.context["clear_enemy_link"], reverse("team_builder") + "?pokemon_1=garchomp&ev_atk_1=252")
 
-    # Clearing the only team left gives a blank page, not the default team. On the default teams, each Clear keeps the other player's team.
+    # Clearing the last team gives a blank page, otherwise Clear keeps the other team.
     def test_clear_last_team(self):
         self.assertEqual(self.get(pokemon_1="garchomp").context["clear_team_link"], reverse("team_builder") + "?empty=1")
         default = self.get()
@@ -2561,8 +2561,7 @@ class MatchupGridTests(TestCase):
         response = self.get(empty=1)
         self.assertContains(response, "Pick Pokémon for both teams to see the matchups.")
 
-    # With nothing in the link, the grid uses the default teams like the page does: 6 by 6. Evans' Primal Groudon is slower, so its extreme sun
-    # stays and Primal Kyogre's best hit on it is Ice Beam, since Water Spout fails.
+    # The default teams fill a 6 by 6 grid. Groudon is slower, so extreme sun stays and Kyogre's best hit is Ice Beam.
     def test_default_team_grid(self):
         response = self.get()
         rows = response.context["rows"]
@@ -2601,13 +2600,13 @@ class MatchupGridTests(TestCase):
         theirs = self.cell(self.get(**self.TEAMS), 1, 0)["theirs"]
         self.assertEqual((theirs["move"], theirs["result"]["ko_chance"]), ("Earth Power", "Guaranteed 2HKO"))
 
-    # Each square is its own matchup. Rotom's Levitate stops Earthquake, so Garchomp's best hit on it is Dragon Claw.
+    # Rotom's Levitate stops Earthquake, so Dragon Claw wins.
     def test_each_square_is_its_own_matchup(self):
         response = self.get(**self.TEAMS)
         self.assertEqual(self.cell(response, 0, 0)["yours"]["move"], "Earthquake")
         self.assertEqual(self.cell(response, 0, 1)["yours"]["move"], "Dragon Claw")
 
-    # A move that can't hurt the enemy never wins. Sludge Bomb can't touch Steel types, so Gengar's best hit on Heatran is Shadow Ball.
+    # A move that can't hurt never wins. Gengar's best on Heatran is Shadow Ball.
     def test_immune_move_loses(self):
         self.assertEqual(self.cell(self.get(**self.TEAMS), 1, 0)["yours"]["move"], "Shadow Ball")
 
@@ -2616,7 +2615,7 @@ class MatchupGridTests(TestCase):
         theirs = self.cell(self.get(**self.TEAMS), 0, 1)["theirs"]
         self.assertEqual((theirs["move"], theirs["result"]["max_damage"], theirs["result"]["ko_chance"]), ("Thunderbolt", 0, "No damage"))
 
-    # Every square gives the same numbers as the damage calculator page, both ways. Kyogre's rain is on in both.
+    # Every square matches the calc page, both ways, rain included.
     def test_every_square_matches_calc_page(self):
         weather = {"pokemon_1": "kyogre", "move1_1": "surf", "pokemon_e1": "incineroar", "move1_e1": "flare-blitz"}
         for row in self.rows(self.get(**self.TEAMS)) + self.rows(self.get(**weather)):
@@ -2750,7 +2749,7 @@ class DoublesEngineTests(TestCase):
     def earthquake(self, **options):
         return self.rolls("garchomp", "heatran", "earthquake", {"nature": "jolly", "evs": {"attack": 252, "speed": 252}}, {"nature": "calm", "evs": {"hp": 252}}, "rough-skin", "flash-fire", **options)
 
-    # Adamant 252 Atk Garchomp's Dragon Claw on 252 HP Dragonite. Inner Focus keeps Multiscale out of it.
+    # Garchomp's Dragon Claw on Dragonite. Inner Focus keeps Multiscale out of it.
     def dragon_claw(self, **options):
         return self.rolls("garchomp", "dragonite", "dragon-claw", {"nature": "adamant", "evs": {"attack": 252}}, {"evs": {"hp": 252}}, "rough-skin", "inner-focus", **options)
 
@@ -2779,7 +2778,7 @@ class DoublesEngineTests(TestCase):
         rolls = self.rolls("garchomp", "garchomp", "dragon-claw", {"nature": "adamant", "evs": {"attack": 252}}, {"evs": {"hp": 252}}, "rough-skin", "rough-skin", attacker_ally_ability="power-spot")
         self.assertEqual(rolls, [204, 206, 210, 212, 216, 216, 218, 222, 224, 228, 228, 230, 234, 236, 240, 242])
 
-    # An ally's Steely Spirit boosts Steel moves by 50%, and nothing else. Matches Smogon's calc.
+    # Ally Steely Spirit boosts Steel moves 1.5x and nothing else, like Smogon's calc.
     def test_steely_spirit(self):
         def scizor(move, ally=None):
             return self.rolls("scizor", "tyranitar", move, {"nature": "adamant", "evs": {"attack": 252}}, {"evs": {"hp": 252}}, "technician", "sand-stream", attacker_ally_ability=ally)
@@ -2809,7 +2808,7 @@ class DoublesEngineTests(TestCase):
         with_guard = self.rolls("excadrill", "heatran", "earthquake", attacker_ability="mold-breaker", spread=True, defender_ally_ability="friend-guard")
         self.assertEqual(with_guard, self.rolls("excadrill", "heatran", "earthquake", attacker_ability="mold-breaker", spread=True))
 
-    # Screens only cut the dmg by about a third in doubles, so the hit does more than it would in singles. Matches Smogon's calc.
+    # Doubles screens cut about a third, like Smogon's calc.
     def test_doubles_screens(self):
         self.assertEqual(self.dragon_claw(reflect=True), [105, 108, 108, 109, 112, 112, 113, 113, 116, 117, 117, 120, 121, 121, 124, 125])
         singles = make_calc("garchomp", "dragonite", "dragon-claw", "rough-skin", "inner-focus", attacker_build={"nature": "adamant", "evs": {"attack": 252}}, defender_build={"evs": {"hp": 252}}).calculate(reflect=True)
@@ -2819,13 +2818,13 @@ class DoublesEngineTests(TestCase):
     def test_crit_ignores_doubles_screens(self):
         self.assertEqual(self.dragon_claw(reflect=True, critical_hit=True), [236, 240, 242, 246, 248, 252, 254, 258, 260, 264, 266, 270, 272, 276, 278, 282])
 
-    # Spread, Helping Hand, Power Spot, Friend Guard, Reflect and Life Orb all at once. Matches Smogon's calc.
+    # Everything at once, matching Smogon's calc.
     def test_everything_at_once(self):
         rolls = self.rolls("garchomp", "heatran", "earthquake", {"nature": "jolly", "evs": {"attack": 252}}, {"nature": "calm", "evs": {"hp": 252}}, "rough-skin", "flash-fire", "life-orb",
                            spread=True, helping_hand=True, attacker_ally_ability="power-spot", defender_ally_ability="friend-guard", reflect=True)
         self.assertEqual(rolls, [307, 312, 315, 320, 322, 328, 330, 335, 338, 343, 346, 351, 354, 359, 361, 367])
 
-    # The doubles options only last for one calc, so a singles calc after a doubles one isn't changed.
+    # Doubles options don't leak into the next singles calc.
     def test_doubles_options_reset(self):
         calc = make_calc("garchomp", "heatran", "earthquake")
         singles = calc.calculate()["rolls"]
@@ -2836,7 +2835,7 @@ class DoublesEngineTests(TestCase):
 class DoublesPageTests(TestCase):
     fixtures = ["pokedata"]
 
-    # Your Garchomp and Clefairy (Friend Guard) against an enemy Heatran and Incineroar (Intimidate). Most of these tests use it.
+    # Garchomp and Clefairy (Friend Guard) vs Heatran and Incineroar (Intimidate).
     BATTLE = {"pokemon_1": "garchomp", "nature_1": "jolly", "ev_atk_1": 252, "move1_1": "earthquake", "move2_1": "rock-slide", "move3_1": "dragon-claw",
               "pokemon_2": "clefairy", "ability_2": "friend-guard", "move1_2": "moonblast",
               "pokemon_e1": "heatran", "ev_hp_e1": 252, "move1_e1": "heat-wave", "move2_e1": "earth-power",
@@ -2860,7 +2859,7 @@ class DoublesPageTests(TestCase):
         row = next(row for row in attacker["moves"] if row["name"] == move)
         return row["cells"][[target["label"] for target in attacker["targets"]].index(target_label)]
 
-    # The page has a box for each of the 4 Pokémon, the field options and a link in the nav bar.
+    # Four Pokémon boxes, the field options and a nav link.
     def test_page_and_nav(self):
         response = self.get()
         self.assertEqual(response.status_code, 200)
@@ -2868,7 +2867,7 @@ class DoublesPageTests(TestCase):
         for name in ("pokemon_1", "pokemon_2", "pokemon_e1", "pokemon_e2", "weather", "terrain", "reflect_enemy", "helping_hand_e1"):
             self.assertContains(response, f'name="{name}"')
 
-    # With nothing in the link, the page opens on Groudon and Rayquaza against Bronzong and Kyogre, with every set valid.
+    # An empty link opens Groudon and Rayquaza vs Bronzong and Kyogre.
     def test_default_battle(self):
         response = self.get()
         names = [slot["species"].name for slot in response.context["your_slots"] + response.context["enemy_slots"]]
@@ -2878,7 +2877,7 @@ class DoublesPageTests(TestCase):
                          ["Your Groudon", "Your Rayquaza", "Enemy Bronzong", "Enemy Kyogre"])
         self.assertEqual(response.context["form"].cleaned_data["weather"], "")
 
-    # The default battle shows doubles rules: Precipice Blades and Origin Pulse are spread moves that hit both foes, and Bronzong's Levitate dodges Precipice Blades.
+    # The default battle shows spread moves and Levitate dodging Precipice Blades.
     def test_default_battle_spread_moves(self):
         results = self.get().context["results"]
         for label, move, targets in (("Your Groudon", "Precipice Blades", ["Enemy Bronzong", "Enemy Kyogre"]), ("Enemy Kyogre", "Origin Pulse", ["Your Groudon", "Your Rayquaza"])):
@@ -2890,25 +2889,25 @@ class DoublesPageTests(TestCase):
         blades = self.cell(results, "Your Groudon", "Precipice Blades", "Enemy Bronzong")
         self.assertEqual((blades["result"]["max_damage"], blades["result"]["ko_chance"]), (0, "No damage"))
 
-    # Any field in the link turns the default battle off, so only what's in the link is on the field.
+    # Any field in the link turns the default battle off.
     def test_link_skips_default_battle(self):
         response = self.get(pokemon_1="garchomp")
         self.assertEqual(response.context["your_slots"][0]["species"].name, "garchomp")
         self.assertIsNone(response.context["your_slots"][1]["species"])
         self.assertContains(response, "Empty enemy slot", count=2)
 
-    # Clearing every slot sends ?empty=1, which keeps the page empty instead of bringing the default battle back.
+    # Clearing every slot keeps the page empty.
     def test_empty_page(self):
         response = self.get(empty=1)
         self.assertContains(response, "Pick Pokémon on either side to see the damage.")
         self.assertContains(response, "Empty slot", count=2)
         self.assertContains(response, "Empty enemy slot", count=2)
 
-    # The Reset button opens a blank battle, not the default one. It sits in the page header like on the singles calc and the team builder.
+    # Reset opens a blank battle.
     def test_reset_button(self):
         self.assertContains(self.get(**self.BATTLE), f'<a class="btn btn-secondary" href="{reverse("doubles_calculator")}?empty=1">Reset</a>')
 
-    # The squares match the engine with the doubles rules: Earthquake is a spread move, Intimidate drops Garchomp's Atk, and Clefairy's Friend Guard protects Garchomp.
+    # Squares match the engine with spread, Intimidate and Friend Guard.
     def test_squares_match_engine(self):
         results = self.results(**self.BATTLE)
         garchomp = {"nature": "jolly", "evs": {"attack": 252}}
@@ -2918,7 +2917,7 @@ class DoublesPageTests(TestCase):
         self.assertEqual(self.cell(results, "Your Garchomp", "Earthquake", "Enemy Heatran")["result"]["rolls"], mine["rolls"])
         self.assertEqual(self.cell(results, "Enemy Heatran", "Heat Wave", "Your Garchomp")["result"]["rolls"], theirs["rolls"])
 
-    # Earthquake hits both foes and the ally, Rock Slide only hits the foes, and Dragon Claw hits one foe at a time.
+    # Earthquake hits everyone, Rock Slide hits the foes, Dragon Claw hits one.
     def test_who_each_move_hits(self):
         response = self.get(**self.BATTLE)
         garchomp = self.attacker(response.context["results"], "Your Garchomp")
@@ -3013,7 +3012,7 @@ class LearnsetTests(TestCase):
         learnset = Learnset.objects.get(species_id=Species.objects.get(name=name).pokedex_id)
         return sorted(pretty(move.name) for move in Moves.objects.filter(name__in=learnset.moves))
 
-    # Every Pokémon has moves it can learn, including the ones that aren't in Scarlet and Violet.
+    # Every Pokémon has moves, even ones not in Scarlet and Violet.
     def test_every_pokemon_has_moves(self):
         moves = set(Moves.objects.values_list("name", flat=True))
         learnsets = {learnset.species_id: learnset.moves for learnset in Learnset.objects.all()}
@@ -3026,7 +3025,7 @@ class LearnsetTests(TestCase):
         self.assertEqual(options, self.learnset("alakazam"))
         self.assertNotIn("Earthquake", options)
 
-    # A move Alakazam can't learn gets an error, and Alakazam is left out of the damage until it's fixed.
+    # A move it can't learn shows an error and keeps it out of the damage.
     def test_unlearnable_move(self):
         response = self.client.get(reverse("doubles_calculator"), {"pokemon_1": "alakazam", "move1_1": "earthquake", "pokemon_e1": "garchomp"})
         self.assertContains(response, "Alakazam can&#x27;t learn Earthquake.")
@@ -3676,7 +3675,7 @@ class MegaEvolutionTests(TestCase):
         self.assertEqual(make_calc("absol", "snorlax", "night-slash", attacker_item="absolite").attacker.name, "absol-mega")
         self.assertEqual(make_calc("absol", "snorlax", "night-slash", attacker_item="absolite-z").attacker.types, ["dark", "ghost"])
 
-    # Every Mega Stone points at a real Pokémon with real types and all six stats, and is in the item list.
+    # Every Mega Stone points at a real Pokémon and is in the item list.
     def test_stone_data(self):
         types = set(Type.objects.values_list("name", flat=True))
         ids = set(Species.objects.values_list("pokedex_id", flat=True))
@@ -4273,7 +4272,7 @@ class QuickCalcGroqTests(TestCase):
             response = self.client.post(reverse("quick_calc"), {"text": self.TEXT})
         self.assertEqual((response.status_code, response.json()["error"]), (400, BUSY))
 
-    # Groq's answer is checked against the database like the others, so a made-up Pokémon is caught.
+    # Groq's answer is checked like the others, so fake Pokémon get caught.
     def test_checked(self):
         reply = battle([said("Zzyzx Qwop")], [said("Kingambit")], "Zzyzx Qwop", "Earthquake")
         with override_settings(QUICK_CALC_KEYS={"groq": "q-key"}), patch("pokedata.quick_calc.requests.post", return_value=fake_post(reply=openai_reply(json.dumps(reply)))):
@@ -4483,7 +4482,7 @@ def fake_form(pokedex_id, name, dex_number, **values):
 class AlternateFormTests(TestCase):
     fixtures = ["pokedata"]
 
-    # Runs import_species --forms-only with the given forms in PokeAPI's list. Returns every URL it asked for.
+    # Runs import_species --forms-only with these forms. Returns the URLs it asked for.
     def import_forms(self, *forms):
         listing = fake_response({"results": [{"name": form["name"], "url": f"https://pokeapi.co/api/v2/pokemon/{form['id']}/"} for form in forms]})
         pages = {str(form["id"]): fake_response(form) for form in forms}
@@ -4574,7 +4573,7 @@ class AlternateFormTests(TestCase):
         self.assertEqual(response.context["result"], make_calc("ursaluna-bloodmoon", "flutter-mane", "blood-moon").calculate())
         self.assertContains(response, '<div class="dex-number">#901</div>')
 
-    # A form's types change the damage, so Alolan Ninetales takes neutral damage from Dragon moves.
+    # Alolan Ninetales takes neutral Dragon damage.
     def test_calc_form_types(self):
         self.assertEqual(self.calc("garchomp", "dragon-claw", "ninetales-alola").context["result"]["effectiveness"], 0)
 
@@ -4670,7 +4669,7 @@ class ShowdownMovesTests(TestCase):
         names = {to_id(move): move for move in Moves.objects.values_list("name", flat=True)}
         return showdown_moves(name, SD_LEARNSETS, SD_POKEDEX, names)
 
-    # Runs import_learnset with the given flags, PokeAPI giving each Pokémon only Tackle. Returns every URL it asked for.
+    # Runs import_learnset with these flags, PokeAPI giving only Tackle.
     def import_moves(self, *flags):
         def get(url, timeout):
             if url == SHOWDOWN_LEARNSETS:
@@ -4690,7 +4689,7 @@ class ShowdownMovesTests(TestCase):
     def test_sources_own(self):
         self.assertEqual(showdown_sources("castform", SD_LEARNSETS, SD_POKEDEX)["weatherball"], ["7L1", "6L1"])
 
-    # A form that changes from another Pokémon also gets that Pokémon's moves, like Rotom-Wash.
+    # Forms like Rotom-Wash also get the base form's moves.
     def test_sources_changes_from(self):
         self.assertEqual(set(showdown_sources("rotomwash", SD_LEARNSETS, SD_POKEDEX)), {"hydropump", "thunderbolt", "voltswitch"})
 
@@ -4711,7 +4710,7 @@ class ShowdownMovesTests(TestCase):
         pokedex = {"castform": {"name": "Castform", "baseSpecies": "Castform"}}
         self.assertEqual(set(showdown_sources("castform", {}, pokedex)), set())
 
-    # Only the newest generation's moves are used, so Castform gets its Gen 7 moves but not Gen 3's Tackle.
+    # Only the newest generation counts, so Castform skips Gen 3's Tackle.
     def test_newest_generation(self):
         self.assertEqual(self.moves_for("castform"), {"weather-ball", "ember"})
 
@@ -4725,7 +4724,7 @@ class ShowdownMovesTests(TestCase):
         names = {to_id(move): move for move in Moves.objects.values_list("name", flat=True)}
         self.assertEqual(showdown_moves("castform", learnsets, SD_POKEDEX, names), {"ember"})
 
-    # Forms Showdown names its own way are found, like Indeedee-F. Expanding Force is Gen 8 only, so it isn't added.
+    # Showdown's form names like Indeedee-F are found.
     def test_showdown_name(self):
         self.assertEqual(self.moves_for("indeedee-female"), {"psychic"})
 
@@ -5420,7 +5419,7 @@ class QuickCalcRejectedTests(TestCase):
 class AbilityWeatherTests(TestCase):
     fixtures = ["pokedata"]
 
-    # The weather and terrain the Pokémon set, with a default build. Each is a name or (name, ability, item).
+    # Weather and terrain the Pokémon set. Each is a name or (name, ability, item).
     def field(self, *pokemon):
         pokemon = [(said, None, None) if isinstance(said, str) else said for said in pokemon]
         return field_from_abilities([(Species.objects.get(name=name), ability, item, None) for name, ability, item in pokemon])
@@ -5437,7 +5436,7 @@ class AbilityWeatherTests(TestCase):
     def test_air_lock(self):
         self.assertEqual(self.field("kyogre", "groudon", "rayquaza"), (None, None))
 
-    # A blank weather box on the calc uses Kyogre's rain, and a weather picked by hand still wins.
+    # Blank weather uses Kyogre's rain, but a picked weather wins.
     def test_calc_page(self):
         page = {"attacker_pokemon": "kyogre", "move": "surf", "defender_pokemon": "incineroar"}
         response = self.client.get(reverse("damage_calculator"), page)
@@ -5446,7 +5445,7 @@ class AbilityWeatherTests(TestCase):
         response = self.client.get(reverse("damage_calculator"), {**page, "weather": "sun"})
         self.assertEqual(response.context["result"], make_calc("kyogre", "incineroar", "surf", weather="sun").calculate())
 
-    # Quick calc puts the weather and terrain the user said in the link, and drops ones the calc doesn't know.
+    # Quick calc passes on weather and terrain, and drops unknown ones.
     def test_quick_calc_field(self):
         _, params = link_parts(build_link(battle([said("Rillaboom")], [said("Incineroar")], move="Grassy Glide", weather="rain", terrain="grassy-terrain")))
         self.assertEqual((params["weather"], params["terrain"]), ("rain", "grassy-terrain"))
@@ -5457,7 +5456,7 @@ class AbilityWeatherTests(TestCase):
 class AbilityOrderTests(TestCase):
     fixtures = ["pokedata"]
 
-    # The import saves abilities in PokeAPI's slot order, even when PokeAPI lists the hidden one first.
+    # Abilities are saved in slot order even if PokeAPI lists them out of order.
     def test_import_uses_slot_order(self):
         Species.objects.all().delete()
         charizard = fake_pokemon(6, "charizard", abilities=("blaze", "solar-power"))
@@ -5476,7 +5475,7 @@ class AbilityOrderTests(TestCase):
         response = self.client.get(reverse("damage_calculator"), {"attacker_pokemon": "tapu-koko", "move": "thunderbolt", "defender_pokemon": "incineroar"})
         self.assertIn("on Electric Terrain", response.context["description"])
 
-    # Politoed only makes rain when Drizzle is picked, since its regular ability is Water Absorb.
+    # Politoed only makes rain with Drizzle picked.
     def test_politoed_drizzle_picked(self):
         page = {"attacker_pokemon": "politoed", "move": "surf", "defender_pokemon": "incineroar"}
         self.assertNotIn("in Rain", self.client.get(reverse("damage_calculator"), page).context["description"])
@@ -5552,7 +5551,7 @@ class SupportMoveLineTests(TestCase):
     def test_no_line_when_damage_is_the_same(self):
         self.assertEqual(self.cell(self.results(**self.BATTLE), "Your Garchomp", "Draco Meteor", "Enemy Heatran")["support"], [])
 
-    # Aromatic Mist on the target's side lowers special damage, and its line is marked as the target's guard.
+    # Aromatic Mist lowers special damage and shows as a guard line.
     def test_aromatic_mist(self):
         results = self.results(**{**self.BATTLE, "pokemon_e2": "ribombee", "move1_e2": "aromatic-mist"})
         cell = self.cell(results, "Your Garchomp", "Draco Meteor", "Enemy Heatran")
@@ -5567,9 +5566,37 @@ class SupportMoveLineTests(TestCase):
         results = self.results(**{**battle, "pokemon_1": "plusle", "move1_1": "thunderbolt", "move2_1": ""})
         self.assertIsNotNone(self.line(self.cell(results, "Your Plusle", "Thunderbolt", "Enemy Heatran"), "Gear Up"))
 
-    # Coaching raises the ally's Atk on its hits and its Def when it gets hit. Lines and the note follow the move order.
+    # Coaching boosts both ways. Lines and the note follow the move order.
     def test_coaching_both_ways(self):
         results = self.results(**{**self.BATTLE, "pokemon_2": "machamp", "move1_2": "coaching", "move2_2": "helping-hand"})
         self.assertEqual([line["move"] for line in self.cell(results, "Your Garchomp", "Dragon Claw", "Enemy Heatran")["support"]], ["Coaching", "Helping Hand"])
         self.assertTrue(self.line(self.cell(results, "Enemy Incineroar", "Flare Blitz", "Your Garchomp"), "Coaching")["guard"])
         self.assertIn("Your Machamp knows Coaching, Helping Hand.", " ".join(results["effects"]))
+
+
+class BadFieldLinkTests(TestCase):
+    fixtures = ["pokedata"]
+    BATTLE = {"pokemon_1": "kyogre", "move1_1": "surf", "pokemon_e1": "incineroar", "pokemon_e2": "garchomp"}
+
+    def get(self, **values):
+        return self.client.get(reverse("doubles_calculator"), {**self.BATTLE, **values})
+
+    # Used to 500 on a weather that isn't in the list.
+    def test_bad_weather(self):
+        self.assertEqual(self.get(weather="x").status_code, 200)
+
+    # Same for terrain.
+    def test_bad_terrain(self):
+        self.assertEqual(self.get(terrain="lava").status_code, 200)
+
+    # Bad weather still gets Kyogre's rain.
+    def test_bad_weather_uses_ability(self):
+        self.assertEqual(self.get(weather="x").context["results"], self.get(weather="rain").context["results"])
+
+    # Bad terrain with no setter means no terrain.
+    def test_bad_terrain_is_blank(self):
+        self.assertEqual(self.get(terrain="lava").context["results"], self.get().context["results"])
+
+    # Junk in both at once.
+    def test_both_junk(self):
+        self.assertEqual(self.get(weather="'; drop", terrain="%00").status_code, 200)

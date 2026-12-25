@@ -2,7 +2,7 @@ import requests
 from django.core.management.base import BaseCommand
 from pokedata.models import Type
 
-# Use the API to get the data for each move and store it in the database.
+# Saves every type from PokeAPI.
 
 class Command(BaseCommand):
     def handle(self, *args, **options):

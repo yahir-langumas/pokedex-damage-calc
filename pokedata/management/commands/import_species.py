@@ -5,9 +5,9 @@ from django.core.management.base import BaseCommand
 from pokedata.damage_calculator import BATTLE_FORMS
 from pokedata.models import Species
 
-# Forms the calc gets from a held item or not at all (Megas, Primals, masks, Gigantamax, Totems), and look-alikes that never battle.
+# Forms the calc gets from an item or never needs (Megas, Primals, masks, Gigantamax, Totems), and look-alikes.
 SKIPPED_WORDS = ("-mega", "-gmax", "-totem", "-primal", "-mask", "-cap", "-starter", "-power-construct", "-battle-bond", "-eternamax")
-# Forms a Pokémon only takes mid-battle. The calc changes into them itself, or they don't matter for damage.
+# Forms only taken mid-battle. The calc handles them itself or they don't affect damage.
 BATTLE_ONLY = set(BATTLE_FORMS) | {
     "darmanitan-galar-zen", "mimikyu-busted", "cramorant-gulping", "cramorant-gorging", "morpeko-hangry", "greninja-ash", "necrozma-ultra",
     "terapagos-stellar", "castform-sunny", "castform-rainy", "castform-snowy",
@@ -15,12 +15,12 @@ BATTLE_ONLY = set(BATTLE_FORMS) | {
 }
 
 
-# A form is skipped if the calc handles it some other way, or it's Pikachu in a costume.
+# Skip forms the calc handles another way, and Pikachu in costumes.
 def skipped(name):
     return any(word in name for word in SKIPPED_WORDS) or name in BATTLE_ONLY or name.startswith("pikachu-")
 
 
-# Use the API to get the data for each species (Pokemon) and its alternate forms, like Ursaluna-Bloodmoon, and store them in the database.
+# Saves every Pokémon and its forms from PokeAPI.
 
 class Command(BaseCommand):
     def add_arguments(self, parser):
@@ -37,7 +37,7 @@ class Command(BaseCommand):
             poke_api_response.raise_for_status()  # Raise an error if the request was unsuccessful
             pokemon_data = poke_api_response.json()
             pokemon_types = [type_info["type"]["name"] for type_info in pokemon_data["types"]]
-            # PokeAPI's slot order: regular abilities first, hidden last. The first one is the default.
+            # Sort by slot so hidden abilities go last. The first one is the default.
             pokemon_abilities = [ability_info["ability"]["name"] for ability_info in sorted(pokemon_data["abilities"], key=lambda ability_info: ability_info["slot"])]
             pokemon_stats = {stat_info["stat"]["name"]: stat_info["base_stat"] for stat_info in pokemon_data["stats"]}
             pokemon_total_stats = sum(pokemon_stats.values())
@@ -71,9 +71,9 @@ class Command(BaseCommand):
             pokemon_abilities = [ability_info["ability"]["name"] for ability_info in sorted(pokemon_data["abilities"], key=lambda ability_info: ability_info["slot"])]
             pokemon_stats = {stat_info["stat"]["name"]: stat_info["base_stat"] for stat_info in pokemon_data["stats"]}
             pokemon_total_stats = sum(pokemon_stats.values())
-            # The form's National Pokédex number, from its species, like 901 for Ursaluna-Bloodmoon.
+            # The form's real dex number, like 901 for Ursaluna-Bloodmoon.
             dex_number = int(pokemon_data["species"]["url"].rstrip("/").split("/")[-1])
-            # Skip a form that battles exactly like one already saved, like Maushold-Family-Of-Three.
+            # Skip forms that battle exactly like one already saved.
             saved_forms = Species.objects.filter(pokedex_id = dex_number) | Species.objects.filter(dex_number = dex_number)
             if any((saved.types, saved.abilities, saved.stats) == (pokemon_types, pokemon_abilities, pokemon_stats) for saved in saved_forms):
                 continue

@@ -15,13 +15,13 @@ CLAUDE_MODEL = "claude-haiku-5-5"
 GEMINI_MODEL = "gemini-flash-lite-latest"
 OPENAI_MODEL = "gpt-5-mini"
 GROQ_MODEL = "openai/gpt-oss-120b"
-# shortcut: free OpenRouter models come and go, so swap this if OpenRouter drops it.
+# shortcut: free OpenRouter models come and go, swap this if it disappears.
 OPEN_ROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free"
 BUSY = "Quick calc is busy. Try again in a minute."
 DOWN = "Quick calc isn't working right now. Try again later."
 UNREADABLE = "Couldn't read that. Try rewording it."
 MAX_LENGTH = 300
-# Groq's free speech-to-text model for the mic, and the biggest recording it gets (about a minute).
+# Groq's free speech-to-text model, and the biggest recording (about a minute).
 VOICE_MODEL = "whisper-large-v3-turbo"
 MAX_AUDIO = 1_000_000
 UNHEARD = "Couldn't hear that. Try again."
@@ -61,17 +61,17 @@ SCHEMA = {
 }
 
 
-# A message the Quick calc box shows the user.
+# A message shown in the Quick calc box.
 class QuickCalcError(Exception):
     pass
 
 
-# The calc page link for a typed battle.
+# Calc link for a typed battle.
 def quick_link(text):
     return build_link(read_battle(text))
 
 
-# Turns the text into calc inputs with the first AI that answers.
+# Tries each AI in order until one answers.
 def read_battle(text):
     error = QuickCalcError(DOWN)
     for provider, key in settings.QUICK_CALC_KEYS.items():
@@ -86,8 +86,8 @@ def read_battle(text):
     raise error
 
 
-# The AI's JSON in the shape SCHEMA asks for. Free models don't always follow it, so missing or wrong-type values become blank.
-# Raises ValueError if it isn't a battle at all, so the next AI gets a try.
+# Free models don't always follow the schema, so bad values become blank.
+# Raises ValueError if it's not a battle at all, so the next AI gets a try.
 def tidy(battle):
     if not isinstance(battle, dict):
         raise ValueError("not a battle")
@@ -137,17 +137,17 @@ def ask_openai(text, key):
     return ask_chat("https://api.openai.com/v1/chat/completions", OPENAI_MODEL, text, key)
 
 
-# Groq's JSON for the text. Groq takes the same requests as OpenAI and has a free tier.
+# Groq's JSON for the text. Same API as OpenAI, free tier.
 def ask_groq(text, key):
     return ask_chat("https://api.groq.com/openai/v1/chat/completions", GROQ_MODEL, text, key)
 
 
-# OpenRouter's JSON for the text, from a free model. Works like OpenAI too.
+# OpenRouter's JSON for the text, from a free model.
 def ask_open_router(text, key):
     return ask_chat("https://openrouter.ai/api/v1/chat/completions", OPEN_ROUTER_MODEL, text, key)
 
 
-# The JSON for the text from an API that works like OpenAI's chat completions.
+# For APIs that copy OpenAI's chat completions.
 def ask_chat(url, model, text, key):
     reply = post_json(url, {"Authorization": f"Bearer {key}"}, {
         "model": model, "reasoning_effort": "low", "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
@@ -158,7 +158,7 @@ def ask_chat(url, model, text, key):
     return choice["message"]["content"]
 
 
-# The words in a mic recording, from Groq. The prompt helps it spell Pokémon names.
+# Speech to text with Groq. The prompt helps it spell Pokémon names.
 def transcribe(audio):
     reply = post_json("https://api.groq.com/openai/v1/audio/transcriptions", {"Authorization": f"Bearer {settings.QUICK_CALC_KEYS['groq']}"}, rejected=UNHEARD,
                       data={"model": VOICE_MODEL, "language": "en", "prompt": "A Pokémon battle, like Garchomp Earthquake on Kingambit at 50% hp."},
@@ -169,8 +169,7 @@ def transcribe(audio):
     return text[:MAX_LENGTH]
 
 
-# Posts to an AI's API and returns its JSON reply. upload is for files, like the mic's recording.
-# rejected is the message when the API turns down what was sent (a 400), like an empty recording.
+# Posts to an AI and returns the JSON. rejected is the message for a 400, like an empty recording.
 def post_json(url, headers, body=None, rejected=DOWN, **upload):
     try:
         response = requests.post(url, headers=headers, json=body, timeout=30, **upload)
@@ -194,21 +193,21 @@ def closest(name, options):
     return options[match[0]] if match else None
 
 
-# Checks Claude's answer against the database and builds the calc link.
+# Checks the AI's answer against the database and builds the link.
 def build_link(battle):
     species, problems = species_ids(), []
-    # Some AIs send blank Pokémon and moves for ones the user didn't name, so those are skipped.
+    # Some AIs send blank Pokémon, so skip those.
     yours = [pokemon for pokemon in (check_pokemon(said, species, problems) for said in battle["yours"] if said["name"].strip()) if pokemon]
     enemy = [pokemon for pokemon in (check_pokemon(said, species, problems) for said in battle["enemy"] if said["name"].strip()) if pokemon]
     attacker = closest(battle["attacker"], species) if battle["attacker"] else None
-    # Claude sometimes puts the attacker on the enemy side.
+    # AIs sometimes put the attacker on the wrong side.
     if attacker and attacker.name in names(enemy) and attacker.name not in names(yours):
         yours, enemy = enemy, yours
     if not problems and (not yours or not enemy):
         problems.append("Name at least one Pokémon on each side.")
     if problems:
         raise QuickCalcError(" ".join(problems))
-    # Weather and terrain the calc doesn't know are dropped.
+    # Drop weather or terrain the calc doesn't know.
     field = {key: battle.get(key) for key, options in (("weather", WEATHERS), ("terrain", TERRAINS)) if battle.get(key) and battle.get(key) in options}
     user = next((pokemon for pokemon in yours if attacker and pokemon["species"] == attacker), yours[0])
     move = check_move(battle["move"], user) if battle["move"] else None
@@ -228,7 +227,7 @@ def names(team):
     return [pokemon["species"].name for pokemon in team]
 
 
-# One Pokémon's common set with what the user said on top.
+# The common set with what the user said on top.
 def check_pokemon(said, species, problems):
     match = closest(said["name"], species)
     if match is None:
@@ -237,7 +236,7 @@ def check_pokemon(said, species, problems):
     common = CommonSet.objects.filter(name=match.name).first()
     pokemon = {"species": match, "ability": common.ability if common else match.abilities[0], "item": common.item if common else "",
                "nature": common.nature if common else DEFAULT_NATURE, "evs": common.evs if common else {}, "moves": list(common.moves) if common else strongest_moves(match)}
-    # The AI's HP percent, kept between 1 and 100. Full HP when it didn't send a number.
+    # HP percent from 1 to 100. Full if the AI didn't send one.
     hp = said.get("hp")
     pokemon["hp"] = min(100, int(hp)) if isinstance(hp, (int, float)) and not isinstance(hp, bool) and 1 <= hp < float("inf") else 100
     name = pretty(match.name)
@@ -255,14 +254,14 @@ def check_pokemon(said, species, problems):
     return pokemon
 
 
-# A Pokémon's strongest attacks, same-type ones first, for Pokémon without a common set so their slot can still attack.
-# shortcut: picks by power alone, so it can pick moves like Explosion, use real sets if more show up in Smogon's stats.
+# Strongest attacks, STAB first, for Pokémon without a common set.
+# shortcut: picks by power alone, so it can grab Explosion. Use real sets if Smogon has more.
 def strongest_moves(species):
     attacks = learnable_moves(species).exclude(damage_class="status").exclude(power=None)
     return [move.name for move in sorted(attacks, key=lambda move: (move.type in species.types, move.power, move.name), reverse=True)[:MOVE_SLOTS]]
 
 
-# A move the Pokémon can learn, or None with a problem added.
+# A move it can learn, or None with a problem added.
 def check_move(said, pokemon, problems=None):
     learnable = learnable_moves(pokemon["species"])
     options = learnable if learnable.exists() else Moves.objects.all()

@@ -1,6 +1,6 @@
 # Stat Calculator
 
-# Each nature's raised and lowered stat. Neutral natures don't change any stats.
+# Each nature's raised and lowered stat. Neutral ones change nothing.
 NATURES = {
     "hardy": (None, None), "lonely": ("attack", "defense"), "brave": ("attack", "speed"), "adamant": ("attack", "special-attack"), "naughty": ("attack", "special-defense"),
     "bold": ("defense", "attack"), "docile": (None, None), "relaxed": ("defense", "speed"), "impish": ("defense", "special-attack"), "lax": ("defense", "special-defense"),
@@ -11,7 +11,7 @@ NATURES = {
 
 STAT_NAMES = ("hp", "attack", "defense", "special-attack", "special-defense", "speed")
 
-# Level 50 is the default since most competitive formats use it (VGC, Singles). Level 50 is also the max for now. 
+# Level 50 is the default since VGC and Singles use it.
 MIN_LEVEL = 1
 MAX_LEVEL = 50
 DEFAULT_LEVEL = 50
@@ -23,8 +23,8 @@ MAX_TOTAL_EVS = 510
 MAX_IV = 31
 
 
-# Fills in anything missing from a build with the defaults (level 50, 0 EVs, 31 IVs, neutral nature) and checks the numbers are allowed.
-# build = {"level": 50, "evs": {"attack": 252, "speed": 252}, "ivs": {"speed": 0}, "nature": "adamant"}. Every part is optional.
+# Fills in a build with the defaults and checks the numbers.
+# Like {"level": 50, "evs": {"attack": 252}, "nature": "adamant"}. Every part is optional.
 def make_build(build=None):
     build = build or {}
     level = build.get("level", DEFAULT_LEVEL)
@@ -45,8 +45,7 @@ def make_build(build=None):
     return {"level": level, "evs": evs, "ivs": ivs, "nature": nature}
 
 
-# Turns base stats into real stats using the build's level, EVs, IVs and nature. Returns the real stats.
-# Except for Shedinja, which always has 1 HP.
+# Base stats to real stats. Shedinja always has 1 HP.
 def calculate_stats(base_stats, build=None, pokedex_id=None):
     build = make_build(build)
     level = build["level"]

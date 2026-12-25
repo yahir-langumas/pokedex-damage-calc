@@ -13,7 +13,7 @@ class Species(models.Model):
     stats = models.JSONField()
     total_stats = models.IntegerField()
     sprite = models.URLField()
-    # The National Pokédex number for alternate forms like Ursaluna-Bloodmoon, whose pokedex_id is PokeAPI's form number. None for regular Pokémon.
+    # Real dex number for forms like Ursaluna-Bloodmoon, whose pokedex_id is PokeAPI's form id. None for regular Pokémon.
     dex_number = models.IntegerField(null=True, blank=True)
     def __str__(self):
         return self.name
@@ -32,8 +32,7 @@ class Moves(models.Model):
     pp = models.IntegerField()
     meta = models.JSONField(null = True)
     stat_changes = models.JSONField(null=True)
-    # Meta refers to the metadata of the move, so attributes like move effect such as "has a 30% chance to paralyze the target"
-    #  or "increases the user's speed by 1 stage" would be stored in this field.
+    # Move effects like "30% chance to paralyze" or "+1 Speed".
     priority = models.IntegerField()
     type = models.CharField(max_length=100)
     damage_class = models.CharField(max_length=100)

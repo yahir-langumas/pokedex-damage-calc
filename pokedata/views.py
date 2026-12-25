@@ -12,7 +12,7 @@ from .quick_calc import MAX_AUDIO, MAX_LENGTH, QuickCalcError, quick_link, trans
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_IV, NATURES, calculate_stats
 
 
-# Shows names the way people read them, like "Choice Scarf" instead of "choice-scarf". The forms turn them back into database names.
+# Turns "choice-scarf" into "Choice Scarf" for the page.
 def display_names(data, fields):
     return {name: pretty(slug(value)) if name in fields else value for name, value in data.items()}
 
@@ -29,13 +29,13 @@ def home(request):
     return render(request, "home.html", context)
 
 
-# The doubles battle on the home page: Choice Specs Flutter Mane's Dazzling Gleam hitting both foes, next to an Intimidate Incineroar.
+# The example doubles battle on the home page.
 EXAMPLE_BATTLE = {"pokemon_1": "flutter-mane", "item_1": "choice-specs", "nature_1": "timid", "ev_spa_1": 252, "move1_1": "dazzling-gleam",
                   "pokemon_2": "incineroar", "ability_2": "intimidate", "move1_2": "flare-blitz",
                   "pokemon_e1": "chien-pao", "ev_hp_e1": 4, "pokemon_e2": "rillaboom", "ev_hp_e2": 252}
 
 
-# Runs the home page's battle through the doubles calc, so its numbers are real. None if the Pokémon or moves aren't in the database.
+# Runs the home page battle through the real calc. None if something's missing from the database.
 def example_battle():
     form = form_from_query(QueryDict(urlencode(EXAMPLE_BATTLE)), DoublesForm)
     attackers = doubles_results(form)["attackers"]
@@ -50,13 +50,12 @@ def example_battle():
 
 
 def pokemon_table(request):
-    # Alternate forms go right after their regular form, like Ursaluna-Bloodmoon after Ursaluna.
+    # Forms go right after the regular Pokémon.
     species_list = Species.objects.all().order_by(Coalesce("dex_number", "pokedex_id"), "pokedex_id")
     return render(request, "pokemon_table.html", {"species_list": species_list})
 
 
-# The team builder page. Pick up to six Pokémon for your team and six for the enemy team, and set each one's ability, item, nature, EVs, IVs and moves.
-# The URL saves both teams so they can be shared.
+# Team builder page. Both teams live in the URL so they can be shared.
 def team_builder(request):
     query = team_query(request, TeamForm)
     form = form_from_query(query, TeamForm)
@@ -75,17 +74,17 @@ def team_builder(request):
     return render(request, "team_builder.html", context)
 
 
-# Both teams from the URL, checked. The team builder page, the matchup grid and the doubles calc use this.
+# Both teams from the URL, checked.
 def team_form(request, form_class=TeamForm):
     return form_from_query(team_query(request, form_class), form_class)
 
 
-# The page's query. With nothing in the link it's the form's example (Wolfe's 2016 team, or the doubles battle). Reset and clearing everything send ?empty=1 for a blank page.
+# The page's query, or the example if the link is empty. ?empty=1 means blank.
 def team_query(request, form_class):
     return request.GET or QueryDict(urlencode(form_class.DEFAULT))
 
 
-# The same form from any query, like the home page's example battle.
+# Same form from any query.
 def form_from_query(query, form_class):
     names = [f"{field}_{slot}" for slot in form_class.YOUR_SLOTS + form_class.ENEMY_SLOTS for field in ("pokemon", "item", *[f"move{move}" for move in range(1, MOVE_SLOTS + 1)])]
     data = form_class.with_defaults(query)
@@ -98,7 +97,7 @@ def form_from_query(query, form_class):
     return form
 
 
-# A Pokémon's common set as one slot's form fields.
+# A common set as form fields for one slot.
 def common_set_fields(name, slot):
     common = CommonSet.objects.filter(name=slug(name)).first()
     if common is None:
@@ -109,13 +108,13 @@ def common_set_fields(name, slot):
     return fields
 
 
-# The matchup grid for the team builder. It loads on its own after the page, since it runs a damage calc for every pair of Pokémon.
+# The matchup grid. Loads on its own since it runs a calc for every pair.
 def team_matchups(request):
     form = team_form(request)
     return render(request, "team_matchups.html", matchup_grid(form))
 
 
-# Your team against the enemy team: for each pair, your best hit on the enemy and its best hit on you. Slots with errors are left out.
+# Your best hit on each enemy and theirs on you. Slots with errors are skipped.
 def matchup_grid(form):
     data = form.cleaned_data
     yours = ready_slots(form, team_slots(), data["team"])
@@ -128,13 +127,13 @@ def matchup_grid(form):
             "team_count": len(yours), "enemy_count": len(enemies)}
 
 
-# One team's slots that have a Pokémon and no mistakes in its set.
+# Slots with a Pokémon and no errors.
 def ready_slots(form, slots, team):
     return [(slot, species) for slot, species in zip(slots, team) if species is not None and not form.slot_errors(slot, True)]
 
 
-# The attacker's strongest move on the defender, at full HP with no boosts or screens. None if it has no damaging moves picked.
-# Weather and terrain come from the two Pokémon's abilities, like on the damage calculator page its link opens.
+# The attacker's strongest move on the defender, or None if it has no attacks.
+# Uses the abilities' weather so it matches the calc page.
 def best_hit(data, attacker, defender):
     best = None
     weather, terrain = field_from_abilities([(data[f"species_{slot}"], data[f"ability_{slot}"], data[f"item_{slot}"], data[f"build_{slot}"]) for slot in (attacker, defender)])
@@ -153,7 +152,7 @@ def best_hit(data, attacker, defender):
     return best
 
 
-# A link that opens the same calc on the damage calculator page. Only values that aren't the defaults go in the link.
+# A link to the same calc on the calculator page. Defaults are left out.
 def calc_link(data, attacker, defender, move):
     params = {"move": move.name}
     for side, slot in (("attacker", attacker), ("defender", defender)):
@@ -174,7 +173,7 @@ def calc_link(data, attacker, defender, move):
     return f"{reverse('damage_calculator')}?{urlencode(params)}"
 
 
-# How strong a hit is, for coloring it: "ko-1" if it can KO in one hit, "ko-2" if it can KO in two.
+# "ko-1" for an OHKO, "ko-2" for a 2HKO, for coloring.
 def ko_class(ko_chance):
     if "OHKO" in ko_chance:
         return "ko-1"
@@ -183,13 +182,13 @@ def ko_class(ko_chance):
     return ""
 
 
-# A link to the team builder that keeps only one team, for the Clear buttons. Clearing the last team gives ?empty=1, so the example team doesn't come back.
+# Team builder link that keeps one team, for the Clear buttons.
 def team_link(query, keep_enemy):
     kept = {name: value for name, value in query.items() if "_" in name and name.rsplit("_", 1)[-1].startswith(ENEMY) == keep_enemy}
     return f"{reverse('team_builder')}?{urlencode(kept) if kept else 'empty=1'}"
 
 
-# Everything one team slot shows: the Pokémon, its fields, its real stats and its errors.
+# Everything a team slot shows.
 def team_slot(form, number, species):
     build = form.cleaned_data.get(f"build_{number}")
     stats = calculate_stats(species.stats, build, species.pokedex_id) if species and build else {}
@@ -210,7 +209,7 @@ def team_slot(form, number, species):
             "errors": form.slot_errors(number, species is not None), **slot_hp(form, number, stats)}
 
 
-# A doubles slot's HP boxes and bar. The team builder doesn't have them.
+# A doubles slot's HP boxes and bar.
 def slot_hp(form, number, stats):
     if f"hp_{number}" not in form.fields:
         return {}
@@ -218,8 +217,7 @@ def slot_hp(form, number, stats):
             "hp": hp_details(stats, form.cleaned_data.get(f"hp_{number}"), form.cleaned_data.get(f"hp_percent_{number}"))}
 
 
-# The doubles calc page. Two Pokémon a side with full sets, and every hit each one can make with doubles rules.
-# With nothing in the link it opens on DEFAULT_BATTLE to show how it works. Reset and clearing every slot go to ?empty=1 for a blank battle.
+# Doubles calc page. Opens on DEFAULT_BATTLE unless the link says otherwise.
 def doubles_calculator(request):
     form = team_form(request, DoublesForm)
     data = form.cleaned_data
@@ -236,20 +234,20 @@ def doubles_calculator(request):
     return render(request, "doubles_calculator.html", context)
 
 
-# Every hit each Pokémon on the field can make, with spread moves, Intimidate, Helping Hand, doubles screens and the allies' abilities. Slots with errors are left out.
+# Every hit on the field, with all the doubles rules. Slots with errors are skipped.
 def doubles_results(form):
     data = form.cleaned_data
     on_field = dict(ready_slots(form, DoublesForm.YOUR_SLOTS, data["team"]) + ready_slots(form, DoublesForm.ENEMY_SLOTS, data["enemy_team"]))
-    # A blank weather or terrain box uses what the abilities on the field set.
+    # Blank or bad weather and terrain fall back to the abilities.
     weather, terrain = field_from_abilities([(data[f"species_{slot}"], data[f"ability_{slot}"], data[f"item_{slot}"], data[f"build_{slot}"]) for slot in on_field])
-    data["weather"] = data["weather"] or weather or ""
-    data["terrain"] = data["terrain"] or terrain or ""
+    data["weather"] = data.get("weather") or weather or ""
+    data["terrain"] = data.get("terrain") or terrain or ""
     boosts, effects = intimidate(data, on_field)
     effects += doubles_effects(data, on_field)
     return {"attackers": [doubles_attacker(data, slot, on_field, boosts) for slot in on_field], "effects": effects}
 
 
-# The other slot on the same side, like "2" for "1" or "e1" for "e2".
+# The partner's slot, like "2" for "1".
 def ally_slot(slot):
     number = "2" if slot.endswith("1") else "1"
     return f"{ENEMY}{number}" if slot.startswith(ENEMY) else number
@@ -260,24 +258,24 @@ def foe_slots(slot):
     return DoublesForm.YOUR_SLOTS if slot.startswith(ENEMY) else DoublesForm.ENEMY_SLOTS
 
 
-# A slot's Pokémon for the page, like "Your Garchomp" or "Enemy Heatran". lower=True for the middle of a sentence.
+# Like "Your Garchomp". lower=True for mid-sentence.
 def slot_label(data, slot, lower=False):
     label = f"{'Enemy' if slot.startswith(ENEMY) else 'Your'} {pretty(data[f'species_{slot}'].name)}"
     return label[0].lower() + label[1:] if lower else label
 
 
-# The ability of a slot's ally, or None if its ally isn't on the field.
+# The partner's ability, or None if it's not out.
 def ally_ability(data, slot, on_field):
     ally = ally_slot(slot)
     return data[f"ability_{ally}"] if ally in on_field else None
 
 
-# Abilities that stop Intimidate, and the ones that raise Attack instead. Same as Smogon's calc.
+# Same lists as Smogon's calc.
 INTIMIDATE_BLOCKERS = {"clear-body", "white-smoke", "hyper-cutter", "full-metal-body", "inner-focus", "own-tempo", "oblivious", "scrappy"}
 INTIMIDATE_RAISERS = {"contrary", "defiant", "guard-dog"}
 
 
-# Each Pokémon's stat stages after every Intimidate on the other side, and a line saying what each one did.
+# Stat stages after every Intimidate, plus a line for each.
 def intimidate(data, on_field):
     boosts = {slot: {"attack": 0, "special-attack": 0} for slot in on_field}
     effects = []
@@ -296,7 +294,7 @@ def intimidate(data, on_field):
     return boosts, effects
 
 
-# What Intimidate does to one Pokémon, with its stat stages changed in boosts. Returns the end of the line, like "lowers enemy Garchomp's Atk by 1".
+# Applies one Intimidate and returns the end of its line.
 def intimidated(data, boosts, slot):
     ability, name = data[f"ability_{slot}"], slot_label(data, slot, lower=True)
     if ability in INTIMIDATE_BLOCKERS or data[f"item_{slot}"] == "clear-amulet":
@@ -312,7 +310,7 @@ def intimidated(data, boosts, slot):
     return text
 
 
-# What each ally ability does to its partner, for the lines above the damage.
+# Lines for the effects box.
 ALLY_EFFECTS = {
     "friend-guard": "{ally}'s Friend Guard: {pokemon} takes 25% less damage.",
     "battery": "{ally}'s Battery: {pokemon}'s special moves do 30% more damage.",
@@ -322,7 +320,7 @@ ALLY_EFFECTS = {
 }
 
 
-# Lines for the allies' abilities, Helping Hand and screens, so it's clear what changed the damage.
+# What changed the damage, for the effects box.
 def doubles_effects(data, on_field):
     effects = []
     for slot in on_field:
@@ -343,7 +341,7 @@ def doubles_effects(data, on_field):
     return effects
 
 
-# One Pokémon's damaging moves and what each does to every Pokémon it can hit. Single-target moves show on each foe, and moves like Earthquake hit the ally too.
+# One Pokémon's attacks against everything it can hit.
 def doubles_attacker(data, slot, on_field, boosts):
     ally = ally_slot(slot)
     foes = [foe for foe in foe_slots(slot) if foe in on_field]
@@ -359,7 +357,7 @@ def doubles_attacker(data, slot, on_field, boosts):
             "targets": [{"slot": target, "label": slot_label(data, target), "ally": target == ally} for target in targets], "moves": rows}
 
 
-# One hit in doubles. A spread move only does 75% when it has more than one target. Expanding Force spreads in Psychic Terrain if the user is on the ground.
+# One hit in doubles. Spread moves do 75% with more than one target.
 def doubles_hit(data, attacker, defender, move, targets, boosts, on_field):
     side = "enemy" if defender.startswith(ENEMY) else "yours"
     calc = DamageCalculator(data[f"species_{attacker}"], data[f"species_{defender}"], move.type, move.power, move.name, None, None, data["weather"] or None, data["terrain"] or None,
@@ -378,29 +376,28 @@ def doubles_hit(data, attacker, defender, move, targets, boosts, on_field):
     return {"result": result, "ko": ko_class(result["ko_chance"]), "spread": spread, "kind": kind, "bar": hp_bar_widths(result), "support": support}
 
 
-# Ally moves that raise the attacker's damage, and the stat stages they give. Helping Hand boosts power instead.
-# Gear Up only helps Plus and Minus, and Rototiller only helps grounded Grass types.
+# Ally moves that boost the attacker. Helping Hand boosts power, the rest add stat stages.
 ATTACK_SUPPORT = {"helping-hand": None, "howl": {"attack": 1}, "coaching": {"attack": 1}, "decorate": {"attack": 2, "special-attack": 2},
                   "gear-up": {"attack": 1, "special-attack": 1}, "rototiller": {"attack": 1, "special-attack": 1}}
-# Ally moves that lower the damage the target takes. Flower Shield only helps Grass types, and Magnetic Flux only helps Plus and Minus.
+# Ally moves that make the target take less.
 DEFENSE_SUPPORT = {"coaching": {"defense": 1}, "aromatic-mist": {"special-defense": 1}, "flower-shield": {"defense": 1}, "magnetic-flux": {"defense": 1, "special-defense": 1}}
 PLUS_MINUS = ("plus", "minus")
-# Short tags for the long names, so a line fits in a narrow cell.
+# Short tags so lines fit in narrow cells.
 SUPPORT_TAGS = {"helping-hand": "HH", "aromatic-mist": "A. Mist", "flower-shield": "F. Shield", "magnetic-flux": "M. Flux"}
 
 
-# The support moves a slot's ally has picked, in move order. None if the ally isn't on the field.
+# The support moves the partner picked, in order.
 def ally_support(data, slot, on_field, table):
     ally = ally_slot(slot)
     return [move.name for move in data[f"moves_{ally}"] if move.name in table] if ally in on_field else []
 
 
-# Stat stages with a support move's stages added, kept between -6 and +6.
+# Adds stages, capped at +-6.
 def with_stages(boosts, stages):
     return {**boosts, **{stat: max(-6, min(6, boosts.get(stat, 0) + stage)) for stat, stage in stages.items()}}
 
 
-# The extra lines under a hit: the damage if an ally uses a support move. Only moves the ally has picked that change this hit's damage.
+# The lines under a hit: damage if the partner uses a support move. Only ones that change something.
 def support_lines(data, calc, attacker, defender, options, result, on_field):
     tries = []
     for name in ally_support(data, attacker, on_field, ATTACK_SUPPORT):
@@ -416,7 +413,7 @@ def support_lines(data, calc, attacker, defender, options, result, on_field):
     for name, helped, change in tries:
         boosted = calc.calculate(**{**options, **change})
         if (boosted["min_damage"], boosted["max_damage"]) != (result["min_damage"], result["max_damage"]):
-            # The KO only gets its own line when it's a 2HKO or OHKO that changed. The rest is in the hover text.
+            # Only show the KO when it's a new 2HKO or OHKO.
             lines.append({"move": pretty(name), "short": SUPPORT_TAGS.get(name, pretty(name)), "by": slot_label(data, ally_slot(helped)), "result": boosted,
                           "new_ko": boosted["ko_chance"] != result["ko_chance"] and bool(ko_class(boosted["ko_chance"])), "guard": helped == defender})
     return lines
@@ -427,7 +424,7 @@ def moves(request):
     return render(request, "moves.html", {"moves_list": moves_list})
 
 
-# The damage calculator page. Reads the form from the URL, runs calculate() and shows the dmg rolls, % and KO chance.
+# Damage calculator page.
 def damage_calculator(request):
     data = DamageCalcForm.default_data(matchup="empty" not in request.GET)
     data.update(request.GET.dict())
@@ -457,7 +454,7 @@ def damage_calculator(request):
     return render(request, "damage_calculator.html", context)
 
 
-# Turns a typed or spoken battle into a calc link. Sends back the text too, so the box shows what the mic heard. 404 without an API key.
+# Turns typed or spoken text into a calc link. 404 without an API key.
 @require_POST
 def quick_calc(request):
     if not settings.QUICK_CALC:
@@ -476,7 +473,7 @@ def quick_calc(request):
         return JsonResponse({"error": str(error), "text": text}, status=400)
 
 
-# A Pokémon's abilities, damaging moves and common set for the calc page.
+# A Pokémon's abilities, attacks and common set for the calc page.
 def pokemon_options(request, name):
     species = get_object_or_404(Species, name=name.strip().lower())
     abilities = [{"name": ability, "label": pretty(ability)} for ability in species.abilities]
@@ -486,14 +483,14 @@ def pokemon_options(request, name):
     return JsonResponse({"name": species.name, "abilities": abilities, "moves": moves, "set": common_set})
 
 
-# The damaging moves a Pokémon can learn, sorted by name. Falls back to every damaging move if it has none, like Ditto, which copies the foe's moves.
+# Attacks it can learn. Falls back to all of them for Pokémon like Ditto.
 def damaging_moves(species):
     moves = Moves.objects.exclude(damage_class="status").order_by("name")
     learned = learnable_moves(species).exclude(damage_class="status").order_by("name")
     return learned if learned.exists() else moves
 
 
-# The attacker's move dropdown. A move it can't learn still shows up if it was picked (from a shared link, for example).
+# Move dropdown. Keeps a picked move even if it can't learn it.
 def move_choices(species, picked_move):
     choices = [(move.name, pretty(move.name)) for move in damaging_moves(species)]
     if picked_move and picked_move.name not in [name for name, label in choices]:
@@ -501,7 +498,7 @@ def move_choices(species, picked_move):
     return choices
 
 
-# One side's Pokémon, ability dropdown and stat table (base stat, IVs, EVs, stat stage and real stat).
+# One side's Pokémon, abilities and stat table.
 def side_details(form, side):
     species = form.cleaned_data.get(f"{side}_species")
     build = form.cleaned_data.get(f"{side}_build")
@@ -520,7 +517,7 @@ def side_details(form, side):
             "abilities": [(ability, pretty(ability)) for ability in abilities], "ability": picked if picked in abilities else (abilities[0] if abilities else "")}
 
 
-# A one-line summary of the calc like Smogon's, such as "252+ Atk Choice Band Garchomp Earthquake vs. 252 HP / 0 Def Snorlax: 100-118 (42.5 - 50.2%) -- Possible 2HKO".
+# One-line summary like Smogon's.
 def describe_calc(data, result):
     move = data["move_data"]
     physical = result["category"] == "physical"
@@ -543,7 +540,7 @@ def describe_calc(data, result):
     return f"{summary}: {result['min_damage']}-{result['max_damage']} ({result['min_percent']:g} - {result['max_percent']:g}%) -- {result['ko_chance']}"
 
 
-# The EVs in a stat with a + or - for the nature, like "252+ Atk".
+# Like "252+ Atk".
 def ev_text(build, stat):
     if stat is None:
         return ""
@@ -552,7 +549,7 @@ def ev_text(build, stat):
     return f"{build['evs'][stat]}{sign} {STAT_LABELS[stat]}"
 
 
-# A side's stat stage in a stat, like "+2". Blank if it's 0.
+# Like "+2". Blank at 0.
 def boost_text(data, side, stat):
     key = next((key for key, name in STAT_KEYS.items() if name == stat), None)
     if key is None:
@@ -561,12 +558,12 @@ def boost_text(data, side, stat):
     return f"{stage:+d}" if stage else ""
 
 
-# "Lvl 30" for any level that isn't the default 50.
+# "Lvl 30" when it isn't 50.
 def level_text(build):
     return "" if build["level"] == DEFAULT_LEVEL else f"Lvl {build['level']}"
 
 
-# How much of the defender's HP bar is left after the lowest and highest rolls, as % widths for the HP bar.
+# HP bar widths after the lowest and highest rolls.
 def hp_bar_widths(result):
     current = result["defender_hp"] * 100 / result["defender_max_hp"]
     after_min = max(0.0, current - result["min_percent"])
@@ -574,12 +571,12 @@ def hp_bar_widths(result):
     return {"current": round(current, 1), "after_min": round(after_min, 1), "after_max": round(after_max, 1), "range": round(after_min - after_max, 1), "color": hp_color(after_min)}
 
 
-# The HP bar's color, like in the games: green above half, yellow above a fifth, red below that.
+# Green above half, yellow above a fifth, red below.
 def hp_color(percent):
     return "green" if percent > 50 else "yellow" if percent > 20 else "red"
 
 
-# A Pokémon's HP box: its max HP, current HP, the % left and the bar's color. None until its stats are known.
+# HP box values. None until the stats are known.
 def hp_details(stats, hp, percent):
     if not stats:
         return None
@@ -588,6 +585,6 @@ def hp_details(stats, hp, percent):
     return {"max": stats["hp"], "current": current, "percent": round(left, 1), "color": hp_color(left)}
 
 
-# "Neutral" for 1x, otherwise the multiplier, like "2x effective".
+# "Neutral" or something like "2x effective".
 def effectiveness_text(effectiveness):
     return "Neutral" if effectiveness == 1 else f"{effectiveness:g}x effective"

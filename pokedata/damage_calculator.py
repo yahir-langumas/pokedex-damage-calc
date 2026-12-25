@@ -8,7 +8,7 @@ import random
 import math
 import copy
 
-# Hard coding moves and abilities that have special properties that effect damage calculations and interactions with other moves and abilities.
+# Moves and abilities with special rules that change damage.
 
 SOUND_MOVES = {
     "alluring-voice", "boomburst", "bug-buzz", "chatter", "clanging-scales",
@@ -93,7 +93,7 @@ ITEM_REMOVING_MOVES = {
     "pluck", "switcheroo", "thief", "trick",
 }
 
-# Moves that make contact (Static, Rough Skin, Effect Spore, and Poison Point trigger on these).
+# Contact moves. Static, Rough Skin, Effect Spore and Poison Point trigger on these.
 CONTACT_MOVES = {
     "accelerock", "acrobatics", "aerial-ace", "anchor-shot", "aqua-jet",
     "aqua-step", "aqua-tail", "arm-thrust", "assurance", "astonish", "avalanche",
@@ -171,7 +171,7 @@ WEATHER_EFFECTS = {
     "strong-winds": {"removes_flying_weaknesses": True, "primal": True, "turns": None}, # delta stream -> moves that are super effective on flying types hit neutral instead
 }
 
-# Terrain only affects grounded pokemon (anything that isn't a flying type or doesn't have levitate).
+# Terrain only affects grounded Pokémon.
 TERRAIN_EFFECTS = {
     "electric-terrain": {"boosted_type": "electric", "boost_multiplier": 1.3, "prevents_status": ["sleep"], "turns": 5}, # grounded pokemon's electric moves do 1.3x dmg, grounded pokemon can't fall asleep
     "grassy-terrain": {"boosted_type": "grass", "boost_multiplier": 1.3, "heal": 0.0625, "halved_moves": ["bulldoze", "earthquake", "magnitude"], "turns": 5}, # grounded pokemon's grass moves do 1.3x dmg, grounded pokemon heal 1/16 hp per turn, earthquake/bulldoze/magnitude do 0.5x dmg to grounded targets
@@ -186,7 +186,7 @@ STATUS_IMMUNITY_ABILITIES = {
     "comatose": "all", "purifying-salt": "all", "thermal-exchange": "burn",
 }
 
-# Effects that aren't major statuses but some abilities still block. Since Gen 8, Oblivious, Own Tempo, and Inner Focus also block Intimidate.
+# Not major statuses, but some abilities still block them.
 VOLATILE_IMMUNITY_ABILITIES = {
     "oblivious": {"infatuation", "taunt", "intimidate"},
     "own-tempo": {"confusion", "intimidate"},
@@ -236,7 +236,7 @@ TRACE_BANNED_ABILITIES = {
     "zen-mode", "zero-to-hero",
 }
 
-# Moves Normalize doesn't change to Normal type. Refrigerate, Pixilate, Aerilate and Galvanize skip these too.
+# Moves Normalize and the -ate abilities don't change.
 NORMALIZE_EXCEPTIONS = {
     "hidden-power", "judgment", "multi-attack", "natural-gift", "revelation-dance",
     "struggle", "techno-blast", "terrain-pulse", "weather-ball",
@@ -348,7 +348,7 @@ REFLECTABLE_MOVES = {
     "venom-drench", "whirlwind", "will-o-wisp", "worry-seed", "yawn",
 }
 
-# Status moves aimed at the target (Dark types are immune to these when Prankster boosts them).
+# Status moves aimed at the target. Dark types dodge these with Prankster.
 TARGETED_STATUS_MOVES = {
     "after-you", "attract", "baby-doll-eyes", "bestow", "block", "captivate", "charm",
     "confide", "confuse-ray", "conversion-2", "corrosive-gas", "cotton-spore", "curse",
@@ -372,7 +372,7 @@ TARGETED_STATUS_MOVES = {
     "worry-seed", "yawn",
 }
 
-# Forms some Pokémon change into during battle. The database only has the default forms, so these are hard coded.
+# Mid-battle forms. The database only has default forms, so these are hard coded.
 # These are base stats. Run them through calculate_stats to get the real stats.
 BATTLE_FORMS = {
     "darmanitan-zen": {"types": ["fire", "psychic"], "stats": {"hp": 105, "attack": 30, "defense": 105, "special-attack": 140, "special-defense": 105, "speed": 55}},
@@ -390,7 +390,7 @@ BATTLE_FORMS = {
     "giratina-origin": {"types": ["ghost", "dragon"], "stats": {"hp": 150, "attack": 120, "defense": 100, "special-attack": 120, "special-defense": 100, "speed": 90}},
 }
 
-# Moves Parental Bond doesn't make hit twice (charge moves, future moves and moves that only work once).
+# Moves Parental Bond doesn't double.
 PARENTAL_BOND_EXCEPTIONS = {
     "bounce", "dig", "dive", "doom-desire", "dragon-darts", "dynamax-cannon", "electro-shot",
     "endeavor", "explosion", "final-gambit", "fling", "fly", "freeze-shock", "future-sight",
@@ -443,17 +443,17 @@ MIMICRY_TYPES = {
     "electric-terrain": "electric", "grassy-terrain": "grass", "misty-terrain": "fairy", "psychic-terrain": "psychic",
 }
 
-# The stat Embody Aspect raises for each of Ogerpon's masks. No mask (Teal) raises Speed.
+# The stat Embody Aspect raises for each mask. No mask raises Speed.
 EMBODY_ASPECT_STATS = {
     "teal-mask": "speed", "wellspring-mask": "special-defense", "hearthflame-mask": "attack", "cornerstone-mask": "defense",
 }
 
-# Healing Berries that also confuse the Pokémon if its nature lowers this stat (it dislikes the flavor).
+# Healing Berries that confuse if the nature lowers this stat.
 CONFUSION_BERRIES = {
     "figy-berry": "attack", "wiki-berry": "special-attack", "mago-berry": "speed", "aguav-berry": "special-defense", "iapapa-berry": "defense",
 }
 
-# The move type each resist Berry weakens. Chilan Berry works on any Normal move, the rest only on super-effective hits.
+# The type each resist Berry weakens. Chilan works on any Normal move.
 RESIST_BERRIES = {
     "occa-berry": "fire", "passho-berry": "water", "wacan-berry": "electric", "rindo-berry": "grass", "yache-berry": "ice",
     "chople-berry": "fighting", "kebia-berry": "poison", "shuca-berry": "ground", "coba-berry": "flying", "payapa-berry": "psychic",
@@ -461,7 +461,7 @@ RESIST_BERRIES = {
     "babiri-berry": "steel", "chilan-berry": "normal", "roseli-berry": "fairy",
 }
 
-# The stat each pinch Berry raises when the Pokémon's HP gets low.
+# The stat each pinch Berry raises when its HP gets low.
 PINCH_BERRIES = {
     "liechi-berry": "attack", "ganlon-berry": "defense", "salac-berry": "speed", "petaya-berry": "special-attack", "apicot-berry": "special-defense",
 }
@@ -484,7 +484,7 @@ CHARGE_MOVES = {
     "phantom-force", "razor-wind", "shadow-force", "skull-bash", "sky-attack", "solar-beam", "solar-blade",
 }
 
-# Power items halve the Pokémon's Speed. They still work with Klutz.
+# Power items halve its Speed. They still work with Klutz.
 POWER_ITEMS = {"power-anklet", "power-band", "power-belt", "power-bracer", "power-lens", "power-weight"}
 
 # The move type each Gem powers up by 30%. The Gem is used up after one move.
@@ -512,7 +512,7 @@ ORIGIN_FORME_ITEMS = {
     "adamant-crystal": (483, "dialga-origin"), "lustrous-globe": (484, "palkia-origin"), "griseous-core": (487, "giratina-origin"),
 }
 
-# Mega Stones: the Pokémon each one works on and the Mega form it battles as. From Pokémon Showdown's data.
+# Mega Stones and the Mega each one makes, from Showdown's data.
 MEGA_STONES = {
     "abomasite": {"pokedex_id": 460, "name": "abomasnow-mega", "types": ["grass", "ice"], "stats": {"hp": 90, "attack": 132, "defense": 105, "special-attack": 132, "special-defense": 105, "speed": 30}, "ability": "snow-warning", "weight": 1850},
     "absolite": {"pokedex_id": 359, "name": "absol-mega", "types": ["dark"], "stats": {"hp": 65, "attack": 150, "defense": 60, "special-attack": 115, "special-defense": 60, "speed": 115}, "ability": "magic-bounce", "weight": 490},
@@ -625,7 +625,7 @@ PHYSICAL_DEFENSE_SPECIAL_MOVES = {"psyshock", "psystrike", "secret-sword"}
 # Moves that ignore the target's ability, like Mold Breaker.
 ABILITY_IGNORING_MOVES = {"moongeist-beam", "photon-geyser", "sunsteel-strike"}
 
-# Doubles: moves that hit both foes at once, like Rock Slide and Heat Wave. Taken from Pokémon Showdown's move data.
+# Doubles moves that hit both foes, like Rock Slide. From Showdown.
 FOE_SPREAD_MOVES = {
     "acid", "air-cutter", "astral-barrage", "bleakwind-storm", "blizzard", "breaking-swipe", "bubble", "burning-jealousy", "clanging-scales",
     "clangorous-soulblaze", "core-enforcer", "dazzling-gleam", "diamond-storm", "disarming-voice", "dragon-energy", "electroweb", "eruption",
@@ -635,19 +635,19 @@ FOE_SPREAD_MOVES = {
     "thousand-waves", "twister", "water-spout", "wildbolt-storm"
 }
 
-# Doubles: moves that hit every Pokémon next to the user, ally included, like Earthquake and Surf. Taken from Pokémon Showdown's move data.
+# Doubles moves that hit everyone around, ally included, like Earthquake. From Showdown.
 ALL_SPREAD_MOVES = {
     "boomburst", "brutal-swing", "bulldoze", "discharge", "earthquake", "explosion", "lava-plume", "magnitude", "mind-blown", "misty-explosion",
     "parabolic-charge", "petal-blizzard", "searing-shot", "self-destruct", "sludge-wave", "sparkling-aria", "surf", "synchronoise"
 }
 
-# Moves calculate() can't work out yet, since they depend on things it doesn't track (dmg taken earlier, Stockpile, the party, random power, etc.).
+# Moves calculate() can't handle yet since they need things it doesn't track.
 UNSUPPORTED_DAMAGE_MOVES = {
     "beat-up", "bide", "comeuppance", "counter", "fling", "magnitude", "metal-burst", "mirror-coat",
     "natural-gift", "present", "psywave", "spit-up", "trump-card",
 }
 
-# Z-Moves and Max Moves. They need Z-Crystals or Dynamax, which aren't in the calc, so they're skipped. (The Z-Moves with -- in their names are skipped too.)
+# Z-Moves and Max Moves, skipped since there's no Z-Crystals or Dynamax.
 Z_AND_MAX_MOVES = {
     "10-000-000-volt-thunderbolt", "catastropika", "clangorous-soulblaze", "extreme-evoboost", "genesis-supernova", "guardian-of-alola",
     "lets-snuggle-forever", "light-that-burns-the-sky", "malicious-moonsault", "max-airstream", "max-darkness", "max-flare", "max-flutterby",
@@ -659,13 +659,13 @@ Z_AND_MAX_MOVES = {
 # Newer multi-hit moves PokeAPI doesn't have hit counts for.
 MISSING_HIT_COUNTS = {"population-bomb": 10, "tachyon-cutter": 2, "triple-dive": 3, "twin-beam": 2}
 
-# Hidden Power's type comes from the Pokémon's IVs, in this order.
+# Hidden Power's type comes from its IVs, in this order.
 HIDDEN_POWER_TYPES = ["fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel", "fire", "water", "grass", "electric", "psychic", "ice", "dragon", "dark"]
 
 # Moves whose power is based on friendship. Max friendship gives 102 power.
 FRIENDSHIP_MOVES = {"frustration", "pika-papow", "return", "veevee-volley"}
 
-# Items Knock Off can't remove from these Pokémon, so it doesn't get its power boost. (item, pokedex number)
+# Items Knock Off can't remove, so no power boost. (item, dex number)
 UNREMOVABLE_ITEMS = {
     "red-orb": 383, "blue-orb": 382, "adamant-crystal": 483, "lustrous-globe": 484, "griseous-core": 487,
     "wellspring-mask": 1017, "hearthflame-mask": 1017, "cornerstone-mask": 1017,
@@ -725,7 +725,7 @@ NOT_FULLY_EVOLVED = {
 
 
 # -------- Damage math helpers --------
-# The games do the damage math with whole numbers out of 4096 instead of decimals, so these copy how they round.
+# The games use whole numbers out of 4096, so this copies their rounding.
 
 # Rounds like the games do. Exactly .5 rounds down and anything over .5 rounds up.
 def poke_round(number):
@@ -735,7 +735,7 @@ def poke_round(number):
 def to_4096(multiplier):
     return round(multiplier * 4096)
 
-# Combines modifiers (out of 4096) one at a time, rounding after each one like the games do. Returns the combined modifier.
+# Chains modifiers out of 4096, rounding after each like the games.
 def chain_modifiers(modifiers, lower_bound, upper_bound):
     total = 4096
     for modifier in modifiers:
@@ -743,14 +743,14 @@ def chain_modifiers(modifiers, lower_bound, upper_bound):
             total = (total * modifier + 2048) >> 12
     return max(min(total, upper_bound), lower_bound)
 
-# Applies a stat stage (-6 to +6) to a stat. +1 = 1.5x, +2 = 2x, -1 = 2/3, -2 = 1/2, etc.
+# Applies a stat stage. +1 = 1.5x, -1 = 2/3, etc.
 def apply_stage(stat, stage):
     stage = max(-6, min(6, stage))
     if stage >= 0:
         return stat * (2 + stage) // 2
     return stat * 2 // (2 - stage)
 
-# Describes how many hits it takes to KO, like Smogon's calc. Ignores recovery and end-of-turn dmg.
+# KO text like Smogon's. Ignores recovery and end-of-turn damage.
 # rolls = the 16 total dmg rolls. hp = the defender's current HP.
 def ko_chance_text(rolls, hp):
     if max(rolls) == 0:
@@ -766,13 +766,13 @@ def ko_chance_text(rolls, hp):
         return f"Guaranteed {fewest_hits}HKO"
     return f"Possible {fewest_hits}HKO"
 
-# Turns a before and after value into a modifier out of 4096. Returns 4096 (no change) if nothing changed.
+# Turns a before and after value into a modifier out of 4096.
 def modifier_from(new_value, old_value):
     if not old_value or new_value is None or new_value == old_value:
         return 4096
     return to_4096(new_value / old_value)
 
-# The 16 random dmg rolls (85% to 100%) for one hit, with STAB, type effectiveness, burn and the final modifiers applied in the games' order.
+# The 16 damage rolls for one hit, with modifiers in the games' order.
 def damage_rolls(base_damage, stab, effectiveness, burned, final_modifier):
     rolls = []
     for roll in range(85, 101):
@@ -786,7 +786,7 @@ def damage_rolls(base_damage, stab, effectiveness, burned, final_modifier):
     return rolls
 
 
-# A Pokémon holding its own Mega Stone battles as its Mega form, with the Mega's types, stats, ability and weight.
+# Holding its own Mega Stone makes it battle as the Mega.
 def mega_evolve(species, item):
     mega = MEGA_STONES.get(item)
     if mega is None or mega["pokedex_id"] != species.pokedex_id:
@@ -796,14 +796,14 @@ def mega_evolve(species, item):
     return form
 
 
-# Items that change a Pokémon's form during the calc. Only the sprite needs to know before then.
+# Items that change form mid-calc. Only the sprite needs to know early.
 SPRITE_FORM_ITEMS = {
     **ORIGIN_FORME_ITEMS, "red-orb": (383, "groudon-primal"), "blue-orb": (382, "kyogre-primal"),
     **{mask: (1017, f"ogerpon-{mask.removesuffix('-mask')}") for mask in OGERPON_MASKS},
 }
 
 
-# The form a Pokémon battles in with its held item: its Mega, or the same Pokémon tagged with the form its sprite should show.
+# The form it battles in with its item, for the sprite.
 def held_form(species, item):
     form = mega_evolve(species, item)
     pokedex_id, sprite_form = SPRITE_FORM_ITEMS.get(item, (None, ""))
@@ -821,9 +821,9 @@ ABILITY_TERRAIN = {"electric-surge": "electric-terrain", "hadron-engine": "elect
 PRIMAL_ORBS = {"red-orb": (383, "desolate-land"), "blue-orb": (382, "primordial-sea")}
 
 
-# The weather and terrain the Pokémon on the field set with their abilities. pokemon = (species, ability, item, build) for each one.
-# The slowest one comes in last, so its weather stays. On a Speed tie the later one in the list wins. Normal weather can't replace primal weather. Cloud Nine and Air Lock mean no weather.
-# shortcut: uses the plain Speed stat, so Choice Scarf, boosts and Tailwind don't change who comes in last. Use final speed if that matters.
+# Weather and terrain from abilities. pokemon = (species, ability, item, build).
+# Slowest one goes last so its weather stays. Ties go to the later one. Primal weather can't be replaced, Air Lock cancels it all.
+# shortcut: uses plain Speed, so Scarf, boosts and Tailwind are ignored. Use final speed if it matters.
 def field_from_abilities(pokemon):
     setters = []
     for species, ability, item, build in pokemon:
@@ -845,9 +845,9 @@ def field_from_abilities(pokemon):
 
 
 class DamageCalculator:
-    # attacker_ability and defender_ability = the ability each Pokémon is using. If it's not given, it uses the Pokémon's first ability.
-    # attacker_item and defender_item = the item each Pokémon is holding. If it's not given, the Pokémon isn't holding anything.
-    # attacker_build and defender_build = each Pokémon's level, EVs, IVs and nature. Anything not given uses level 50, 0 EVs, 31 IVs and a neutral nature.
+    # Blank abilities use the first ability.
+    # Blank items mean no item.
+    # Blank builds use level 50, 0 EVs, 31 IVs, neutral nature.
     def __init__(self, attacker: Species, defender: Species, move_type: str, move_power: int, move_name: str, status_effect_attacker: str, status_effect_defender: str, weather: str = None, terrain: str = None, attacker_ability: str = None, defender_ability: str = None, attacker_item: str = None, defender_item: str = None, attacker_build: dict = None, defender_build: dict = None):
         self.attacker = mega_evolve(attacker, attacker_item)
         self.defender = mega_evolve(defender, defender_item)
@@ -922,7 +922,7 @@ class DamageCalculator:
         return self.move_data.damage_class == "status"
 
 
-    # Weather and terrain effects. Weather and terrain can be set by abilities, moves, or items. They can also be blocked by abilities.
+    # Weather and terrain. Abilities, moves or items set them, and some abilities block them.
     def current_weather(self):
         for abilities in (self.attacker_abilities, self.defender_abilities):
             if "cloud-nine" in abilities or "air-lock" in abilities:
@@ -935,8 +935,8 @@ class DamageCalculator:
     def terrain_effects(self):
         return TERRAIN_EFFECTS.get(self.terrain, {})
 
-    # A Pokémon is grounded unless it is a Flying type or has Levitate or Eelevate. Terrain only affects grounded Pokémon.
-    # Will add Air Balloon, Magnet Rise, and Gravity later once items and field moves are in.
+    # Grounded unless it's Flying, has Levitate or holds Air Balloon.
+    # TODO: Magnet Rise and Gravity.
     def grounded_attacker(self):
         if self.held_item_attacker() == "iron-ball":
             return True
@@ -962,7 +962,7 @@ class DamageCalculator:
             return self.move_power * effects["weaken_multiplier"]
         return self.move_power
 
-    # Terrain boosts moves used by a grounded attacker, and weakens some moves that hit a grounded target.
+    # Terrain boosts a grounded attacker's moves and weakens some moves on grounded targets.
     def terrain_move_power(self):
         if not self.move_power:
             return self.move_power
@@ -976,8 +976,8 @@ class DamageCalculator:
             power *= 0.5
         return power
 
-    # Weather chip damage at the end of each turn, as a fraction of max HP (same as self_inflicted_dmg)
-    # Wonder Guard does NOT block this, since it only stops direct attacks. (HAHA, I know, right? Wonder Guard is a terrible ability. Its not Im joking!)
+    # End-of-turn weather chip as a fraction of max HP.
+    # Wonder Guard doesn't block it (HAHA, Wonder Guard is a terrible ability).
     def weather_damage_attacker(self):
         effects = self.weather_effects()
         if "self_inflicted_dmg" not in effects or self.held_item_attacker() == "safety-goggles":
@@ -1001,7 +1001,7 @@ class DamageCalculator:
                 return 0
         return effects["self_inflicted_dmg"]
 
-    # Sandstorm boosts Rock types' Special Defense by 50%. Snow boosts Ice types' Defense by 50%.
+    # Sand boosts Rock SpD, snow boosts Ice Def, both 1.5x.
     def weather_stat_attacker(self, stat):
         effects = self.weather_effects()
         if effects.get("boosted_stat") == stat and effects.get("boosted_stat_type") in self.attacker.types:
@@ -1013,7 +1013,7 @@ class DamageCalculator:
             return self.defender_stats[stat] * effects["stat_multiplier"]
         return self.defender_stats[stat]
 
-    # Grassy Terrain heals grounded Pokémon 1/16 of their max HP at the end of each turn.
+    # Grassy Terrain heals grounded Pokémon 1/16 of their max HP each turn.
     def terrain_heal_attacker(self):
         if not self.grounded_attacker():
             return 0
@@ -1023,7 +1023,7 @@ class DamageCalculator:
             return 0
         return self.terrain_effects().get("heal", 0)
 
-    # Psychic Terrain protects grounded Pokémon from priority moves. Returns True if the move is blocked.
+    # Psychic Terrain protects grounded Pokémon from priority moves.
     def terrain_blocks_priority_attacker(self):
         if not self.terrain_effects().get("blocks_priority"):
             return False
@@ -1039,7 +1039,7 @@ class DamageCalculator:
 
     # Sun stops freezing. Electric Terrain stops grounded Pokémon from falling asleep.
     # Misty Terrain stops grounded Pokémon from getting any major status or confusion.
-    # incoming_status = the status a move or ability is trying to give. Returns True if the field blocks it.
+    # incoming_status = the status a move or ability is trying to give.
     def field_blocks_status_attacker(self, incoming_status):
         if incoming_status in self.weather_effects().get("prevents_status", []):
             return True
@@ -1057,7 +1057,7 @@ class DamageCalculator:
                 return True
         return False
 
-    # Call these once at the end of every turn. Weather and terrain end when their turns run out.
+    # Call each turn. They end when the turns run out.
     # Primal weather has turns = None, so it never runs out on its own.
     def end_of_turn_weather(self):
         if self.weather_turns:
@@ -1074,7 +1074,7 @@ class DamageCalculator:
 
 
     # Type effectiveness of the move against a Pokémon (0, 0.25, 0.5, 1, 2, or 4).
-    # Strong winds remove the Flying type's weaknesses, so those hits count as neutral instead of super effective.
+    # Strong winds make super-effective hits on Flying neutral.
     def type_effectiveness_attacker(self):
         removes_flying_weaknesses = self.weather_effects().get("removes_flying_weaknesses", False)
         multiplier = 1
@@ -1100,8 +1100,8 @@ class DamageCalculator:
                 multiplier *= 0
         return multiplier
 
-    # Rolls for a critical hit. Returns the damage multiplier: 1.5 on a crit, 1 otherwise.
-    # High-crit moves (Slash, Stone Edge, etc.) store their crit stage in meta["crit_rate"].
+    # Rolls for a critical hit.
+    # High-crit moves keep their crit stage in meta["crit_rate"].
     def critical_hit_roll(self):
         if self.status_move():
             return 1
@@ -1114,7 +1114,7 @@ class DamageCalculator:
         return 1
 
     # Types, abilities, and the field can stop a Pokémon from getting a status.
-    # incoming_status = the status a move or ability is trying to give. Returns True if it's blocked.
+    # incoming_status = the status a move or ability is trying to give.
     def status_immune_attacker(self, incoming_status):
         for t in self.attacker.types:
             if t in STATUS_IMMUNE_TYPES.get(incoming_status, ()):
@@ -1156,7 +1156,7 @@ class DamageCalculator:
         else:
             return self.defender_stats["attack"]
 
-    # Toxic boost increases the Pokémon's physical Attack stat by 1.5× when it is poisoned
+    # Toxic Boost: 1.5x Atk when poisoned.
     def toxic_boost_ability_attacker(self):
         if "toxic-boost" not in self.attacker_abilities:
             return self.attacker_stats["attack"]
@@ -1172,7 +1172,7 @@ class DamageCalculator:
         else:
             return self.defender_stats["attack"]
 
-    # Flare boost multiplies the user's Special Attack stat by 1.5× when the Pokémon is burned
+    # Flare Boost: 1.5x SpA when burned.
     def flare_boost_ability_attacker(self):
         if "flare-boost" not in self.attacker_abilities:
             return self.attacker_stats["special-attack"]
@@ -1188,7 +1188,7 @@ class DamageCalculator:
         else:
             return self.defender_stats["special-attack"]
 
-    # Quick feet increases a Pokémon's Speed stat by 50% when it is affected by a major status ailment like poison, burn, paralysis, freeze, or sleep
+    # Quick Feet: 1.5x Speed with any major status.
     def quick_feet_ability_attacker(self):
         if "quick-feet" not in self.attacker_abilities:
             return self.attacker_stats["speed"]
@@ -1204,7 +1204,7 @@ class DamageCalculator:
         else:
             return self.defender_stats["speed"]
 
-    # Marvel scale boosts the user's Defense stat by 50% (1.5×) whenever it is afflicted with a major status condition(poison, burn, paralysis, freeze, or sleep).
+    # Marvel Scale: 1.5x Def with any major status.
     def marvel_scale_ability_attacker(self):
         if "marvel-scale" not in self.attacker_abilities:
             return self.attacker_stats["defense"]
@@ -1231,7 +1231,7 @@ class DamageCalculator:
            return self.defender_stats["attack"]
         return self.defender_stats["attack"] * 2
 
-    # Rock Head protects a Pokémon from taking recoil damage when using high-power physical attacks
+    # Rock Head: no recoil.
     def rock_head_ability_attacker(self):
         if self.move_data.meta is None:
             return 0
@@ -1246,10 +1246,9 @@ class DamageCalculator:
         if "rock-head" in self.defender_abilities and drain < 0:
             return 0
         return drain
-        # Will add more logic to remove special effects of moves like recoil damage, stat changes, and status effects later.
+        # TODO: remove the other side effects too.
 
-    # Levitate is an ability that gives a Pokémon full immunity to Ground-type moves, Spikes, Toxic Spikes, and the Arena Trap ability.
-    # Levitate also means the Pokémon isn't grounded, so terrain doesn't affect it (handled in grounded_attacker / grounded_defender).
+    # Levitate: immune to Ground moves, Spikes and Arena Trap, and not grounded.
     def levitate_ability_attacker(self):
         if "levitate" not in self.attacker_abilities or self.held_item_attacker() == "iron-ball":
             return self.move_power
@@ -1264,10 +1263,10 @@ class DamageCalculator:
             return 0
         else:
             return self.move_power
-        # Will add more logic later for the other effects of levitate like spikes, toxic spikes, and arena trap.
+        # TODO: spikes, toxic spikes and arena trap.
 
     # Makes the user immune to all direct damaging moves unless they are super-effective
-    # Strong winds can turn a super-effective hit into a neutral one, so this uses type_effectiveness.
+    # Uses type_effectiveness since strong winds can make it neutral.
     def wonder_guard_ability_attacker(self):
         if "wonder-guard" not in self.attacker_abilities or self.status_move():
             return self.move_power
@@ -1281,7 +1280,7 @@ class DamageCalculator:
             return self.move_power
         return 0
 
-    # Huge Power is a powerful Pokémon ability that doubles the user's actual Attack stat during battle
+    # Huge Power doubles Attack.
     def huge_power_ability_attacker(self):
         if "huge-power" not in self.attacker_abilities:
             return self.attacker_stats["attack"]
@@ -1292,7 +1291,7 @@ class DamageCalculator:
         return self.defender_stats["attack"] * 2
         # Will add more logic around IV and EV later to make it more accurate.
 
-    # Bulletproof: The Pokémon is immune to ball and bomb moves.
+    # Bulletproof: immune to ball and bomb moves.
     def bulletproof_ability_attacker(self):
         if "bulletproof" not in self.attacker_abilities:
             return self.move_power
@@ -1308,7 +1307,7 @@ class DamageCalculator:
         else:
             return self.move_power
 
-    # Thick Fat: Halves the damage taken from Fire and Ice type moves.
+    # Thick Fat: halves the damage taken from Fire and Ice type moves.
     def thick_fat_ability_attacker(self):
         if "thick-fat" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -1324,8 +1323,8 @@ class DamageCalculator:
         else:
             return self.move_power
 
-    # Filter: Reduces the damage taken from super-effective moves to 75%.
-    # Strong winds can turn a super-effective hit into a neutral one, so this uses type_effectiveness.
+    # Filter: reduces the damage taken from super-effective moves to 75%.
+    # Uses type_effectiveness since strong winds can make it neutral.
     def filter_ability_attacker(self):
         if "filter" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -1339,7 +1338,7 @@ class DamageCalculator:
             return self.move_power * 0.75
         return self.move_power
 
-    # Solid Rock: Same as Filter. Reduces the damage taken from super-effective moves to 75%.
+    # Solid Rock: same as Filter, super-effective hits do 75%.
     def solid_rock_ability_attacker(self):
         if "solid-rock" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -1375,9 +1374,9 @@ class DamageCalculator:
             return move_flinch_chance
         return 0.10
 
-    # Drizzle: Summons rain for 5 turns when the Pokémon enters battle.
+    # Drizzle: sets rain for 5 turns on switch-in.
     # It can't replace primal weather (heavy rain, extreme sun, strong winds).
-    # Call this when the Pokémon switches in, then use weather_move_power() for the damage change.
+    # Call on switch-in, then weather_move_power() does the damage part.
     def drizzle_ability_attacker(self):
         if "drizzle" not in self.attacker_abilities:
             return self.weather
@@ -1397,7 +1396,7 @@ class DamageCalculator:
 
     # Speed Boost: +1 Speed stage at the end of every turn, up to +6.
     # turns_on_field = how many turns have ended with this Pokémon already out.
-    # Don't count the turn it switched in (a lead that started the battle does count turn 1).
+    # Don't count the switch-in turn (leads do count turn 1).
     # Each stage is +50% of the base stat: +1 = 1.5x, +2 = 2x, ... +6 = 4x.
     def speed_boost_ability_attacker(self, turns_on_field):
         if "speed-boost" not in self.attacker_abilities:
@@ -1410,7 +1409,7 @@ class DamageCalculator:
         stage = min(turns_on_field, 6)
         return self.defender_stats["speed"] * (2 + stage) / 2
 
-    # Battle Armor: Attacks landed on the Pokémon will never be critical hits.
+    # Battle Armor: attacks landed on the Pokémon will never be critical hits.
     # Returns the crit multiplier to plug into the damage formula.
     def battle_armor_ability_attacker(self):
         if "battle-armor" not in self.attacker_abilities:
@@ -1421,8 +1420,8 @@ class DamageCalculator:
             return self.critical_hit_roll()
         return 1
 
-    # Sturdy: At full HP, survives a hit that would KO it with 1 HP left. Also immune to one-hit KO moves.
-    # damage = the final damage you calculated for this hit. Returns the damage actually taken.
+    # Sturdy: survives a KO from full HP with 1 HP. Immune to OHKO moves.
+    # damage = the final damage you calculated for this hit.
     def sturdy_ability_attacker(self, damage, current_hp, max_hp):
         if "sturdy" not in self.attacker_abilities:
             return damage
@@ -1440,8 +1439,8 @@ class DamageCalculator:
             return current_hp - 1
         return damage
 
-    # Damp: No Pokémon on the field can use explosive moves, and Aftermath won't trigger.
-    # Damp affects the whole field, so it's one check instead of attacker/defender versions.
+    # Damp: no Pokémon on the field can use explosive moves, and Aftermath won't trigger.
+    # Damp covers the whole field, so it's one check.
     def damp_on_field(self):
         return "damp" in self.attacker_abilities or "damp" in self.defender_abilities
     def damp_ability(self):
@@ -1449,7 +1448,7 @@ class DamageCalculator:
             return 0
         return self.move_power
 
-    # Limber: The Pokémon can't be paralyzed. Returns the status that actually sticks.
+    # Limber: can't be paralyzed.
     def limber_ability_attacker(self):
         if "limber" not in self.attacker_abilities:
             return self.status_attacker
@@ -1463,9 +1462,9 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # Sand Veil: In a sandstorm, evasion goes up 25%, so moves aimed at it hit with 80% of their accuracy (1 / 1.25 = 0.8).
+    # Sand Veil: 1.25x evasion in sand, so moves hit 80% as often.
     # Returns the move's accuracy against this Pokémon. None means the move never misses.
-    # Sand Veil's immunity to sandstorm chip damage is in WEATHER_EFFECTS["sandstorm"]["immune_abilities"].
+    # Its sandstorm chip immunity is in WEATHER_EFFECTS.
     def sand_veil_ability_attacker(self):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -1481,7 +1480,7 @@ class DamageCalculator:
             return accuracy
         return accuracy * 0.8
 
-    # Volt Absorb: Electric moves don't affect the Pokémon. Instead they heal 1/4 of its max HP.
+    # Volt Absorb: Electric moves heal 1/4 HP instead.
     def volt_absorb_ability_attacker(self):
         if "volt-absorb" not in self.attacker_abilities or self.move_type != "electric":
             return self.move_power, 0
@@ -1491,8 +1490,8 @@ class DamageCalculator:
             return self.move_power, 0
         return 0, 0.25
 
-    # Water Absorb: Water moves don't affect the Pokémon. Instead they heal 1/4 of its max HP.
-    # In extreme sun, damaging water moves evaporate before they land, so there's nothing to absorb.
+    # Water Absorb: Water moves heal 1/4 HP instead.
+    # Water moves evaporate in extreme sun, so nothing to absorb.
     def water_absorb_ability_attacker(self):
         if "water-absorb" not in self.attacker_abilities or self.move_type != "water":
             return self.move_power, 0
@@ -1506,7 +1505,7 @@ class DamageCalculator:
             return 0, 0
         return 0, 0.25
 
-    # Static: When the Pokémon is hit by a contact move, the attacker has a 30% chance of getting paralyzed. Returns the status that actually sticks.
+    # Static: 30% chance to paralyze on contact.
     def static_ability_attacker(self):
         if "static" not in self.attacker_abilities or not self.contact_move():
             return self.status_defender
@@ -1524,8 +1523,8 @@ class DamageCalculator:
             return "paralysis"
         return self.status_attacker
 
-    # Oblivious: The Pokémon can't be infatuated or taunted, and Intimidate doesn't lower its Attack.
-    # incoming_effect = the effect a move or ability is trying to give ("infatuation", "taunt", "intimidate"). Returns True if Oblivious blocks it.
+    # Oblivious: no infatuation, taunt or Intimidate.
+    # incoming_effect = "infatuation", "taunt" or "intimidate".
     def oblivious_ability_attacker(self, incoming_effect):
         if "oblivious" not in self.attacker_abilities:
             return False
@@ -1536,9 +1535,8 @@ class DamageCalculator:
         return incoming_effect in VOLATILE_IMMUNITY_ABILITIES["oblivious"]
 
 
-    # Compound Eyes: The Pokémon's moves are 30% more accurate. One-hit KO moves don't get the boost.
-    # Returns the move's accuracy when this Pokémon uses it. None means the move never misses.
-    # It can go over 100. That's fine, it just means the move always hits. I believe the game uses the value 110 for always hit moves
+    # Compound Eyes: 1.3x accuracy, not on OHKO moves. None means it never misses.
+    # Going over 100 is fine, it just always hits. I think the game uses 110 for that.
     def compound_eyes_ability_attacker(self):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -1554,8 +1552,8 @@ class DamageCalculator:
             return accuracy
         return accuracy * 1.3
 
-    # Insomnia: The Pokémon can't fall asleep. Returns the status that actually sticks.
-    # It also makes Rest fail and blocks Yawn's drowsiness. Will add those once Rest and Yawn are in.
+    # Insomnia: can't fall asleep.
+    # TODO: also blocks Rest and Yawn.
     def insomnia_ability_attacker(self):
         if "insomnia" not in self.attacker_abilities:
             return self.status_attacker
@@ -1569,9 +1567,9 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # Color Change: After a damaging move hits the Pokémon, its type changes to that move's type.
-    # Nothing happens if the move had no effect, the Pokémon fainted, or it already has that type.
-    # Call after the hit lands. Returns the Pokémon's types after the hit.
+    # Color Change: turns into the type of the move that hit it.
+    # Not if the move did nothing, it fainted, or it's already that type.
+    # Call after the hit lands.
     # The new type only lasts until it switches out, so don't save it to the database.
     def color_change_ability_attacker(self, current_hp):
         if "color-change" not in self.attacker_abilities:
@@ -1590,7 +1588,7 @@ class DamageCalculator:
             return self.defender.types
         return [self.move_type]
 
-    # Immunity: The Pokémon can't be poisoned or badly poisoned. Returns the status that actually sticks.
+    # Immunity: can't be poisoned or badly poisoned.
     def immunity_ability_attacker(self):
         if "immunity" not in self.attacker_abilities:
             return self.status_attacker
@@ -1604,8 +1602,8 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # Flash Fire: Fire moves don't affect the Pokémon. Instead they turn on Flash Fire, which makes its own Fire moves do 1.5x dmg until it switches out.
-    # Works on Will-O-Wisp too. In heavy rain, damaging Fire moves fail before they land, so nothing turns on.
+    # Flash Fire: Fire moves turn it on instead, and its own Fire moves get 1.5x until it switches.
+    # Works on Will-O-Wisp too. Heavy rain stops Fire moves first.
     def flash_fire_ability_attacker(self):
         if "flash-fire" not in self.attacker_abilities or self.move_type != "fire":
             return self.move_power, False
@@ -1619,7 +1617,7 @@ class DamageCalculator:
             return 0, False
         return 0, True
 
-    # Flash Fire boost: once Flash Fire is on, the Pokémon's Fire moves do 1.5x dmg.
+    # Flash Fire boost: once Flash Fire is on, its Fire moves do 1.5x dmg.
     # flash_fire_active = the activated value you saved from flash_fire_ability.
     def flash_fire_boost_attacker(self, flash_fire_active):
         if "flash-fire" not in self.attacker_abilities or not flash_fire_active:
@@ -1634,9 +1632,9 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 1.5
 
-    # Shield Dust: Blocks the extra effects of damaging moves used on this Pokémon, like Flamethrower's burn chance or Bite's flinch (Stench's flinch too).
-    # It doesn't block the main effect of status moves (Will-O-Wisp still burns) or effects on the user.
-    # Returns (ailment_chance, flinch_chance) as decimals, so roll them with: random.random() < chance
+    # Shield Dust: blocks the side effects of moves used on it, like burn or flinch chances.
+    # Doesn't block status moves or effects on the user.
+    # Gives (ailment_chance, flinch_chance) as decimals.
     def shield_dust_ability_attacker(self):
         ailment_chance, flinch_chance, _ = self.serene_grace_ability_defender()
         if "shield-dust" not in self.attacker_abilities or self.status_move():
@@ -1648,8 +1646,8 @@ class DamageCalculator:
             return ailment_chance, flinch_chance
         return 0, 0
 
-    # Own Tempo: The Pokémon can't be confused, and Intimidate doesn't lower its Attack.
-    # incoming_effect = the effect a move or ability is trying to give ("confusion", "intimidate"). 
+    # Own Tempo: can't be confused, and Intimidate doesn't lower its Attack.
+    # incoming_effect = "confusion" or "intimidate".
     def own_tempo_ability_attacker(self, incoming_effect):
         if "own-tempo" not in self.attacker_abilities:
             return False
@@ -1659,9 +1657,9 @@ class DamageCalculator:
             return False
         return incoming_effect in VOLATILE_IMMUNITY_ABILITIES["own-tempo"]
 
-    # Suction Cups: The Pokémon can't be forced out by Roar, Whirlwind, Dragon Tail, or Circle Throw.
+    # Suction Cups: can't be forced out by Roar, Whirlwind, Dragon Tail or Circle Throw.
     # Dragon Tail and Circle Throw still do their dmg, they just don't switch it out.
-    # Returns True if the move forces this Pokémon out. Red Card gets blocked too, will add it with the items.
+    # TODO: Red Card too.
     def suction_cups_ability_attacker(self):
         if not self.force_switch_move():
             return False
@@ -1671,7 +1669,7 @@ class DamageCalculator:
             return False
         return "suction-cups" not in self.defender_abilities
 
-    # Intimidate: When the Pokémon enters battle, it lowers the opposing Pokémon's Attack by 1 stage. Returns the opposing Pokémon's Attack stat.
+    # Intimidate: -1 Atk to the foe on switch-in.
     def intimidate_ability_attacker(self):
         if "intimidate" not in self.attacker_abilities:
             return self.defender_stats["attack"]
@@ -1695,7 +1693,7 @@ class DamageCalculator:
             return self.attacker_stats["attack"] * 1.5
         return self.attacker_stats["attack"] * 2 / 3
 
-    # Shadow Tag: The opposing Pokémon can't switch out. Returns True if it's trapped.
+    # Shadow Tag: the opposing Pokémon can't switch out.
     def shadow_tag_ability_attacker(self, switched_in_this_turn=False):
         if "shadow-tag" not in self.attacker_abilities or switched_in_this_turn:
             return False
@@ -1709,7 +1707,7 @@ class DamageCalculator:
             return False
         return self.shed_shell_item_attacker(True)
 
-    # Rough Skin: When the Pokémon is hit by a contact move, the attacker takes 1/8 of its max HP as dmg.
+    # Rough Skin: contact costs the attacker 1/8 HP.
     def rough_skin_ability_attacker(self):
         if "rough-skin" not in self.attacker_abilities or not self.contact_move():
             return 0
@@ -1723,7 +1721,7 @@ class DamageCalculator:
             return 0
         return 0.125
 
-    # Effect Spore: When the Pokémon is hit by a contact move, the attacker has a 30% chance of getting poisoned, paralyzed, or put to sleep. Grass types are immune.
+    # Effect Spore: 30% chance to poison, paralyze or sleep on contact. Grass types are immune.
     def effect_spore_ability_attacker(self):
         if "effect-spore" not in self.attacker_abilities or not self.contact_move():
             return self.status_defender
@@ -1759,8 +1757,8 @@ class DamageCalculator:
             return self.status_attacker
         return incoming_status
 
-    # Synchronize: If another Pokémon burns, paralyzes, or poisons this Pokémon, that Pokémon gets the same status.
-    # incoming_status = the status this Pokémon just got. Returns the status that actually sticks on the other Pokémon.
+    # Synchronize: passes burn, paralysis or poison back.
+    # incoming_status = the status this Pokémon just got.
     def synchronize_ability_attacker(self, incoming_status):
         if "synchronize" not in self.attacker_abilities or incoming_status not in SYNCHRONIZE_STATUSES:
             return self.status_defender
@@ -1774,8 +1772,8 @@ class DamageCalculator:
             return self.status_attacker
         return incoming_status
 
-    # Clear Body: Other Pokémon's moves and abilities can't lower this Pokémon's stats.
-    # stage_change = how many stages the stat is changing. Returns the stage change that actually happens.
+    # Clear Body: other Pokémon's moves and abilities can't lower this Pokémon's stats.
+    # stage_change = how many stages the stat is changing.
     def clear_body_ability_attacker(self, stage_change, from_opponent=True):
         if "clear-body" not in self.attacker_abilities:
             return stage_change
@@ -1789,7 +1787,7 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Natural Cure: The Pokémon's status is cured when it switches out.
+    # Natural Cure: its status is cured when it switches out.
     def natural_cure_ability_attacker(self):
         if "natural-cure" not in self.attacker_abilities:
             return self.status_attacker
@@ -1799,7 +1797,7 @@ class DamageCalculator:
             return self.status_defender
         return None
 
-    # Lightning Rod: Electric moves don't affect the Pokémon. Instead they raise its Sp. Atk by 1 stage.
+    # Lightning Rod: Electric moves give +1 SpA instead.
     def lightning_rod_ability_attacker(self):
         if "lightning-rod" not in self.attacker_abilities or self.move_type != "electric":
             return self.move_power, 0
@@ -1809,8 +1807,8 @@ class DamageCalculator:
             return self.move_power, 0
         return 0, 1
 
-    # Serene Grace: Doubles the chance of a move's extra effects happening.
-    # Returns (ailment_chance, flinch_chance, stat_chance) as decimals, so roll them with: random.random() < chance
+    # Serene Grace: doubles the chance of a move's extra effects happening.
+    # Gives (ailment_chance, flinch_chance, stat_chance) as decimals.
     def serene_grace_ability_attacker(self):
         ailment_chance = 0
         stat_chance = 0
@@ -1832,7 +1830,7 @@ class DamageCalculator:
             return ailment_chance, flinch_chance, stat_chance
         return min(ailment_chance * 2, 1), min(flinch_chance * 2, 1), min(stat_chance * 2, 1)
 
-    # Swift Swim: Doubles the Pokémon's Speed in rain.
+    # Swift Swim: 2x Speed in rain.
     def swift_swim_ability_attacker(self):
         if "swift-swim" not in self.attacker_abilities:
             return self.attacker_stats["speed"]
@@ -1846,7 +1844,7 @@ class DamageCalculator:
             return self.defender_stats["speed"] * 2
         return self.defender_stats["speed"]
 
-    # Chlorophyll: Doubles the Pokémon's Speed in harsh sunlight.
+    # Chlorophyll: 2x Speed in sun.
     def chlorophyll_ability_attacker(self):
         if "chlorophyll" not in self.attacker_abilities:
             return self.attacker_stats["speed"]
@@ -1860,8 +1858,7 @@ class DamageCalculator:
             return self.defender_stats["speed"] * 2
         return self.defender_stats["speed"]
 
-    # Illuminate: The Pokémon's moves ignore the target's evasion changes, and its accuracy can't be lowered.
-    # Returns the move's accuracy when this Pokémon uses it. None means the move never misses.
+    # Illuminate: ignores evasion and its accuracy can't drop. None means it never misses.
     def illuminate_ability_attacker(self, accuracy_stage=0, target_evasion_stage=0):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -1883,7 +1880,7 @@ class DamageCalculator:
             return accuracy * (3 + stage) / 3
         return accuracy * 3 / (3 - stage)
 
-    # Illuminate: Other Pokémon can't lower this Pokémon's accuracy. Returns the stage change that actually happens.
+    # Illuminate: other Pokémon can't lower this Pokémon's accuracy.
     def illuminate_accuracy_drop_attacker(self, stage_change, from_opponent=True):
         if "illuminate" not in self.attacker_abilities:
             return stage_change
@@ -1897,7 +1894,7 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Trace: When the Pokémon enters battle, it copies the opposing Pokémon's ability. Returns the Pokémon's abilities after Trace.
+    # Trace: on switch-in, it copies the opposing Pokémon's ability.
     def trace_ability_attacker(self):
         if "trace" not in self.attacker_abilities:
             return self.attacker_abilities
@@ -1913,7 +1910,7 @@ class DamageCalculator:
             return self.defender_abilities
         return copied
 
-    # Poison Point: When the Pokémon is hit by a contact move, the attacker has a 30% chance of getting poisoned. Returns the status that actually sticks.
+    # Poison Point: 30% chance to poison on contact.
     def poison_point_ability_attacker(self):
         if "poison-point" not in self.attacker_abilities or not self.contact_move():
             return self.status_defender
@@ -1931,8 +1928,8 @@ class DamageCalculator:
             return "poison"
         return self.status_attacker
 
-    # Inner Focus: The Pokémon can't flinch, and Intimidate doesn't lower its Attack.
-    # incoming_effect = the effect a move or ability is trying to give ("flinch", "intimidate"). Returns True if Inner Focus blocks it.
+    # Inner Focus: can't flinch, and Intimidate doesn't lower its Attack.
+    # incoming_effect = "flinch" or "intimidate".
     def inner_focus_ability_attacker(self, incoming_effect):
         if "inner-focus" not in self.attacker_abilities:
             return False
@@ -1942,7 +1939,7 @@ class DamageCalculator:
             return False
         return incoming_effect in VOLATILE_IMMUNITY_ABILITIES["inner-focus"]
 
-    # Magma Armor: The Pokémon can't be frozen. Returns the status that actually sticks.
+    # Magma Armor: can't be frozen.
     def magma_armor_ability_attacker(self):
         if "magma-armor" not in self.attacker_abilities:
             return self.status_attacker
@@ -1956,7 +1953,7 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # Water Veil: The Pokémon can't be burned. Returns the status that actually sticks.
+    # Water Veil: can't be burned.
     def water_veil_ability_attacker(self):
         if "water-veil" not in self.attacker_abilities:
             return self.status_attacker
@@ -1970,7 +1967,7 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # Magnet Pull: Opposing Steel types can't switch out. Returns True if it's trapped.
+    # Magnet Pull: opposing Steel types can't switch out.
     def magnet_pull_ability_attacker(self, switched_in_this_turn=False):
         if "magnet-pull" not in self.attacker_abilities or switched_in_this_turn:
             return False
@@ -1984,7 +1981,7 @@ class DamageCalculator:
             return False
         return self.shed_shell_item_attacker(True)
 
-    # Soundproof: The Pokémon is immune to sound-based moves.
+    # Soundproof: immune to sound-based moves.
     def soundproof_ability_attacker(self):
         if "soundproof" not in self.attacker_abilities:
             return self.move_power
@@ -2000,7 +1997,7 @@ class DamageCalculator:
         else:
             return self.move_power
 
-    # Rain Dish: Heals 1/16 of the Pokémon's max HP at the end of each turn in rain.
+    # Rain Dish: heals 1/16 HP each turn in rain.
     def rain_dish_ability_attacker(self):
         if "rain-dish" not in self.attacker_abilities:
             return 0
@@ -2014,7 +2011,7 @@ class DamageCalculator:
             return 0.0625
         return 0
 
-    # Sand Stream: Summons a sandstorm for 5 turns when the Pokémon enters battle.
+    # Sand Stream: sets a sandstorm for 5 turns on switch-in.
     def sand_stream_ability_attacker(self):
         if "sand-stream" not in self.attacker_abilities:
             return self.weather
@@ -2032,7 +2029,7 @@ class DamageCalculator:
         self.weather_turns = WEATHER_EFFECTS["sandstorm"]["turns"]
         return self.weather
 
-    # Pressure: Moves used against the Pokémon use 1 extra PP. Returns how much PP the move uses.
+    # Pressure: moves used against the Pokémon use 1 extra PP.
     def pressure_ability_attacker(self):
         if "pressure" not in self.attacker_abilities:
             return 1
@@ -2042,8 +2039,8 @@ class DamageCalculator:
             return 1
         return 2
 
-    # Early Bird: The Pokémon wakes up from sleep twice as fast.
-    # sleep_turns = how many turns it would normally sleep. Returns how many turns it actually sleeps.
+    # Early Bird: wakes up from sleep twice as fast.
+    # sleep_turns = how many turns it would normally sleep.
     def early_bird_ability_attacker(self, sleep_turns):
         if "early-bird" not in self.attacker_abilities:
             return sleep_turns
@@ -2053,7 +2050,7 @@ class DamageCalculator:
             return sleep_turns
         return sleep_turns // 2
 
-    # Flame Body: When the Pokémon is hit by a contact move, the attacker has a 30% chance of getting burned. Returns the status that actually sticks.
+    # Flame Body: 30% chance to burn on contact.
     def flame_body_ability_attacker(self):
         if "flame-body" not in self.attacker_abilities or not self.contact_move():
             return self.status_defender
@@ -2071,7 +2068,7 @@ class DamageCalculator:
             return "burn"
         return self.status_attacker
 
-    # Run Away: The Pokémon can always flee from wild battles, even when it's trapped. Returns True if it can flee.
+    # Run Away: can always flee from wild battles, even when it's trapped.
     def run_away_ability_attacker(self, trapped=False):
         if "run-away" in self.attacker_abilities:
             return True
@@ -2081,8 +2078,7 @@ class DamageCalculator:
             return True
         return not trapped
 
-    # Keen Eye: The Pokémon's moves ignore the target's evasion changes, and its accuracy can't be lowered.
-    # Returns the move's accuracy when this Pokémon uses it. None means the move never misses.
+    # Keen Eye: ignores evasion and its accuracy can't drop. None means it never misses.
     def keen_eye_ability_attacker(self, accuracy_stage=0, target_evasion_stage=0):
         accuracy = self.move_data.accuracy
         if accuracy is None or self.ohko_move():
@@ -2104,7 +2100,7 @@ class DamageCalculator:
             return accuracy * (3 + stage) / 3
         return accuracy * 3 / (3 - stage)
 
-    # Keen Eye: Other Pokémon can't lower this Pokémon's accuracy. Returns the stage change that actually happens.
+    # Keen Eye: other Pokémon can't lower this Pokémon's accuracy.
     def keen_eye_accuracy_drop_attacker(self, stage_change, from_opponent=True):
         if "keen-eye" not in self.attacker_abilities:
             return stage_change
@@ -2118,8 +2114,8 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Hyper Cutter: Other Pokémon's moves and abilities can't lower this Pokémon's Attack.
-    # stat = the stat that's changing. Returns the stage change that actually happens.
+    # Hyper Cutter: its Attack can't be lowered.
+    # stat = the stat that's changing.
     def hyper_cutter_ability_attacker(self, stat, stage_change, from_opponent=True):
         if "hyper-cutter" not in self.attacker_abilities:
             return stage_change
@@ -2133,7 +2129,7 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Pickup: If the Pokémon isn't holding an item, it picks up the item the other Pokémon used up this turn. Returns the item it's holding after.
+    # Pickup: grabs the item the foe used up this turn if it has none.
     def pickup_ability_attacker(self, held_item, used_item):
         if "pickup" not in self.attacker_abilities or held_item:
             return held_item
@@ -2143,8 +2139,8 @@ class DamageCalculator:
             return held_item
         return used_item
 
-    # Truant: The Pokémon can only use a move every other turn.
-    # moved_last_turn = True if the Pokémon used a move last turn. Returns True if it can move this turn.
+    # Truant: can only use a move every other turn.
+    # moved_last_turn = True if the Pokémon used a move last turn.
     def truant_ability_attacker(self, moved_last_turn):
         if "truant" not in self.attacker_abilities:
             return True
@@ -2154,7 +2150,7 @@ class DamageCalculator:
             return True
         return not moved_last_turn
 
-    # Hustle: Boosts the Pokémon's Attack stat by 50%.
+    # Hustle: 1.5x Attack.
     def hustle_ability_attacker(self):
         if "hustle" not in self.attacker_abilities:
             return self.attacker_stats["attack"]
@@ -2164,7 +2160,7 @@ class DamageCalculator:
             return self.defender_stats["attack"]
         return self.defender_stats["attack"] * 1.5
 
-    # Hustle: The Pokémon's physical moves are 20% less accurate. Returns the move's accuracy when this Pokémon uses it.
+    # Hustle: its physical moves are 20% less accurate.
     def hustle_accuracy_attacker(self):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -2180,8 +2176,8 @@ class DamageCalculator:
             return accuracy
         return accuracy * 0.8
 
-    # Cute Charm: When the Pokémon is hit by a contact move, the attacker has a 30% chance of getting infatuated if they're opposite genders.
-    # attacker_gender and defender_gender = "male", "female", or None. Returns True if the other Pokémon gets infatuated.
+    # Cute Charm: 30% chance to infatuate on contact, opposite genders only.
+    # attacker_gender and defender_gender = "male", "female", or None.
     def cute_charm_ability_attacker(self, attacker_gender, defender_gender):
         if "cute-charm" not in self.attacker_abilities or not self.contact_move():
             return False
@@ -2199,7 +2195,7 @@ class DamageCalculator:
             return False
         return random.random() < 0.30
 
-    # Plus: Boosts the Pokémon's Sp. Atk by 50% if an ally has Plus or Minus. ally_abilities = the ally's abilities.
+    # Plus: 1.5x SpA if the ally has Plus or Minus.
     def plus_ability_attacker(self, ally_abilities=None):
         if "plus" not in self.attacker_abilities or not ally_abilities:
             return self.attacker_stats["special-attack"]
@@ -2213,7 +2209,7 @@ class DamageCalculator:
             return self.defender_stats["special-attack"] * 1.5
         return self.defender_stats["special-attack"]
 
-    # Minus: Boosts the Pokémon's Sp. Atk by 50% if an ally has Plus or Minus. ally_abilities = the ally's abilities.
+    # Minus: 1.5x SpA if the ally has Plus or Minus.
     def minus_ability_attacker(self, ally_abilities=None):
         if "minus" not in self.attacker_abilities or not ally_abilities:
             return self.attacker_stats["special-attack"]
@@ -2227,7 +2223,7 @@ class DamageCalculator:
             return self.defender_stats["special-attack"] * 1.5
         return self.defender_stats["special-attack"]
 
-    # Forecast: The Pokémon becomes Fire type in sun, Water type in rain, and Ice type in snow. Returns the Pokémon's types.
+    # Forecast: Fire in sun, Water in rain, Ice in snow.
     def forecast_ability_attacker(self):
         if "forecast" not in self.attacker_abilities:
             return self.attacker.types
@@ -2251,7 +2247,7 @@ class DamageCalculator:
             return ["ice"]
         return ["normal"]
 
-    # Sticky Hold: Other Pokémon can't steal or remove the Pokémon's held item. Returns True if the move takes the item.
+    # Sticky Hold: other Pokémon can't steal or remove its held item.
     def sticky_hold_ability_attacker(self):
         if not self.item_removing_move():
             return False
@@ -2261,7 +2257,7 @@ class DamageCalculator:
             return False
         return "sticky-hold" not in self.defender_abilities
 
-    # Shed Skin: The Pokémon has a 33% chance of curing its status at the end of each turn.
+    # Shed Skin: 33% chance to cure its status each turn.
     def shed_skin_ability_attacker(self):
         if "shed-skin" not in self.attacker_abilities or not self.status_effects_attacker():
             return self.status_attacker
@@ -2275,7 +2271,7 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # Liquid Ooze: Moves that drain HP from this Pokémon hurt the attacker instead of healing it. Returns the move's drain.
+    # Liquid Ooze: draining it hurts the attacker.
     def liquid_ooze_ability_attacker(self):
         if self.move_data.meta is None:
             return 0
@@ -2291,7 +2287,7 @@ class DamageCalculator:
             return -drain
         return drain
 
-    # Overgrow: Boosts the power of the Pokémon's Grass-type moves by 50% when its HP is 1/3 or less.
+    # Overgrow: 1.5x Grass moves at 1/3 HP or less.
     def overgrow_ability_attacker(self, current_hp, max_hp):
         if "overgrow" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -2305,7 +2301,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Blaze: Boosts the power of the Pokémon's Fire-type moves by 50% when its HP is 1/3 or less.
+    # Blaze: 1.5x Fire moves at 1/3 HP or less.
     def blaze_ability_attacker(self, current_hp, max_hp):
         if "blaze" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -2319,7 +2315,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Torrent: Boosts the power of the Pokémon's Water-type moves by 50% when its HP is 1/3 or less.
+    # Torrent: 1.5x Water moves at 1/3 HP or less.
     def torrent_ability_attacker(self, current_hp, max_hp):
         if "torrent" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -2333,7 +2329,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Swarm: Boosts the power of the Pokémon's Bug-type moves by 50% when its HP is 1/3 or less.
+    # Swarm: 1.5x Bug moves at 1/3 HP or less.
     def swarm_ability_attacker(self, current_hp, max_hp):
         if "swarm" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -2347,7 +2343,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Drought: Summons harsh sunlight for 5 turns when the Pokémon enters battle.
+    # Drought: sets sun for 5 turns on switch-in.
     def drought_ability_attacker(self):
         if "drought" not in self.attacker_abilities:
             return self.weather
@@ -2365,7 +2361,7 @@ class DamageCalculator:
         self.weather_turns = WEATHER_EFFECTS["sun"]["turns"]
         return self.weather
 
-    # Arena Trap: Opposing Pokémon on the ground can't switch out. Returns True if it's trapped.
+    # Arena Trap: opposing Pokémon on the ground can't switch out.
     def arena_trap_ability_attacker(self, switched_in_this_turn=False):
         if "arena-trap" not in self.attacker_abilities or switched_in_this_turn:
             return False
@@ -2379,7 +2375,7 @@ class DamageCalculator:
             return False
         return self.shed_shell_item_attacker(True)
 
-    # Vital Spirit: The Pokémon can't fall asleep.
+    # Vital Spirit: can't fall asleep.
     def vital_spirit_ability_attacker(self):
         if "vital-spirit" not in self.attacker_abilities:
             return self.status_attacker
@@ -2393,8 +2389,8 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # White Smoke: Other Pokémon's moves and abilities can't lower this Pokémon's stats.
-    # stage_change = how many stages the stat is changing. Returns the stage change that actually happens.
+    # White Smoke: other Pokémon's moves and abilities can't lower this Pokémon's stats.
+    # stage_change = how many stages the stat is changing.
     def white_smoke_ability_attacker(self, stage_change, from_opponent=True):
         if "white-smoke" not in self.attacker_abilities:
             return stage_change
@@ -2408,7 +2404,7 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Shell Armor: Attacks landed on the Pokémon will never be critical hits.
+    # Shell Armor: attacks landed on the Pokémon will never be critical hits.
     def shell_armor_ability_attacker(self):
         if "shell-armor" not in self.attacker_abilities:
             return self.critical_hit_roll()
@@ -2418,7 +2414,7 @@ class DamageCalculator:
             return self.critical_hit_roll()
         return 1
 
-    # Tangled Feet: Moves aimed at the Pokémon are half as accurate while it's confused.
+    # Tangled Feet: moves aimed at the Pokémon are half as accurate while it's confused.
     def tangled_feet_ability_attacker(self, confused):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -2434,7 +2430,7 @@ class DamageCalculator:
             return accuracy
         return accuracy * 0.5
 
-    # Motor Drive: Electric-type moves don't affect the Pokémon. Instead they raise its Speed by 1 stage.
+    # Motor Drive: Electric moves give +1 Speed instead.
     def motor_drive_ability_attacker(self):
         if "motor-drive" not in self.attacker_abilities or self.move_type != "electric":
             return self.move_power, 0
@@ -2444,7 +2440,7 @@ class DamageCalculator:
             return self.move_power, 0
         return 0, 1
 
-    # Rivalry: The Pokémon's moves do 25% more damage to the same gender and 25% less to the opposite gender.
+    # Rivalry: 1.25x on the same gender, 0.75x on the opposite.
     def rivalry_ability_attacker(self, attacker_gender, defender_gender):
         if "rivalry" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -2462,7 +2458,7 @@ class DamageCalculator:
             return self.move_power * 1.25
         return self.move_power * 0.75
 
-    # Steadfast: The Pokémon's Speed goes up 1 stage when it flinches. Returns the Speed stage change.
+    # Steadfast: its Speed goes up 1 stage when it flinches.
     def steadfast_ability_attacker(self, flinched):
         if "steadfast" not in self.attacker_abilities or not flinched:
             return 0
@@ -2472,7 +2468,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Snow Cloak: In snow, evasion goes up 25%, so moves aimed at it hit with 80% of their accuracy.
+    # Snow Cloak: 1.25x evasion in snow.
     def snow_cloak_ability_attacker(self):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -2488,7 +2484,7 @@ class DamageCalculator:
             return accuracy
         return accuracy * 0.8
 
-    # Gluttony: The Pokémon eats Berries that work at 1/4 HP when it's at 1/2 HP instead. Returns the HP fraction the Berry works at.
+    # Gluttony: eats Berries that work at 1/4 HP when it's at 1/2 HP instead.
     def gluttony_ability_attacker(self, berry_threshold):
         if "gluttony" not in self.attacker_abilities or berry_threshold != 0.25:
             return berry_threshold
@@ -2498,7 +2494,7 @@ class DamageCalculator:
             return berry_threshold
         return 0.5
 
-    # Anger Point: When the Pokémon takes a critical hit, its Attack goes up to the max (+6). Returns its Attack stage after the hit.
+    # Anger Point: a crit maxes its Attack.
     def anger_point_ability_attacker(self, attack_stage, critical_hit):
         if "anger-point" not in self.attacker_abilities or not critical_hit:
             return attack_stage
@@ -2508,7 +2504,7 @@ class DamageCalculator:
             return attack_stage
         return 6
 
-    # Unburden: Doubles the Pokémon's Speed after its held item is used up or lost.
+    # Unburden: 2x Speed after its held item is used up or lost.
     def unburden_ability_attacker(self, item_lost):
         if "unburden" not in self.attacker_abilities or not item_lost:
             return self.attacker_stats["speed"]
@@ -2518,7 +2514,7 @@ class DamageCalculator:
             return self.defender_stats["speed"]
         return self.defender_stats["speed"] * 2
 
-    # Heatproof: Halves the damage the Pokémon takes from Fire-type moves.
+    # Heatproof: halves the damage the Pokémon takes from Fire moves.
     def heatproof_ability_attacker(self):
         if "heatproof" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -2532,7 +2528,7 @@ class DamageCalculator:
             return self.move_power * 0.5
         return self.move_power
 
-    # Heatproof: Halves the damage the Pokémon takes from its burn. Returns the burn dmg as a fraction of its max HP.
+    # Heatproof: halves the damage the Pokémon takes from its burn.
     def heatproof_burn_damage_attacker(self):
         if self.status_attacker != "burn":
             return 0
@@ -2546,7 +2542,7 @@ class DamageCalculator:
             return STATUS_EFFECTS["burn"]["self_inflicted_dmg"] / 2
         return STATUS_EFFECTS["burn"]["self_inflicted_dmg"]
 
-    # Simple: Doubles the Pokémon's stat changes. Returns the stage change that actually happens.
+    # Simple: 2x stat changes.
     def simple_ability_attacker(self, stage_change):
         if "simple" not in self.attacker_abilities:
             return stage_change
@@ -2556,7 +2552,7 @@ class DamageCalculator:
             return stage_change
         return stage_change * 2
 
-    # Dry Skin: Water-type moves heal the Pokémon 1/4 of its max HP instead of hurting it, but Fire-type moves do 25% more damage.
+    # Dry Skin: Water heals 1/4 HP, Fire does 1.25x.
     def dry_skin_ability_attacker(self):
         if "dry-skin" not in self.attacker_abilities:
             return self.move_power, 0
@@ -2578,7 +2574,7 @@ class DamageCalculator:
             return self.move_power * 1.25, 0
         return self.move_power, 0
 
-    # Dry Skin: Heals 1/8 of the Pokémon's max HP each turn in rain, but it loses 1/8 in harsh sunlight. Returns the HP change as a fraction of its max HP.
+    # Dry Skin: heals 1/8 a turn in rain, loses 1/8 in sun.
     def dry_skin_weather_attacker(self):
         if "dry-skin" not in self.attacker_abilities:
             return 0
@@ -2596,7 +2592,7 @@ class DamageCalculator:
             return -0.125
         return 0
 
-    # Download: When the Pokémon enters battle, it raises Sp. Atk if the opponent's Defense is higher, or Attack if its Sp. Def is higher. Returns the stat that goes up 1 stage.
+    # Download: +1 SpA if the foe's Def is higher, otherwise +1 Atk.
     def download_ability_attacker(self):
         if "download" not in self.attacker_abilities:
             return None
@@ -2610,7 +2606,7 @@ class DamageCalculator:
             return "special-attack"
         return "attack"
 
-    # Iron Fist: Boosts the power of the Pokémon's punching moves by 20%.
+    # Iron Fist: 1.2x punching moves.
     def iron_fist_ability_attacker(self):
         if "iron-fist" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -2624,7 +2620,7 @@ class DamageCalculator:
             return self.move_power * 1.2
         return self.move_power
 
-    # Poison Heal: If the Pokémon is poisoned, it heals 1/8 of its max HP each turn instead of losing HP.
+    # Poison Heal: heals 1/8 a turn while poisoned.
     def poison_heal_ability_attacker(self):
         if "poison-heal" not in self.attacker_abilities:
             return 0
@@ -2638,7 +2634,7 @@ class DamageCalculator:
             return 0.125
         return 0
 
-    # Adaptability: The Pokémon's same-type attack bonus (STAB) is 2x instead of 1.5x. Returns the STAB multiplier.
+    # Adaptability: its same-type attack bonus (STAB) is 2x instead of 1.5x.
     def adaptability_ability_attacker(self):
         if self.move_type not in self.attacker.types:
             return 1
@@ -2652,7 +2648,7 @@ class DamageCalculator:
             return 2
         return 1.5
 
-    # Skill Link: The Pokémon's multi-hit moves always hit the max number of times. Returns how many times the move hits.
+    # Skill Link: its multi-hit moves always hit the max number of times.
     def skill_link_ability_attacker(self):
         if self.move_data.meta is None or not self.move_data.meta.get("max_hits"):
             return 1
@@ -2684,7 +2680,7 @@ class DamageCalculator:
             return 4
         return 5
 
-    # Hydration: Cures the Pokémon's status at the end of each turn in rain.
+    # Hydration: Cures its status each turn in rain.
     def hydration_ability_attacker(self):
         if "hydration" not in self.attacker_abilities:
             return self.status_attacker
@@ -2698,7 +2694,7 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # Solar Power: Boosts the Pokémon's Sp. Atk by 50% in harsh sunlight.
+    # Solar Power: 1.5x Sp. Atk in sun.
     def solar_power_ability_attacker(self):
         if "solar-power" not in self.attacker_abilities:
             return self.attacker_stats["special-attack"]
@@ -2712,7 +2708,7 @@ class DamageCalculator:
             return self.defender_stats["special-attack"] * 1.5
         return self.defender_stats["special-attack"]
 
-    # Solar Power: The Pokémon loses 1/8 of its max HP each turn in harsh sunlight.
+    # Solar Power: loses 1/8 HP each turn in sun.
     def solar_power_damage_attacker(self):
         if "solar-power" not in self.attacker_abilities:
             return 0
@@ -2726,7 +2722,7 @@ class DamageCalculator:
             return 0.125
         return 0
 
-    # Normalize: All of the Pokémon's moves become Normal type and do 20% more damage. Returns the move's type and power.
+    # Normalize: All of its moves become Normal type and do 20% more damage.
     def normalize_ability_attacker(self):
         if "normalize" not in self.attacker_abilities or self.move_name in NORMALIZE_EXCEPTIONS:
             return self.move_type, self.move_power
@@ -2740,7 +2736,7 @@ class DamageCalculator:
             return "normal", self.move_power
         return "normal", self.move_power * 1.2
 
-    # Sniper: The Pokémon's critical hits do 2.25x damage instead of 1.5x. Returns the crit multiplier.
+    # Sniper: its critical hits do 2.25x damage instead of 1.5x.
     def sniper_ability_attacker(self, critical_hit):
         if not critical_hit:
             return 1
@@ -2754,7 +2750,7 @@ class DamageCalculator:
             return 2.25
         return 1.5
 
-    # Magic Guard: The Pokémon only takes damage from attacks. Returns the indirect damage it actually takes.
+    # Magic Guard: only takes damage from attacks.
     # indirect_damage = dmg from weather, status, recoil, Life Orb, etc.
     def magic_guard_ability_attacker(self, indirect_damage):
         if "magic-guard" not in self.attacker_abilities:
@@ -2765,7 +2761,7 @@ class DamageCalculator:
             return indirect_damage
         return 0
 
-    # No Guard: Moves used by or against the Pokémon always hit. Returns the move's accuracy. None means the move never misses.
+    # No Guard: moves used by or against the Pokémon always hit.
     # No Guard works both ways, so it's one check instead of attacker/defender versions.
     def no_guard_on_field(self):
         return "no-guard" in self.attacker_abilities or "no-guard" in self.defender_abilities
@@ -2774,7 +2770,7 @@ class DamageCalculator:
             return None
         return self.move_data.accuracy
 
-    # Stall: The Pokémon always moves last among moves with the same priority. Returns the move's priority.
+    # Stall: always moves last in its priority bracket.
     def stall_ability_attacker(self):
         if "stall" not in self.attacker_abilities:
             return self.move_data.priority
@@ -2784,7 +2780,7 @@ class DamageCalculator:
             return self.move_data.priority
         return self.move_data.priority - 0.1
 
-    # Technician: Boosts the power of the Pokémon's moves with 60 power or less by 50%.
+    # Technician: 1.5x moves with 60 power or less.
     def technician_ability_attacker(self):
         if "technician" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -2798,7 +2794,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Leaf Guard: The Pokémon can't get a status condition in harsh sunlight.
+    # Leaf Guard: can't get a status condition in sun.
     def leaf_guard_ability_attacker(self):
         if "leaf-guard" not in self.attacker_abilities:
             return self.status_attacker
@@ -2812,7 +2808,7 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # Klutz: The Pokémon can't use its held item. Returns the item that still works.
+    # Klutz: can't use its held item.
     def klutz_ability_attacker(self, held_item):
         if "klutz" not in self.attacker_abilities or held_item in KLUTZ_EXCEPTIONS:
             return held_item
@@ -2822,7 +2818,7 @@ class DamageCalculator:
             return held_item
         return None
 
-    # Mold Breaker: The Pokémon's moves ignore abilities that would block or weaken them. Returns the target's abilities that still work.
+    # Mold Breaker: its moves ignore abilities that would block or weaken them.
     def mold_breaker_ability_attacker(self):
         if "mold-breaker" not in self.attacker_abilities or self.ability_shield_item_defender():
             return self.defender_abilities
@@ -2832,7 +2828,7 @@ class DamageCalculator:
             return self.attacker_abilities
         return [ability for ability in self.attacker_abilities if ability not in BREAKABLE_ABILITIES]
 
-    # Super Luck: Raises the Pokémon's critical hit ratio by 1 stage. Returns the move's crit stage.
+    # Super Luck: raises its critical hit ratio by 1 stage.
     def super_luck_ability_attacker(self):
         crit_stage = 0
         if self.move_data.meta is not None:
@@ -2848,7 +2844,7 @@ class DamageCalculator:
             crit_stage += 1
         return min(crit_stage, 3)
 
-    # Aftermath: If the Pokémon is knocked out by a contact move, the attacker takes 1/4 of its max HP as dmg.
+    # Aftermath: a contact KO costs the attacker 1/4 HP.
     def aftermath_ability_attacker(self, fainted):
         if "aftermath" not in self.attacker_abilities or not fainted or not self.contact_move():
             return 0
@@ -2862,7 +2858,7 @@ class DamageCalculator:
             return 0
         return 0.25
 
-    # Anticipation: The Pokémon shudders if the opponent has a super-effective or one-hit KO move. Returns True if it shudders.
+    # Anticipation: shudders if the foe has a super-effective or OHKO move.
     def anticipation_ability_attacker(self):
         if "anticipation" not in self.attacker_abilities or self.status_move():
             return False
@@ -2871,9 +2867,9 @@ class DamageCalculator:
         if "anticipation" not in self.defender_abilities or self.status_move():
             return False
         return self.type_effectiveness_defender() > 1 or self.ohko_move()
-        # Will check the opponent's whole moveset later. Right now it only checks the move being used.
+        # TODO: check the foe's whole moveset, not just this move.
 
-    # Forewarn: When the Pokémon enters battle, it reveals the opponent's strongest move. Returns that move's name.
+    # Forewarn: on switch-in, it reveals the opponent's strongest move.
     # opponent_moves = the names of the opponent's moves.
     def forewarn_ability_attacker(self, opponent_moves):
         if "forewarn" not in self.attacker_abilities or not opponent_moves:
@@ -2901,7 +2897,7 @@ class DamageCalculator:
             return 0
         return move.power or 80
 
-    # Unaware: The Pokémon ignores the opponent's stat changes. Returns the opponent's stat stage that counts.
+    # Unaware: ignores the opponent's stat changes.
     def unaware_ability_attacker(self, opponent_stage):
         if "unaware" not in self.attacker_abilities:
             return opponent_stage
@@ -2911,7 +2907,7 @@ class DamageCalculator:
             return opponent_stage
         return 0
 
-    # Tinted Lens: The Pokémon's not very effective moves do double damage.
+    # Tinted Lens: its not very effective moves do double damage.
     def tinted_lens_ability_attacker(self):
         if "tinted-lens" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -2925,7 +2921,7 @@ class DamageCalculator:
             return self.move_power * 2
         return self.move_power
 
-    # Slow Start: The Pokémon's Attack and Speed are halved for its first 5 turns in battle. Returns its Attack and Speed.
+    # Slow Start: Atk and Speed halved for 5 turns.
     def slow_start_ability_attacker(self, turns_on_field):
         attack = self.attacker_stats["attack"]
         speed = self.attacker_stats["speed"]
@@ -2939,7 +2935,7 @@ class DamageCalculator:
             return attack, speed
         return attack * 0.5, speed * 0.5
 
-    # Scrappy: The Pokémon's Normal and Fighting moves can hit Ghost types. Returns the type effectiveness against the target.
+    # Scrappy: its Normal and Fighting moves can hit Ghost types.
     # Scrappy also blocks Intimidate, which is handled in INTIMIDATE_IMMUNITY_ABILITIES.
     def scrappy_ability_attacker(self):
         if "scrappy" not in self.attacker_abilities or self.move_type not in ("normal", "fighting"):
@@ -2974,7 +2970,7 @@ class DamageCalculator:
                 multiplier *= 0
         return multiplier
 
-    # Storm Drain: Water moves don't affect the Pokémon. Instead they raise its Sp. Atk by 1 stage.
+    # Storm Drain: Water moves give +1 SpA instead.
     def storm_drain_ability_attacker(self):
         if "storm-drain" not in self.attacker_abilities or self.move_type != "water":
             return self.move_power, 0
@@ -2988,7 +2984,7 @@ class DamageCalculator:
             return 0, 0
         return 0, 1
 
-    # Ice Body: Heals 1/16 of the Pokémon's max HP at the end of each turn in snow.
+    # Ice Body: heals 1/16 HP each turn in snow.
     def ice_body_ability_attacker(self):
         if "ice-body" not in self.attacker_abilities:
             return 0
@@ -3002,7 +2998,7 @@ class DamageCalculator:
             return 0.0625
         return 0
 
-    # Snow Warning: Summons snow for 5 turns when the Pokémon enters battle.
+    # Snow Warning: sets snow for 5 turns on switch-in.
     def snow_warning_ability_attacker(self):
         if "snow-warning" not in self.attacker_abilities:
             return self.weather
@@ -3020,14 +3016,14 @@ class DamageCalculator:
         self.weather_turns = WEATHER_EFFECTS["snow"]["turns"]
         return self.weather
 
-    # Honey Gather: The Pokémon may pick up Honey after a battle.
-    # This ability currently has no effect on the dmg calc and will be implemented at a later date.
+    # Honey Gather: may pick up Honey after a battle.
+    # Doesn't affect damage yet.
     # def honey_gather_ability_attacker(self):
     #     return "honey-gather" in self.attacker_abilities
     # def honey_gather_ability_defender(self):
     #     return "honey-gather" in self.defender_abilities
 
-    # Frisk: When the Pokémon enters battle, it checks the opposing Pokémon's held item. Returns the item it finds.
+    # Frisk: on switch-in, it checks the opposing Pokémon's held item.
     def frisk_ability_attacker(self, opponent_item):
         if "frisk" not in self.attacker_abilities:
             return None
@@ -3037,7 +3033,7 @@ class DamageCalculator:
             return None
         return opponent_item
 
-    # Reckless: Boosts the power of the Pokémon's recoil and crash moves by 20%.
+    # Reckless: 1.2x recoil and crash moves.
     def reckless_ability_attacker(self):
         if "reckless" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -3051,7 +3047,7 @@ class DamageCalculator:
             return self.move_power * 1.2
         return self.move_power
 
-    # Multitype: Arceus's type changes to match the Plate it's holding. Returns the Pokémon's types.
+    # Multitype: Arceus's type changes to match the Plate it's holding.
     def multitype_ability_attacker(self, held_item):
         if "multitype" not in self.attacker_abilities:
             return self.attacker.types
@@ -3061,7 +3057,7 @@ class DamageCalculator:
             return self.defender.types
         return [PLATE_TYPES.get(held_item, "normal")]
 
-    # Flower Gift: In harsh sunlight, Cherrim's Attack and Sp. Def go up by 50%. Returns its Attack and Sp. Def.
+    # Flower Gift: in sun, Cherrim's Attack and Sp. Def go up by 50%.
     def flower_gift_ability_attacker(self):
         attack = self.attacker_stats["attack"]
         special_defense = self.attacker_stats["special-defense"]
@@ -3080,7 +3076,7 @@ class DamageCalculator:
         return attack, special_defense
         # Will add the boost for allies later for doubles.
 
-    # Bad Dreams: The opposing Pokémon loses 1/8 of its max HP each turn while it's asleep.
+    # Bad Dreams: sleeping foes lose 1/8 a turn.
     def bad_dreams_ability_attacker(self):
         if "bad-dreams" not in self.attacker_abilities:
             return 0
@@ -3098,7 +3094,7 @@ class DamageCalculator:
             return 0
         return 0.125
 
-    # Pickpocket: When the Pokémon is hit by a contact move, it steals the attacker's item if it isn't holding one. Returns the item it's holding after.
+    # Pickpocket: steals the attacker's item on contact if it has none.
     def pickpocket_ability_attacker(self, held_item, opponent_item):
         if "pickpocket" not in self.attacker_abilities or held_item or not self.contact_move():
             return held_item
@@ -3112,7 +3108,7 @@ class DamageCalculator:
             return held_item
         return opponent_item
 
-    # Sheer Force: Boosts the power of the Pokémon's moves with added effects by 30%.
+    # Sheer Force: 1.3x moves with added effects.
     def sheer_force_ability_attacker(self):
         if "sheer-force" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -3126,13 +3122,13 @@ class DamageCalculator:
             return self.move_power * 1.3
         return self.move_power
 
-    # Sheer Force: The move's added effects (status, flinch, stat changes) don't happen. Returns True if they're removed.
+    # Sheer Force: the move's added effects (status, flinch, stat changes) don't happen.
     def sheer_force_effects_attacker(self):
         return "sheer-force" in self.attacker_abilities and self.move_name in SHEER_FORCE_MOVES
     def sheer_force_effects_defender(self):
         return "sheer-force" in self.defender_abilities and self.move_name in SHEER_FORCE_MOVES
 
-    # Contrary: The Pokémon's stat changes are reversed. Returns the stage change that actually happens.
+    # Contrary: its stat changes are reversed.
     def contrary_ability_attacker(self, stage_change):
         if "contrary" not in self.attacker_abilities:
             return stage_change
@@ -3142,7 +3138,7 @@ class DamageCalculator:
             return stage_change
         return -stage_change
 
-    # Unnerve: The opposing Pokémon can't eat Berries. Returns the opposing Pokémon's item that still works.
+    # Unnerve: the opposing Pokémon can't eat Berries.
     def unnerve_ability_attacker(self, opponent_item):
         if "unnerve" not in self.attacker_abilities or not opponent_item or not opponent_item.endswith("-berry"):
             return opponent_item
@@ -3152,7 +3148,7 @@ class DamageCalculator:
             return opponent_item
         return None
 
-    # Defiant: When an opposing Pokémon lowers one of its stats, its Attack goes up 2 stages. Returns the Attack stage change.
+    # Defiant: +2 Atk when a foe lowers its stats.
     def defiant_ability_attacker(self, stage_change, from_opponent=True):
         if "defiant" not in self.attacker_abilities or stage_change >= 0 or not from_opponent:
             return 0
@@ -3162,7 +3158,7 @@ class DamageCalculator:
             return 0
         return 2
 
-    # Defeatist: The Pokémon's Attack and Sp. Atk are halved when its HP is 1/2 or less. Returns its Attack and Sp. Atk.
+    # Defeatist: its Attack and Sp. Atk are halved when its HP is 1/2 or less.
     def defeatist_ability_attacker(self, current_hp, max_hp):
         attack = self.attacker_stats["attack"]
         special_attack = self.attacker_stats["special-attack"]
@@ -3176,7 +3172,7 @@ class DamageCalculator:
             return attack, special_attack
         return attack * 0.5, special_attack * 0.5
 
-    # Cursed Body: When the Pokémon is hit by a move, there's a 30% chance that move gets disabled. Returns True if the move gets disabled.
+    # Cursed Body: 30% chance to disable the move that hit it.
     def cursed_body_ability_attacker(self):
         if "cursed-body" not in self.attacker_abilities or self.status_move():
             return False
@@ -3190,7 +3186,7 @@ class DamageCalculator:
             return False
         return random.random() < 0.30
 
-    # Healer: Each turn, there's a 30% chance the Pokémon cures its ally's status. ally_status = the ally's status. Returns the ally's status after.
+    # Healer: 30% chance a turn to cure the ally's status.
     def healer_ability_attacker(self, ally_status=None):
         if "healer" not in self.attacker_abilities or not ally_status:
             return ally_status
@@ -3204,7 +3200,7 @@ class DamageCalculator:
             return None
         return ally_status
 
-    # Friend Guard: The Pokémon's allies take 25% less damage. ally_abilities = the abilities of the ally next to the Pokémon getting hit.
+    # Friend Guard: allies take 25% less. ally_abilities = the target's ally.
     def friend_guard_ability_attacker(self, ally_abilities=None):
         if not ally_abilities or "friend-guard" not in ally_abilities or not self.move_power:
             return self.move_power
@@ -3214,7 +3210,7 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 0.75
 
-    # Weak Armor: When the Pokémon is hit by a physical move, its Defense goes down 1 stage and its Speed goes up 2 stages. Returns the Defense and Speed stage changes.
+    # Weak Armor: physical hits give -1 Def, +2 Speed.
     def weak_armor_ability_attacker(self):
         if "weak-armor" not in self.attacker_abilities or self.move_data.damage_class != "physical":
             return 0, 0
@@ -3224,7 +3220,7 @@ class DamageCalculator:
             return 0, 0
         return -1, 2
 
-    # Heavy Metal: Doubles the Pokémon's weight. Returns its weight.
+    # Heavy Metal: 2x weight.
     def heavy_metal_ability_attacker(self):
         if "heavy-metal" not in self.attacker_abilities:
             return self.attacker.weight
@@ -3234,7 +3230,7 @@ class DamageCalculator:
             return self.defender.weight
         return self.defender.weight * 2
 
-    # Light Metal: Halves the Pokémon's weight. Returns its weight.
+    # Light Metal: halves its weight.
     def light_metal_ability_attacker(self):
         if "light-metal" not in self.attacker_abilities:
             return self.attacker.weight
@@ -3244,7 +3240,7 @@ class DamageCalculator:
             return self.defender.weight
         return max(1, self.defender.weight // 2)
 
-    # Multiscale: Halves the damage the Pokémon takes when its HP is full.
+    # Multiscale: halves the damage the Pokémon takes when its HP is full.
     def multiscale_ability_attacker(self, current_hp, max_hp):
         if "multiscale" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -3258,7 +3254,7 @@ class DamageCalculator:
             return self.move_power * 0.5
         return self.move_power
 
-    # Harvest: At the end of each turn, there's a 50% chance the Pokémon gets back the Berry it used. It always works in harsh sunlight. Returns the item it's holding after.
+    # Harvest: 50% chance to get its Berry back each turn, always in sun.
     def harvest_ability_attacker(self, held_item, used_item):
         if "harvest" not in self.attacker_abilities or held_item or not used_item or not used_item.endswith("-berry"):
             return held_item
@@ -3272,7 +3268,7 @@ class DamageCalculator:
             return used_item
         return held_item
 
-    # Telepathy: The Pokémon doesn't get hit by its ally's damaging moves. from_ally = True if the move came from its ally.
+    # Telepathy: dodges its ally's attacks.
     def telepathy_ability_attacker(self, from_ally=False):
         if "telepathy" not in self.attacker_abilities or not from_ally or self.status_move():
             return self.move_power
@@ -3282,8 +3278,8 @@ class DamageCalculator:
             return self.move_power
         return 0
 
-    # Moody: At the end of each turn, one random stat goes up 2 stages and a different one goes down 1 stage. Returns the stat that goes up and the stat that goes down.
-    # stat_stages = the Pokémon's current stat stages. A stat already at +6 can't go up and a stat at -6 can't go down.
+    # Moody: +2 to a random stat and -1 to another each turn.
+    # Stats already at +6 or -6 can't go further.
     def moody_ability_attacker(self, stat_stages=None):
         if "moody" not in self.attacker_abilities:
             return None, None
@@ -3305,7 +3301,7 @@ class DamageCalculator:
         lowered = random.choice(can_lower) if can_lower else None
         return raised, lowered
 
-    # Overcoat: The Pokémon is immune to powder and spore moves. Returns True if the move is blocked.
+    # Overcoat: immune to powder and spore moves.
     # Overcoat's immunity to sandstorm and hail dmg is in WEATHER_EFFECTS.
     def overcoat_ability_attacker(self):
         if "overcoat" not in self.attacker_abilities:
@@ -3316,7 +3312,7 @@ class DamageCalculator:
             return False
         return self.powder_and_spore_move() and self.move_name != "rage-powder"
 
-    # Poison Touch: The Pokémon's contact moves have a 30% chance of poisoning the target. Returns the status that actually sticks.
+    # Poison Touch: its contact moves have a 30% chance of poisoning the target.
     def poison_touch_ability_attacker(self):
         if "poison-touch" not in self.attacker_abilities or not self.contact_move():
             return self.status_defender
@@ -3338,7 +3334,7 @@ class DamageCalculator:
             return "poison"
         return self.status_attacker
 
-    # Regenerator: The Pokémon heals 1/3 of its max HP when it switches out.
+    # Regenerator: heals 1/3 HP when it switches out.
     def regenerator_ability_attacker(self):
         if "regenerator" not in self.attacker_abilities:
             return 0
@@ -3348,8 +3344,8 @@ class DamageCalculator:
             return 0
         return 1 / 3
 
-    # Big Pecks: Other Pokémon's moves and abilities can't lower this Pokémon's Defense.
-    # stat = the stat that's changing. Returns the stage change that actually happens.
+    # Big Pecks: other Pokémon's moves and abilities can't lower this Pokémon's Defense.
+    # stat = the stat that's changing.
     def big_pecks_ability_attacker(self, stat, stage_change, from_opponent=True):
         if "big-pecks" not in self.attacker_abilities:
             return stage_change
@@ -3363,7 +3359,7 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Sand Rush: Doubles the Pokémon's Speed in a sandstorm.
+    # Sand Rush: 2x Speed in a sandstorm.
     # Sand Rush's immunity to sandstorm dmg is in WEATHER_EFFECTS.
     def sand_rush_ability_attacker(self):
         if "sand-rush" not in self.attacker_abilities:
@@ -3378,7 +3374,7 @@ class DamageCalculator:
             return self.defender_stats["speed"] * 2
         return self.defender_stats["speed"]
 
-    # Wonder Skin: Status moves aimed at the Pokémon only have 50% accuracy. Returns the move's accuracy. None means the move never misses.
+    # Wonder Skin: status moves aimed at the Pokémon only have 50% accuracy.
     def wonder_skin_ability_attacker(self):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -3394,7 +3390,7 @@ class DamageCalculator:
             return accuracy
         return 50
 
-    # Analytic: Boosts the power of the Pokémon's moves by 30% if it moves last. moves_last = True if it moves after the other Pokémon.
+    # Analytic: 1.3x power if it moves last.
     def analytic_ability_attacker(self, moves_last):
         if "analytic" not in self.attacker_abilities or not self.move_power or not moves_last:
             return self.move_power
@@ -3404,8 +3400,8 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 1.3
 
-    # Illusion: The Pokémon enters battle disguised as the last Pokémon in its party. The disguise breaks when it's hit by a damaging move.
-    # disguised_as = the name of the Pokémon it's disguised as. Returns the name the opponent sees after the move.
+    # Illusion: disguised as the last party member until a damaging hit.
+    # disguised_as = the name of the Pokémon it's disguised as.
     def illusion_ability_attacker(self, disguised_as=None):
         if "illusion" not in self.attacker_abilities or not disguised_as:
             return self.attacker.name
@@ -3419,8 +3415,8 @@ class DamageCalculator:
             return self.defender.name
         return disguised_as
 
-    # Imposter: When the Pokémon enters battle, it transforms into the opposing Pokémon and copies its types, stats (except HP) and ability. Returns its types, stats and abilities after.
-    # The copied stats are the target's real stats, so they don't go through calculate_stats again.
+    # Imposter: transforms into the foe on switch-in, copying types, stats (not HP) and ability.
+    # Copied stats are already real stats, so skip calculate_stats.
     def imposter_ability_attacker(self):
         if "imposter" not in self.attacker_abilities:
             return self.attacker.types, self.attacker_stats, self.attacker_abilities
@@ -3434,7 +3430,7 @@ class DamageCalculator:
         stats["hp"] = self.defender_stats["hp"]
         return self.attacker.types, stats, self.attacker_abilities
 
-    # Infiltrator: The Pokémon's moves ignore the target's Reflect, Light Screen and Aurora Veil. Returns the screen dmg multiplier.
+    # Infiltrator: ignores screens.
     # screen_active = True if a screen is up that weakens this move.
     def infiltrator_ability_attacker(self, screen_active=False):
         if not screen_active or self.status_move():
@@ -3450,7 +3446,7 @@ class DamageCalculator:
         return 0.5
         # Will add Substitute, Safeguard and Mist later once those moves are in.
 
-    # Mummy: When the Pokémon is hit by a contact move, the attacker's ability becomes Mummy. Returns the attacker's abilities after.
+    # Mummy: contact turns the attacker's ability into Mummy.
     def mummy_ability_attacker(self):
         if "mummy" not in self.attacker_abilities or not self.contact_move() or self.ability_shield_item_defender():
             return self.defender_abilities
@@ -3466,7 +3462,7 @@ class DamageCalculator:
                 return self.attacker_abilities
         return ["mummy"]
 
-    # Moxie: When the Pokémon knocks out another Pokémon with a move, its Attack goes up 1 stage. Returns the Attack stage change.
+    # Moxie: +1 Atk after a KO.
     def moxie_ability_attacker(self, knocked_out):
         if "moxie" not in self.attacker_abilities or not knocked_out:
             return 0
@@ -3476,7 +3472,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Justified: When the Pokémon is hit by a Dark-type move, its Attack goes up 1 stage. Returns the Attack stage change.
+    # Justified: when hit by a Dark move, its Attack goes up 1 stage.
     def justified_ability_attacker(self):
         if "justified" not in self.attacker_abilities or self.move_type != "dark" or self.status_move():
             return 0
@@ -3490,7 +3486,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Rattled: When the Pokémon is hit by a Dark, Bug or Ghost-type move or gets Intimidated, its Speed goes up 1 stage. Returns the Speed stage change.
+    # Rattled: +1 Speed from Dark, Bug or Ghost hits, or Intimidate.
     def rattled_ability_attacker(self, intimidated=False):
         if "rattled" not in self.attacker_abilities:
             return 0
@@ -3512,7 +3508,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Magic Bounce: Status moves like Taunt, Toxic and Stealth Rock get bounced back at the Pokémon that used them. Returns True if the move bounces back.
+    # Magic Bounce: bounces status moves back.
     def magic_bounce_ability_attacker(self):
         if "magic-bounce" not in self.attacker_abilities:
             return False
@@ -3522,7 +3518,7 @@ class DamageCalculator:
             return False
         return self.move_name in REFLECTABLE_MOVES
 
-    # Sap Sipper: Grass moves don't affect the Pokémon. Instead they raise its Attack by 1 stage.
+    # Sap Sipper: Grass moves give +1 Atk instead.
     def sap_sipper_ability_attacker(self):
         if "sap-sipper" not in self.attacker_abilities or self.move_type != "grass":
             return self.move_power, 0
@@ -3532,7 +3528,7 @@ class DamageCalculator:
             return self.move_power, 0
         return 0, 1
 
-    # Prankster: The Pokémon's status moves get +1 priority. Returns the move's priority.
+    # Prankster: its status moves get +1 priority.
     def prankster_ability_attacker(self):
         if "prankster" not in self.attacker_abilities or not self.status_move():
             return self.move_data.priority
@@ -3542,7 +3538,7 @@ class DamageCalculator:
             return self.move_data.priority
         return self.move_data.priority + 1
 
-    # Prankster: Dark types are immune to status moves boosted by Prankster. Returns True if the move fails.
+    # Prankster: Dark types are immune to status moves boosted by Prankster.
     def prankster_dark_immunity_attacker(self):
         if "prankster" not in self.attacker_abilities or self.move_name not in TARGETED_STATUS_MOVES:
             return False
@@ -3552,7 +3548,7 @@ class DamageCalculator:
             return False
         return "dark" in self.attacker.types
 
-    # Sand Force: Boosts the power of the Pokémon's Rock, Ground and Steel-type moves by 30% in a sandstorm.
+    # Sand Force: 1.3x Rock, Ground and Steel moves in sand.
     # Sand Force's immunity to sandstorm dmg is in WEATHER_EFFECTS.
     def sand_force_ability_attacker(self):
         if "sand-force" not in self.attacker_abilities or not self.move_power or self.current_weather() != "sandstorm":
@@ -3567,7 +3563,7 @@ class DamageCalculator:
             return self.move_power * 1.3
         return self.move_power
 
-    # Iron Barbs: Same as Rough Skin. When the Pokémon is hit by a contact move, the attacker takes 1/8 of its max HP as dmg.
+    # Iron Barbs: same as Rough Skin.
     def iron_barbs_ability_attacker(self):
         if "iron-barbs" not in self.attacker_abilities or not self.contact_move():
             return 0
@@ -3581,7 +3577,7 @@ class DamageCalculator:
             return 0
         return 0.125
 
-    # Zen Mode: When Darmanitan's HP is 1/2 or less at the end of a turn, it changes to Zen Mode. Returns its form name, types and stats.
+    # Zen Mode: Darmanitan changes at 1/2 HP or less at the end of a turn.
     def zen_mode_ability_attacker(self, current_hp, max_hp):
         if "zen-mode" not in self.attacker_abilities or not self.attacker.name.startswith("darmanitan") or current_hp > max_hp / 2:
             return self.attacker.name, self.attacker.types, self.attacker.stats
@@ -3593,7 +3589,7 @@ class DamageCalculator:
         form = BATTLE_FORMS["darmanitan-zen"]
         return "darmanitan-zen", form["types"], form["stats"]
 
-    # Victory Star: Boosts the accuracy of the Pokémon's moves (and its allies' moves) by 10%. Returns the move's accuracy. None means the move never misses.
+    # Victory Star: 1.1x accuracy for it and its allies.
     def victory_star_ability_attacker(self):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -3609,7 +3605,7 @@ class DamageCalculator:
             return accuracy
         return accuracy * 1.1
 
-    # Turboblaze: Same as Mold Breaker. The Pokémon's moves ignore abilities that would block or weaken them. Returns the target's abilities that still work.
+    # Turboblaze: same as Mold Breaker.
     def turboblaze_ability_attacker(self):
         if "turboblaze" not in self.attacker_abilities or self.ability_shield_item_defender():
             return self.defender_abilities
@@ -3619,7 +3615,7 @@ class DamageCalculator:
             return self.attacker_abilities
         return [ability for ability in self.attacker_abilities if ability not in BREAKABLE_ABILITIES]
 
-    # Teravolt: Same as Mold Breaker. The Pokémon's moves ignore abilities that would block or weaken them. Returns the target's abilities that still work.
+    # Teravolt: same as Mold Breaker.
     def teravolt_ability_attacker(self):
         if "teravolt" not in self.attacker_abilities or self.ability_shield_item_defender():
             return self.defender_abilities
@@ -3629,8 +3625,8 @@ class DamageCalculator:
             return self.attacker_abilities
         return [ability for ability in self.attacker_abilities if ability not in BREAKABLE_ABILITIES]
 
-    # Aroma Veil: The Pokémon and its allies can't be infatuated, taunted, tormented, encored, disabled or heal blocked.
-    # incoming_effect = the effect a move or ability is trying to give. Returns True if Aroma Veil blocks it.
+    # Aroma Veil: protects it and allies from infatuation, taunt, torment, encore, disable and Heal Block.
+    # incoming_effect = the effect a move or ability is trying to give.
     def aroma_veil_ability_attacker(self, incoming_effect):
         if "aroma-veil" not in self.attacker_abilities:
             return False
@@ -3640,7 +3636,7 @@ class DamageCalculator:
             return False
         return incoming_effect in VOLATILE_IMMUNITY_ABILITIES["aroma-veil"]
 
-    # Flower Veil: Other Pokémon can't lower the stats of its Grass-type allies, or its own if it's Grass type. Returns the stage change that actually happens.
+    # Flower Veil: Grass allies (and itself if Grass) can't have stats lowered.
     def flower_veil_ability_attacker(self, stage_change, from_opponent=True):
         if "flower-veil" not in self.attacker_abilities or "grass" not in self.attacker.types:
             return stage_change
@@ -3654,7 +3650,7 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Flower Veil: Its Grass-type allies, and itself if it's Grass type, can't get a status from other Pokémon. Returns the status that actually sticks.
+    # Flower Veil: Grass allies (and itself if Grass) can't be statused.
     def flower_veil_status_attacker(self):
         if "flower-veil" not in self.attacker_abilities or "grass" not in self.attacker.types:
             return self.status_attacker
@@ -3665,7 +3661,7 @@ class DamageCalculator:
         return None
         # Will add the ally part later for doubles.
 
-    # Cheek Pouch: When the Pokémon eats a Berry, it also heals 1/3 of its max HP. ate_berry = True if it ate a Berry this turn.
+    # Cheek Pouch: eating a Berry also heals 1/3 HP.
     def cheek_pouch_ability_attacker(self, ate_berry):
         if "cheek-pouch" not in self.attacker_abilities or not ate_berry:
             return 0
@@ -3675,7 +3671,7 @@ class DamageCalculator:
             return 0
         return 1 / 3
 
-    # Protean: The Pokémon's type changes to the type of the move it's about to use. It only works once each time it enters battle. Returns its types.
+    # Protean: becomes the type of the move it's using, once per switch-in.
     # already_used = True if Protean already changed its type since it came in.
     def protean_ability_attacker(self, already_used=False):
         if "protean" not in self.attacker_abilities or already_used:
@@ -3686,7 +3682,7 @@ class DamageCalculator:
             return self.defender.types
         return [self.move_type]
 
-    # Fur Coat: Doubles the Pokémon's Defense.
+    # Fur Coat: 2x Defense.
     def fur_coat_ability_attacker(self):
         if "fur-coat" not in self.attacker_abilities:
             return self.attacker_stats["defense"]
@@ -3696,7 +3692,7 @@ class DamageCalculator:
             return self.defender_stats["defense"]
         return self.defender_stats["defense"] * 2
 
-    # Magician: When the Pokémon hits a target with a damaging move, it steals the target's item if it isn't holding one. Returns the item it's holding after.
+    # Magician: steals the target's item on a hit if it has none.
     def magician_ability_attacker(self, held_item, opponent_item):
         if "magician" not in self.attacker_abilities or held_item or self.status_move() or self.move_name == "fling":
             return held_item
@@ -3710,7 +3706,7 @@ class DamageCalculator:
             return held_item
         return opponent_item
 
-    # Competitive: When an opposing Pokémon lowers one of its stats, its Sp. Atk goes up 2 stages. Returns the Sp. Atk stage change.
+    # Competitive: +2 SpA when a foe lowers its stats.
     def competitive_ability_attacker(self, stage_change, from_opponent=True):
         if "competitive" not in self.attacker_abilities or stage_change >= 0 or not from_opponent:
             return 0
@@ -3720,7 +3716,7 @@ class DamageCalculator:
             return 0
         return 2
 
-    # Strong Jaw: Boosts the power of the Pokémon's biting moves by 50%.
+    # Strong Jaw: 1.5x biting moves.
     def strong_jaw_ability_attacker(self):
         if "strong-jaw" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -3734,7 +3730,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Refrigerate: The Pokémon's Normal-type moves become Ice type and do 20% more damage. Returns the move's type and power.
+    # Refrigerate: its Normal moves become Ice type and do 20% more damage.
     def refrigerate_ability_attacker(self):
         if "refrigerate" not in self.attacker_abilities or self.move_type != "normal" or self.move_name in NORMALIZE_EXCEPTIONS:
             return self.move_type, self.move_power
@@ -3748,7 +3744,7 @@ class DamageCalculator:
             return "ice", self.move_power
         return "ice", self.move_power * 1.2
 
-    # Sweet Veil: The Pokémon and its allies can't fall asleep. Returns the status that actually sticks.
+    # Sweet Veil: and its allies can't fall asleep.
     def sweet_veil_ability_attacker(self):
         if "sweet-veil" not in self.attacker_abilities:
             return self.status_attacker
@@ -3763,7 +3759,7 @@ class DamageCalculator:
         return self.status_defender
         # Will add the ally part later for doubles.
 
-    # Stance Change: Aegislash changes to Blade Forme when it uses a damaging move and back to Shield Forme when it uses King's Shield. Returns its form name, types and stats.
+    # Stance Change: Blade Forme to attack, Shield Forme on King's Shield.
     # blade_forme = True if it's already in Blade Forme.
     def stance_change_ability_attacker(self, blade_forme=False):
         shield = (self.attacker.name, self.attacker.types, self.attacker.stats)
@@ -3786,7 +3782,7 @@ class DamageCalculator:
             return blade if blade_forme else shield
         return blade
 
-    # Gale Wings: The Pokémon's Flying-type moves get +1 priority when its HP is full. Returns the move's priority.
+    # Gale Wings: its Flying moves get +1 priority when its HP is full.
     def gale_wings_ability_attacker(self, current_hp, max_hp):
         if "gale-wings" not in self.attacker_abilities or self.move_type != "flying" or current_hp < max_hp:
             return self.move_data.priority
@@ -3796,7 +3792,7 @@ class DamageCalculator:
             return self.move_data.priority
         return self.move_data.priority + 1
 
-    # Mega Launcher: Boosts the power of the Pokémon's pulse moves by 50%.
+    # Mega Launcher: 1.5x pulse moves.
     def mega_launcher_ability_attacker(self):
         if "mega-launcher" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -3811,7 +3807,7 @@ class DamageCalculator:
         return self.move_power
         # Will add Heal Pulse healing 3/4 instead of 1/2 later.
 
-    # Grass Pelt: Boosts the Pokémon's Defense by 50% in Grassy Terrain.
+    # Grass Pelt: 1.5x Defense in Grassy Terrain.
     def grass_pelt_ability_attacker(self):
         if "grass-pelt" not in self.attacker_abilities or self.terrain != "grassy-terrain":
             return self.attacker_stats["defense"]
@@ -3821,7 +3817,7 @@ class DamageCalculator:
             return self.defender_stats["defense"]
         return self.defender_stats["defense"] * 1.5
 
-    # Symbiosis: When the Pokémon's ally uses up its item, the Pokémon passes its own item to the ally. Returns the item the ally gets.
+    # Symbiosis: passes its item to an ally that used one up.
     # ally_used_item = True if the ally just used up its item.
     def symbiosis_ability_attacker(self, held_item, ally_used_item=False):
         if "symbiosis" not in self.attacker_abilities or not ally_used_item or not held_item:
@@ -3832,7 +3828,7 @@ class DamageCalculator:
             return None
         return held_item
 
-    # Tough Claws: Boosts the power of the Pokémon's contact moves by 30%.
+    # Tough Claws: 1.3x contact moves.
     def tough_claws_ability_attacker(self):
         if "tough-claws" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -3846,7 +3842,7 @@ class DamageCalculator:
             return self.move_power * 1.3
         return self.move_power
 
-    # Pixilate: The Pokémon's Normal-type moves become Fairy type and do 20% more damage. Returns the move's type and power.
+    # Pixilate: its Normal moves become Fairy type and do 20% more damage.
     def pixilate_ability_attacker(self):
         if "pixilate" not in self.attacker_abilities or self.move_type != "normal" or self.move_name in NORMALIZE_EXCEPTIONS:
             return self.move_type, self.move_power
@@ -3860,7 +3856,7 @@ class DamageCalculator:
             return "fairy", self.move_power
         return "fairy", self.move_power * 1.2
 
-    # Gooey: When the Pokémon is hit by a contact move, the attacker's Speed goes down 1 stage. Returns the attacker's Speed stage change.
+    # Gooey: contact gives the attacker -1 Speed.
     def gooey_ability_attacker(self):
         if "gooey" not in self.attacker_abilities or not self.contact_move():
             return 0
@@ -3870,7 +3866,7 @@ class DamageCalculator:
             return 0
         return -1
 
-    # Aerilate: The Pokémon's Normal-type moves become Flying type and do 20% more damage. Returns the move's type and power.
+    # Aerilate: its Normal moves become Flying type and do 20% more damage.
     def aerilate_ability_attacker(self):
         if "aerilate" not in self.attacker_abilities or self.move_type != "normal" or self.move_name in NORMALIZE_EXCEPTIONS:
             return self.move_type, self.move_power
@@ -3884,7 +3880,7 @@ class DamageCalculator:
             return "flying", self.move_power
         return "flying", self.move_power * 1.2
 
-    # Parental Bond: The Pokémon's damaging moves hit twice. The second hit does 1/4 of the damage. Returns the power of each hit.
+    # Parental Bond: hits twice, the second at 1/4 power.
     def parental_bond_ability_attacker(self):
         if "parental-bond" not in self.attacker_abilities or not self.move_power or self.move_name in PARENTAL_BOND_EXCEPTIONS:
             return (self.move_power,)
@@ -3898,8 +3894,8 @@ class DamageCalculator:
             return (self.move_power,)
         return self.move_power, self.move_power * 0.25
 
-    # Dark Aura: Boosts the power of every Pokémon's Dark-type moves by 33%. With Aura Break out, they do 25% less instead.
-    # Dark Aura affects the whole field, so it's one check instead of attacker/defender versions.
+    # Dark Aura: 1.33x Dark moves for everyone, 0.75x with Aura Break.
+    # Field-wide, so one check.
     def dark_aura_on_field(self):
         return "dark-aura" in self.attacker_abilities or "dark-aura" in self.defender_abilities
     def dark_aura_ability(self):
@@ -3909,8 +3905,8 @@ class DamageCalculator:
             return self.move_power * 0.75
         return self.move_power * 1.33
 
-    # Fairy Aura: Boosts the power of every Pokémon's Fairy-type moves by 33%. With Aura Break out, they do 25% less instead.
-    # Fairy Aura affects the whole field, so it's one check instead of attacker/defender versions.
+    # Fairy Aura: 1.33x Fairy moves for everyone, 0.75x with Aura Break.
+    # Field-wide, so one check.
     def fairy_aura_on_field(self):
         return "fairy-aura" in self.attacker_abilities or "fairy-aura" in self.defender_abilities
     def fairy_aura_ability(self):
@@ -3920,12 +3916,12 @@ class DamageCalculator:
             return self.move_power * 0.75
         return self.move_power * 1.33
 
-    # Aura Break: Reverses Dark Aura and Fairy Aura, so those moves do 25% less damage instead of 33% more.
-    # Aura Break affects the whole field, so it's one check instead of attacker/defender versions.
+    # Aura Break: flips the auras to 0.75x.
+    # Field-wide, so one check.
     def aura_break_on_field(self):
         return "aura-break" in self.attacker_abilities or "aura-break" in self.defender_abilities
 
-    # Primordial Sea: Summons heavy rain when the Pokémon enters battle. It lasts until the Pokémon leaves the field.
+    # Primordial Sea: heavy rain until it leaves.
     def primordial_sea_ability_attacker(self):
         if "primordial-sea" not in self.attacker_abilities:
             return self.weather
@@ -3939,7 +3935,7 @@ class DamageCalculator:
         self.weather_turns = WEATHER_EFFECTS["heavy-rain"]["turns"]
         return self.weather
 
-    # Desolate Land: Summons extreme sunlight when the Pokémon enters battle. It lasts until the Pokémon leaves the field.
+    # Desolate Land: extreme sun until it leaves.
     def desolate_land_ability_attacker(self):
         if "desolate-land" not in self.attacker_abilities:
             return self.weather
@@ -3953,7 +3949,7 @@ class DamageCalculator:
         self.weather_turns = WEATHER_EFFECTS["extreme-sun"]["turns"]
         return self.weather
 
-    # Delta Stream: Summons strong winds when the Pokémon enters battle. It lasts until the Pokémon leaves the field.
+    # Delta Stream: strong winds until it leaves.
     def delta_stream_ability_attacker(self):
         if "delta-stream" not in self.attacker_abilities:
             return self.weather
@@ -3967,7 +3963,7 @@ class DamageCalculator:
         self.weather_turns = WEATHER_EFFECTS["strong-winds"]["turns"]
         return self.weather
 
-    # Stamina: When the Pokémon is hit by a damaging move, its Defense goes up 1 stage. Returns the Defense stage change.
+    # Stamina: when hit by a damaging move, its Defense goes up 1 stage.
     def stamina_ability_attacker(self):
         if "stamina" not in self.attacker_abilities or self.status_move():
             return 0
@@ -3981,7 +3977,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Wimp Out: When a hit drops the Pokémon's HP to 1/2 or less, it switches out. Returns True if it switches out.
+    # Wimp Out: when a hit drops its HP to 1/2 or less, it switches out.
     # damage = the dmg from the hit. current_hp = its HP before the hit.
     def wimp_out_ability_attacker(self, damage, current_hp, max_hp):
         if "wimp-out" not in self.attacker_abilities:
@@ -3994,7 +3990,7 @@ class DamageCalculator:
         hp_after = current_hp - damage
         return 0 < hp_after <= max_hp / 2 and current_hp > max_hp / 2
 
-    # Emergency Exit: Same as Wimp Out. When a hit drops the Pokémon's HP to 1/2 or less, it switches out. Returns True if it switches out.
+    # Emergency Exit: same as Wimp Out, switches out at 1/2 HP or less.
     def emergency_exit_ability_attacker(self, damage, current_hp, max_hp):
         if "emergency-exit" not in self.attacker_abilities:
             return False
@@ -4006,7 +4002,7 @@ class DamageCalculator:
         hp_after = current_hp - damage
         return 0 < hp_after <= max_hp / 2 and current_hp > max_hp / 2
 
-    # Water Compaction: When the Pokémon is hit by a Water-type move, its Defense goes up 2 stages. Returns the Defense stage change.
+    # Water Compaction: Water hits give +2 Def.
     def water_compaction_ability_attacker(self):
         if "water-compaction" not in self.attacker_abilities or self.move_type != "water" or self.status_move():
             return 0
@@ -4016,7 +4012,7 @@ class DamageCalculator:
             return 0
         return 2
 
-    # Merciless: The Pokémon's moves always land a critical hit on a poisoned target. Returns the move's crit stage.
+    # Merciless: its moves always land a critical hit on a poisoned target.
     def merciless_ability_attacker(self):
         crit_stage = 0
         if self.move_data.meta is not None:
@@ -4032,7 +4028,7 @@ class DamageCalculator:
             return 3
         return min(crit_stage, 3)
 
-    # Shields Down: Minior is in Meteor Form above 1/2 HP and changes to Core Form at 1/2 HP or less. Returns its form name, types and stats.
+    # Shields Down: Minior is Meteor Form above 1/2 HP, Core Form below.
     def shields_down_ability_attacker(self, current_hp, max_hp):
         if "shields-down" not in self.attacker_abilities or not self.attacker.name.startswith("minior") or current_hp > max_hp / 2:
             return self.attacker.name, self.attacker.types, self.attacker.stats
@@ -4044,7 +4040,7 @@ class DamageCalculator:
         form = BATTLE_FORMS["minior-core"]
         return "minior-core", form["types"], form["stats"]
 
-    # Shields Down: In Meteor Form, Minior can't get a status. Returns the status that actually sticks.
+    # Shields Down: in Meteor Form, Minior can't get a status.
     def shields_down_status_attacker(self, current_hp, max_hp):
         if "shields-down" not in self.attacker_abilities or not self.attacker.name.startswith("minior") or current_hp <= max_hp / 2:
             return self.status_attacker
@@ -4054,7 +4050,7 @@ class DamageCalculator:
             return self.status_defender
         return None
 
-    # Stakeout: The Pokémon's Attack and Sp. Atk are doubled against a target that just switched in. Returns its Attack and Sp. Atk.
+    # Stakeout: 2x Atk and SpA on a target that just switched in.
     # target_switched_in = True if the target switched in this turn.
     def stakeout_ability_attacker(self, target_switched_in=False):
         attack = self.attacker_stats["attack"]
@@ -4069,7 +4065,7 @@ class DamageCalculator:
             return attack, special_attack
         return attack * 2, special_attack * 2
 
-    # Water Bubble: Fire-type moves do half damage to the Pokémon.
+    # Water Bubble: Fire moves do half damage to the Pokémon.
     def water_bubble_ability_attacker(self):
         if "water-bubble" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4083,7 +4079,7 @@ class DamageCalculator:
             return self.move_power * 0.5
         return self.move_power
 
-    # Water Bubble: The Pokémon's Water-type moves do double damage.
+    # Water Bubble: its Water moves do double damage.
     def water_bubble_power_attacker(self):
         if "water-bubble" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4097,7 +4093,7 @@ class DamageCalculator:
             return self.move_power * 2
         return self.move_power
 
-    # Water Bubble: The Pokémon can't be burned. Returns the status that actually sticks.
+    # Water Bubble: can't be burned.
     def water_bubble_status_attacker(self):
         if "water-bubble" not in self.attacker_abilities:
             return self.status_attacker
@@ -4111,7 +4107,7 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # Steelworker: Boosts the power of the Pokémon's Steel-type moves by 50%.
+    # Steelworker: 1.5x Steel moves.
     def steelworker_ability_attacker(self):
         if "steelworker" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4125,7 +4121,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Berserk: When a hit drops the Pokémon's HP to 1/2 or less, its Sp. Atk goes up 1 stage. Returns the Sp. Atk stage change.
+    # Berserk: +1 SpA when a hit drops it to 1/2 HP or less.
     # damage = the dmg from the hit. current_hp = its HP before the hit.
     def berserk_ability_attacker(self, damage, current_hp, max_hp):
         if "berserk" not in self.attacker_abilities:
@@ -4142,7 +4138,7 @@ class DamageCalculator:
             return 1
         return 0
 
-    # Slush Rush: Doubles the Pokémon's Speed in snow.
+    # Slush Rush: 2x Speed in snow.
     def slush_rush_ability_attacker(self):
         if "slush-rush" not in self.attacker_abilities:
             return self.attacker_stats["speed"]
@@ -4156,7 +4152,7 @@ class DamageCalculator:
             return self.defender_stats["speed"] * 2
         return self.defender_stats["speed"]
 
-    # Long Reach: The Pokémon's moves don't make contact. Returns True if the move makes contact.
+    # Long Reach: its moves don't make contact.
     def long_reach_ability_attacker(self):
         if not self.contact_move():
             return False
@@ -4167,7 +4163,7 @@ class DamageCalculator:
         return "long-reach" not in self.defender_abilities
         # Will have the contact abilities (Rough Skin, Static, etc.) check this later.
 
-    # Liquid Voice: The Pokémon's sound moves become Water type. Returns the move's type.
+    # Liquid Voice: its sound moves become Water type.
     def liquid_voice_ability_attacker(self):
         if "liquid-voice" not in self.attacker_abilities or not self.sound_move():
             return self.move_type
@@ -4177,7 +4173,7 @@ class DamageCalculator:
             return self.move_type
         return "water"
 
-    # Triage: The Pokémon's healing moves get +3 priority. Returns the move's priority.
+    # Triage: its healing moves get +3 priority.
     def triage_ability_attacker(self):
         if "triage" not in self.attacker_abilities or self.move_name not in HEALING_MOVES:
             return self.move_data.priority
@@ -4187,7 +4183,7 @@ class DamageCalculator:
             return self.move_data.priority
         return self.move_data.priority + 3
 
-    # Galvanize: The Pokémon's Normal-type moves become Electric type and do 20% more damage. Returns the move's type and power.
+    # Galvanize: Normal moves become Electric with 1.2x power.
     def galvanize_ability_attacker(self):
         if "galvanize" not in self.attacker_abilities or self.move_type != "normal" or self.move_name in NORMALIZE_EXCEPTIONS:
             return self.move_type, self.move_power
@@ -4201,7 +4197,7 @@ class DamageCalculator:
             return "electric", self.move_power
         return "electric", self.move_power * 1.2
 
-    # Surge Surfer: Doubles the Pokémon's Speed in Electric Terrain.
+    # Surge Surfer: 2x Speed in Electric Terrain.
     def surge_surfer_ability_attacker(self):
         if "surge-surfer" not in self.attacker_abilities or self.terrain != "electric-terrain":
             return self.attacker_stats["speed"]
@@ -4211,7 +4207,7 @@ class DamageCalculator:
             return self.defender_stats["speed"]
         return self.defender_stats["speed"] * 2
 
-    # Schooling: Wishiwashi is in School Form above 1/4 HP and goes back to Solo Form at 1/4 HP or less. Returns its form name, types and stats.
+    # Schooling: School Form above 1/4 HP, Solo Form below.
     def schooling_ability_attacker(self, current_hp, max_hp):
         if "schooling" not in self.attacker_abilities or not self.attacker.name.startswith("wishiwashi") or current_hp <= max_hp / 4:
             return self.attacker.name, self.attacker.types, self.attacker.stats
@@ -4223,7 +4219,7 @@ class DamageCalculator:
         form = BATTLE_FORMS["wishiwashi-school"]
         return "wishiwashi-school", form["types"], form["stats"]
 
-    # Disguise: The first damaging hit Mimikyu takes does no damage. It busts the disguise and Mimikyu loses 1/8 of its max HP instead. Returns the move's power and the HP Mimikyu loses.
+    # Disguise: the first hit does nothing, Mimikyu loses 1/8 HP instead.
     # busted = True if the disguise is already broken.
     def disguise_ability_attacker(self, busted=False):
         if "disguise" not in self.attacker_abilities or not self.attacker.name.startswith("mimikyu") or busted:
@@ -4238,7 +4234,7 @@ class DamageCalculator:
             return self.move_power, 0
         return 0, 0.125
 
-    # Battle Bond: The first time Greninja knocks out a Pokémon, its Attack, Sp. Atk and Speed go up 1 stage. Returns the Attack, Sp. Atk and Speed stage changes.
+    # Battle Bond: +1 Atk, SpA and Speed after its first KO.
     # already_used = True if Battle Bond already went off this battle.
     def battle_bond_ability_attacker(self, knocked_out, already_used=False):
         if "battle-bond" not in self.attacker_abilities or not self.attacker.name.startswith("greninja"):
@@ -4253,7 +4249,7 @@ class DamageCalculator:
             return 0, 0, 0
         return 1, 1, 1
 
-    # Power Construct: When Zygarde's HP is 1/2 or less at the end of a turn, it changes to Complete Forme. Returns its form name, types and stats.
+    # Power Construct: Zygarde goes Complete at 1/2 HP or less.
     def power_construct_ability_attacker(self, current_hp, max_hp):
         if "power-construct" not in self.attacker_abilities or not self.attacker.name.startswith("zygarde") or current_hp > max_hp / 2:
             return self.attacker.name, self.attacker.types, self.attacker.stats
@@ -4265,7 +4261,7 @@ class DamageCalculator:
         form = BATTLE_FORMS["zygarde-complete"]
         return "zygarde-complete", form["types"], form["stats"]
 
-    # Corrosion: The Pokémon can poison Steel and Poison types. Returns True if the target still can't be poisoned.
+    # Corrosion: can poison Steel and Poison types.
     def corrosion_ability_attacker(self, incoming_status):
         if "corrosion" not in self.attacker_abilities or incoming_status not in ("poison", "badly-poison"):
             return self.status_immune_defender(incoming_status)
@@ -4281,14 +4277,14 @@ class DamageCalculator:
                 return True
         return self.field_blocks_status_attacker(incoming_status)
 
-    # Comatose: The Pokémon is always drowsy, so moves like Hex and Wake-Up Slap treat it as asleep. Returns True if it counts as asleep.
+    # Comatose: counts as asleep for Hex and Wake-Up Slap.
     # Comatose's status immunity is in STATUS_IMMUNITY_ABILITIES.
     def comatose_ability_attacker(self):
         return "comatose" in self.attacker_abilities
     def comatose_ability_defender(self):
         return "comatose" in self.defender_abilities
 
-    # Queenly Majesty: Opposing Pokémon can't use priority moves on the Pokémon. Returns True if the move is blocked.
+    # Queenly Majesty: opposing Pokémon can't use priority moves on the Pokémon.
     # priority = the move's priority after abilities like Prankster.
     def queenly_majesty_ability_attacker(self, priority=None):
         if "queenly-majesty" not in self.attacker_abilities:
@@ -4307,7 +4303,7 @@ class DamageCalculator:
             return False
         return not self.status_move() or self.move_name in TARGETED_STATUS_MOVES
 
-    # Innards Out: When the Pokémon is knocked out, the attacker takes dmg equal to the HP the Pokémon had left. Returns that dmg.
+    # Innards Out: when KO'd, the attacker takes the HP it had left.
     # damage = the dmg from the hit. current_hp = its HP before the hit.
     def innards_out_ability_attacker(self, damage, current_hp):
         if "innards-out" not in self.attacker_abilities or damage < current_hp:
@@ -4322,7 +4318,7 @@ class DamageCalculator:
             return 0
         return current_hp
 
-    # Dancer: When another Pokémon uses a dance move, the Pokémon copies it right after. Returns True if it copies the move.
+    # Dancer: when another Pokémon uses a dance move, the Pokémon copies it right after.
     def dancer_ability_attacker(self):
         if "dancer" not in self.attacker_abilities:
             return False
@@ -4332,7 +4328,7 @@ class DamageCalculator:
             return False
         return self.move_name in DANCE_MOVES
 
-    # Battery: Boosts the power of its allies' special moves by 30%. ally_abilities = the abilities of the attacker's ally.
+    # Battery: 1.3x for the ally's special moves.
     def battery_ability_attacker(self, ally_abilities=None):
         if not ally_abilities or "battery" not in ally_abilities or not self.move_power:
             return self.move_power
@@ -4346,7 +4342,7 @@ class DamageCalculator:
             return self.move_power * 1.3
         return self.move_power
 
-    # Fluffy: Contact moves do half damage to the Pokémon, but Fire-type moves do double.
+    # Fluffy: Contact moves do half damage to the Pokémon, but Fire moves do double.
     def fluffy_ability_attacker(self):
         if "fluffy" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4366,7 +4362,7 @@ class DamageCalculator:
             power *= 0.5
         return power
 
-    # Dazzling: Same as Queenly Majesty. Opposing Pokémon can't use priority moves on the Pokémon. Returns True if the move is blocked.
+    # Dazzling: same as Queenly Majesty, blocks priority moves.
     def dazzling_ability_attacker(self, priority=None):
         if "dazzling" not in self.attacker_abilities:
             return False
@@ -4384,7 +4380,7 @@ class DamageCalculator:
             return False
         return not self.status_move() or self.move_name in TARGETED_STATUS_MOVES
 
-    # Soul-Heart: Every time another Pokémon faints, the Pokémon's Sp. Atk goes up 1 stage. Returns the Sp. Atk stage change.
+    # Soul-Heart: +1 SpA whenever anything faints.
     # fainted_count = how many other Pokémon just fainted.
     def soul_heart_ability_attacker(self, fainted_count=0):
         if "soul-heart" not in self.attacker_abilities:
@@ -4395,7 +4391,7 @@ class DamageCalculator:
             return 0
         return fainted_count
 
-    # Tangling Hair: Same as Gooey. When the Pokémon is hit by a contact move, the attacker's Speed goes down 1 stage. Returns the attacker's Speed stage change.
+    # Tangling Hair: same as Gooey.
     def tangling_hair_ability_attacker(self):
         if "tangling-hair" not in self.attacker_abilities or not self.contact_move():
             return 0
@@ -4405,7 +4401,7 @@ class DamageCalculator:
             return 0
         return -1
 
-    # Receiver: When the Pokémon's ally faints, it copies the ally's ability. Returns the Pokémon's abilities after.
+    # Receiver: when its ally faints, it copies the ally's ability.
     # fainted_ally_abilities = the abilities of the ally that fainted.
     def receiver_ability_attacker(self, fainted_ally_abilities=None):
         if "receiver" not in self.attacker_abilities or not fainted_ally_abilities:
@@ -4422,7 +4418,7 @@ class DamageCalculator:
             return self.defender_abilities
         return copied
 
-    # Power of Alchemy: Same as Receiver. When the Pokémon's ally faints, it copies the ally's ability. Returns the Pokémon's abilities after.
+    # Power of Alchemy: same as Receiver.
     def power_of_alchemy_ability_attacker(self, fainted_ally_abilities=None):
         if "power-of-alchemy" not in self.attacker_abilities or not fainted_ally_abilities:
             return self.attacker_abilities
@@ -4438,7 +4434,7 @@ class DamageCalculator:
             return self.defender_abilities
         return copied
 
-    # Beast Boost: When the Pokémon knocks out another Pokémon with a move, its highest stat goes up 1 stage. Returns the stat that goes up.
+    # Beast Boost: +1 to its highest stat after a KO.
     def beast_boost_ability_attacker(self, knocked_out):
         if "beast-boost" not in self.attacker_abilities or not knocked_out:
             return None
@@ -4450,7 +4446,7 @@ class DamageCalculator:
         stats = ["attack", "defense", "special-attack", "special-defense", "speed"]
         return max(stats, key=lambda stat: self.defender_stats[stat])
 
-    # RKS System: Silvally's type changes to match the Memory it's holding. Returns the Pokémon's types.
+    # RKS System: Silvally's type changes to match the Memory it's holding.
     def rks_system_ability_attacker(self, held_item):
         if "rks-system" not in self.attacker_abilities:
             return self.attacker.types
@@ -4460,7 +4456,7 @@ class DamageCalculator:
             return self.defender.types
         return [MEMORY_TYPES.get(held_item, "normal")]
 
-    # Electric Surge: Sets Electric Terrain for 5 turns when the Pokémon enters battle. Returns the terrain.
+    # Electric Surge: sets Electric Terrain for 5 turns on switch-in.
     def electric_surge_ability_attacker(self):
         if "electric-surge" not in self.attacker_abilities or self.terrain == "electric-terrain":
             return self.terrain
@@ -4474,7 +4470,7 @@ class DamageCalculator:
         self.terrain_turns = TERRAIN_EFFECTS["electric-terrain"]["turns"]
         return self.terrain
 
-    # Psychic Surge: Sets Psychic Terrain for 5 turns when the Pokémon enters battle. Returns the terrain.
+    # Psychic Surge: sets Psychic Terrain for 5 turns on switch-in.
     def psychic_surge_ability_attacker(self):
         if "psychic-surge" not in self.attacker_abilities or self.terrain == "psychic-terrain":
             return self.terrain
@@ -4488,7 +4484,7 @@ class DamageCalculator:
         self.terrain_turns = TERRAIN_EFFECTS["psychic-terrain"]["turns"]
         return self.terrain
 
-    # Misty Surge: Sets Misty Terrain for 5 turns when the Pokémon enters battle. Returns the terrain.
+    # Misty Surge: sets Misty Terrain for 5 turns on switch-in.
     def misty_surge_ability_attacker(self):
         if "misty-surge" not in self.attacker_abilities or self.terrain == "misty-terrain":
             return self.terrain
@@ -4502,7 +4498,7 @@ class DamageCalculator:
         self.terrain_turns = TERRAIN_EFFECTS["misty-terrain"]["turns"]
         return self.terrain
 
-    # Grassy Surge: Sets Grassy Terrain for 5 turns when the Pokémon enters battle. Returns the terrain.
+    # Grassy Surge: sets Grassy Terrain for 5 turns on switch-in.
     def grassy_surge_ability_attacker(self):
         if "grassy-surge" not in self.attacker_abilities or self.terrain == "grassy-terrain":
             return self.terrain
@@ -4516,8 +4512,8 @@ class DamageCalculator:
         self.terrain_turns = TERRAIN_EFFECTS["grassy-terrain"]["turns"]
         return self.terrain
 
-    # Full Metal Body: Same as Clear Body, but Mold Breaker can't ignore it. Other Pokémon's moves and abilities can't lower this Pokémon's stats.
-    # stage_change = how many stages the stat is changing. Returns the stage change that actually happens.
+    # Full Metal Body: Clear Body that Mold Breaker can't skip.
+    # stage_change = how many stages the stat is changing.
     def full_metal_body_ability_attacker(self, stage_change, from_opponent=True):
         if "full-metal-body" not in self.attacker_abilities:
             return stage_change
@@ -4531,7 +4527,7 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Shadow Shield: Same as Multiscale, but Mold Breaker can't ignore it. Halves the damage the Pokémon takes when its HP is full.
+    # Shadow Shield: Multiscale that Mold Breaker can't skip.
     def shadow_shield_ability_attacker(self, current_hp, max_hp):
         if "shadow-shield" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4545,7 +4541,7 @@ class DamageCalculator:
             return self.move_power * 0.5
         return self.move_power
 
-    # Prism Armor: Same as Filter, but Mold Breaker can't ignore it. Reduces the damage taken from super-effective moves to 75%.
+    # Prism Armor: Filter that Mold Breaker can't skip.
     def prism_armor_ability_attacker(self):
         if "prism-armor" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4559,7 +4555,7 @@ class DamageCalculator:
             return self.move_power * 0.75
         return self.move_power
 
-    # Neuroforce: The Pokémon's super-effective moves do 25% more damage.
+    # Neuroforce: its super-effective moves do 25% more damage.
     def neuroforce_ability_attacker(self):
         if "neuroforce" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4573,7 +4569,7 @@ class DamageCalculator:
             return self.move_power * 1.25
         return self.move_power
 
-    # Intrepid Sword: The first time the Pokémon enters battle, its Attack goes up 1 stage. Returns the Attack stage change.
+    # Intrepid Sword: +1 Atk on its first switch-in.
     # already_used = True if it already went off this battle.
     def intrepid_sword_ability_attacker(self, already_used=False):
         if "intrepid-sword" not in self.attacker_abilities or already_used:
@@ -4584,7 +4580,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Dauntless Shield: The first time the Pokémon enters battle, its Defense goes up 1 stage. Returns the Defense stage change.
+    # Dauntless Shield: +1 Def on its first switch-in.
     # already_used = True if it already went off this battle.
     def dauntless_shield_ability_attacker(self, already_used=False):
         if "dauntless-shield" not in self.attacker_abilities or already_used:
@@ -4595,7 +4591,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Libero: Same as Protean. The Pokémon's type changes to the type of the move it's about to use. It only works once each time it enters battle. Returns its types.
+    # Libero: same as Protean.
     # already_used = True if Libero already changed its type since it came in.
     def libero_ability_attacker(self, already_used=False):
         if "libero" not in self.attacker_abilities or already_used:
@@ -4606,14 +4602,14 @@ class DamageCalculator:
             return self.defender.types
         return [self.move_type]
 
-    # Ball Fetch: If the Pokémon isn't holding an item, it picks up the first Poké Ball that fails to catch a wild Pokémon.
-    # This ability currently has no effect on the dmg calc and will be implemented at a later date.
+    # Ball Fetch: grabs the first failed Poké Ball if it has no item.
+    # Doesn't affect damage yet.
     # def ball_fetch_ability_attacker(self):
     #     return "ball-fetch" in self.attacker_abilities
     # def ball_fetch_ability_defender(self):
     #     return "ball-fetch" in self.defender_abilities
 
-    # Cotton Down: When the Pokémon is hit by a damaging move, every other Pokémon's Speed goes down 1 stage. Returns the attacker's Speed stage change.
+    # Cotton Down: getting hit lowers everyone else's Speed by 1.
     def cotton_down_ability_attacker(self):
         if "cotton-down" not in self.attacker_abilities or self.status_move():
             return 0
@@ -4627,13 +4623,13 @@ class DamageCalculator:
             return 0
         return -1
 
-    # Propeller Tail: The Pokémon's moves can't be pulled to another target by moves and abilities like Follow Me and Storm Drain. Returns True if the move can't be redirected.
+    # Propeller Tail: its moves can't be redirected.
     def propeller_tail_ability_attacker(self):
         return "propeller-tail" in self.attacker_abilities
     def propeller_tail_ability_defender(self):
         return "propeller-tail" in self.defender_abilities
 
-    # Mirror Armor: When another Pokémon tries to lower the Pokémon's stats, the drop bounces back to that Pokémon instead. Returns the stage change it takes and the stage change bounced back.
+    # Mirror Armor: bounces stat drops back.
     def mirror_armor_ability_attacker(self, stage_change, from_opponent=True):
         if "mirror-armor" not in self.attacker_abilities or stage_change >= 0 or not from_opponent:
             return stage_change, 0
@@ -4643,7 +4639,7 @@ class DamageCalculator:
             return stage_change, 0
         return 0, stage_change
 
-    # Gulp Missile: When Cramorant uses Surf or Dive, it catches prey. Above 1/2 HP it's Gulping, at 1/2 HP or less it's Gorging. Returns its form name.
+    # Gulp Missile: Surf or Dive catches prey, Gulping above 1/2 HP, Gorging below.
     def gulp_missile_form_attacker(self, current_hp, max_hp):
         if "gulp-missile" not in self.attacker_abilities or not self.attacker.name.startswith("cramorant"):
             return self.attacker.name
@@ -4661,8 +4657,8 @@ class DamageCalculator:
             return "cramorant-gorging"
         return "cramorant-gulping"
 
-    # Gulp Missile: When Cramorant is hit while it has prey, it spits it at the attacker. The attacker loses 1/4 of its max HP. Gulping also lowers its Defense 1 stage and Gorging paralyzes it.
-    # form = Cramorant's current form. Returns the HP the attacker loses, its Defense stage change and its status.
+    # Gulp Missile: getting hit with prey spits it out for 1/4 HP. Gulping also gives -1 Def, Gorging paralyzes.
+    # form = Cramorant's current form.
     def gulp_missile_ability_attacker(self, form):
         if "gulp-missile" not in self.attacker_abilities or form not in ("cramorant-gulping", "cramorant-gorging"):
             return 0, 0, self.status_defender
@@ -4686,13 +4682,13 @@ class DamageCalculator:
             return damage, 0, self.status_attacker
         return damage, 0, "paralysis"
 
-    # Stalwart: Same as Propeller Tail. The Pokémon's moves can't be pulled to another target. Returns True if the move can't be redirected.
+    # Stalwart: same as Propeller Tail.
     def stalwart_ability_attacker(self):
         return "stalwart" in self.attacker_abilities
     def stalwart_ability_defender(self):
         return "stalwart" in self.defender_abilities
 
-    # Steam Engine: When the Pokémon is hit by a Fire or Water-type move, its Speed goes up 6 stages. Returns the Speed stage change.
+    # Steam Engine: Fire or Water hits give +6 Speed.
     def steam_engine_ability_attacker(self):
         if "steam-engine" not in self.attacker_abilities or self.move_type not in ("fire", "water") or self.status_move():
             return 0
@@ -4702,7 +4698,7 @@ class DamageCalculator:
             return 0
         return 6
 
-    # Punk Rock: Sound moves do half damage to the Pokémon.
+    # Punk Rock: sound moves do half damage to the Pokémon.
     def punk_rock_ability_attacker(self):
         if "punk-rock" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4716,7 +4712,7 @@ class DamageCalculator:
             return self.move_power * 0.5
         return self.move_power
 
-    # Punk Rock: Boosts the power of the Pokémon's sound moves by 30%.
+    # Punk Rock: 1.3x sound moves.
     def punk_rock_power_attacker(self):
         if "punk-rock" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4730,7 +4726,7 @@ class DamageCalculator:
             return self.move_power * 1.3
         return self.move_power
 
-    # Sand Spit: When the Pokémon is hit by a damaging move, it summons a sandstorm for 5 turns. Returns the weather.
+    # Sand Spit: getting hit starts a sandstorm.
     def sand_spit_ability_attacker(self):
         if "sand-spit" not in self.attacker_abilities or self.status_move() or self.type_effectiveness_attacker() == 0:
             return self.weather
@@ -4748,7 +4744,7 @@ class DamageCalculator:
         self.weather_turns = WEATHER_EFFECTS["sandstorm"]["turns"]
         return self.weather
 
-    # Ice Scales: Special moves do half damage to the Pokémon.
+    # Ice Scales: special moves do half damage to the Pokémon.
     def ice_scales_ability_attacker(self):
         if "ice-scales" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4762,7 +4758,7 @@ class DamageCalculator:
             return self.move_power * 0.5
         return self.move_power
 
-    # Ripen: Doubles the effect of Berries the Pokémon eats. berry_effect = how much the Berry heals or how many stages it raises. Returns the effect after Ripen.
+    # Ripen: doubles Berry effects.
     def ripen_ability_attacker(self, berry_effect):
         if "ripen" not in self.attacker_abilities:
             return berry_effect
@@ -4773,7 +4769,7 @@ class DamageCalculator:
         return berry_effect * 2
         # Resist Berries check for Ripen in resist_berry_item.
 
-    # Ice Face: The first physical hit Eiscue takes does no damage and breaks its ice face. Returns the move's power.
+    # Ice Face: the first physical hit Eiscue takes does no damage and breaks its ice face.
     # busted = True if the ice face is already broken.
     def ice_face_ability_attacker(self, busted=False):
         if "ice-face" not in self.attacker_abilities or not self.attacker.name.startswith("eiscue") or busted:
@@ -4788,7 +4784,7 @@ class DamageCalculator:
             return self.move_power
         return 0
 
-    # Ice Face: With its ice face broken, Eiscue is in Noice Face until snow brings it back. Returns its form name, types and stats.
+    # Ice Face: Eiscue stays Noice until snow brings the face back.
     def ice_face_form_attacker(self, busted=False):
         if "ice-face" not in self.attacker_abilities or not self.attacker.name.startswith("eiscue") or not busted:
             return self.attacker.name, self.attacker.types, self.attacker.stats
@@ -4804,7 +4800,7 @@ class DamageCalculator:
         form = BATTLE_FORMS["eiscue-noice"]
         return "eiscue-noice", form["types"], form["stats"]
 
-    # Power Spot: Boosts the power of its allies' moves by 30%. ally_abilities = the abilities of the attacker's ally.
+    # Power Spot: 1.3x for the ally's moves.
     def power_spot_ability_attacker(self, ally_abilities=None):
         if not ally_abilities or "power-spot" not in ally_abilities or not self.move_power:
             return self.move_power
@@ -4814,7 +4810,7 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 1.3
 
-    # Mimicry: The Pokémon's type changes to match the terrain. Returns its types.
+    # Mimicry: its type changes to match the terrain.
     def mimicry_ability_attacker(self):
         if "mimicry" not in self.attacker_abilities or self.terrain not in MIMICRY_TYPES:
             return self.attacker.types
@@ -4824,7 +4820,7 @@ class DamageCalculator:
             return self.defender.types
         return [MIMICRY_TYPES[self.terrain]]
 
-    # Screen Cleaner: When the Pokémon enters battle, it removes Reflect, Light Screen and Aurora Veil from both sides. Returns True if a screen is still up.
+    # Screen Cleaner: removes all screens on switch-in.
     def screen_cleaner_ability_attacker(self, screen_active=False):
         if "screen-cleaner" not in self.attacker_abilities:
             return screen_active
@@ -4834,7 +4830,7 @@ class DamageCalculator:
             return screen_active
         return False
 
-    # Steely Spirit: Boosts the power of Steel-type moves used by the Pokémon and its allies by 50%. ally_abilities = the abilities of the attacker's ally.
+    # Steely Spirit: 1.5x Steel moves for it and its ally.
     def steely_spirit_ability_attacker(self, ally_abilities=None):
         if not self.move_power or self.move_type != "steel":
             return self.move_power
@@ -4854,7 +4850,7 @@ class DamageCalculator:
             power *= 1.5
         return power
 
-    # Perish Body: When the Pokémon is hit by a contact move, it and the attacker will both faint in 3 turns, like Perish Song. Returns True if Perish Body goes off.
+    # Perish Body: contact makes both faint in 3 turns.
     # already_perishing = True if the attacker already has a Perish Song count.
     def perish_body_ability_attacker(self, already_perishing=False):
         if "perish-body" not in self.attacker_abilities or not self.contact_move() or already_perishing:
@@ -4865,7 +4861,7 @@ class DamageCalculator:
             return False
         return True
 
-    # Wandering Spirit: When the Pokémon is hit by a contact move, it swaps abilities with the attacker. Returns its abilities and the attacker's abilities after.
+    # Wandering Spirit: contact swaps abilities.
     def wandering_spirit_ability_attacker(self):
         if "wandering-spirit" not in self.attacker_abilities or not self.contact_move() or self.type_effectiveness_attacker() == 0 or self.ability_shield_item_defender():
             return self.attacker_abilities, self.defender_abilities
@@ -4881,7 +4877,7 @@ class DamageCalculator:
                 return self.defender_abilities, self.attacker_abilities
         return self.attacker_abilities, self.defender_abilities
 
-    # Gorilla Tactics: Boosts the Pokémon's Attack by 50%, but it can only use the first move it picks.
+    # Gorilla Tactics: 1.5x Atk but locked into one move.
     def gorilla_tactics_ability_attacker(self):
         if "gorilla-tactics" not in self.attacker_abilities:
             return self.attacker_stats["attack"]
@@ -4892,7 +4888,7 @@ class DamageCalculator:
         return self.defender_stats["attack"] * 1.5
         # The move lock is in choice_lock_item.
 
-    # Neutralizing Gas: While the Pokémon is out, the other Pokémon's abilities don't work. Returns the other Pokémon's abilities that still work.
+    # Neutralizing Gas: other abilities stop working.
     def neutralizing_gas_ability_attacker(self):
         if "neutralizing-gas" not in self.attacker_abilities or self.ability_shield_item_defender():
             return self.defender_abilities
@@ -4902,7 +4898,7 @@ class DamageCalculator:
             return self.attacker_abilities
         return [ability for ability in self.attacker_abilities if ability in CANT_SUPPRESS_ABILITIES or ability == "neutralizing-gas"]
 
-    # Pastel Veil: The Pokémon and its allies can't be poisoned. Returns the status that actually sticks.
+    # Pastel Veil: and its allies can't be poisoned.
     def pastel_veil_ability_attacker(self):
         if "pastel-veil" not in self.attacker_abilities:
             return self.status_attacker
@@ -4917,7 +4913,7 @@ class DamageCalculator:
         return self.status_defender
         # Will add the ally part later for doubles.
 
-    # Hunger Switch: At the end of each turn, Morpeko switches between Full Belly Mode and Hangry Mode. Returns its form after the turn.
+    # Hunger Switch: Morpeko flips modes each turn.
     # hangry = True if it's in Hangry Mode right now.
     def hunger_switch_ability_attacker(self, hangry=False):
         if "hunger-switch" not in self.attacker_abilities or not self.attacker.name.startswith("morpeko"):
@@ -4932,7 +4928,7 @@ class DamageCalculator:
             return "morpeko-full-belly"
         return "morpeko-hangry"
 
-    # Hunger Switch: Aura Wheel is Electric type in Full Belly Mode and Dark type in Hangry Mode. Returns the move's type.
+    # Aura Wheel is Electric in Full Belly Mode and Dark in Hangry Mode.
     def hunger_switch_move_type_attacker(self, hangry=False):
         if self.move_name != "aura-wheel" or not self.attacker.name.startswith("morpeko"):
             return self.move_type
@@ -4946,7 +4942,7 @@ class DamageCalculator:
             return "dark"
         return "electric"
 
-    # Quick Draw: The Pokémon's damaging moves have a 30% chance to go first among moves with the same priority. Returns the move's priority.
+    # Quick Draw: 30% chance to move first in its priority bracket.
     def quick_draw_ability_attacker(self):
         if "quick-draw" not in self.attacker_abilities or self.status_move():
             return self.move_data.priority
@@ -4960,7 +4956,7 @@ class DamageCalculator:
             return self.move_data.priority + 0.1
         return self.move_data.priority
 
-    # Unseen Fist: The Pokémon's contact moves hit through Protect and moves like it. Returns True if the move goes through Protect.
+    # Unseen Fist: its contact moves hit through Protect and moves like it.
     def unseen_fist_ability_attacker(self):
         if "unseen-fist" not in self.attacker_abilities:
             return False
@@ -4970,7 +4966,7 @@ class DamageCalculator:
             return False
         return self.contact_move()
 
-    # Curious Medicine: When the Pokémon enters battle, its allies' stat changes are reset. Returns the ally's stat stages after.
+    # Curious Medicine: resets its allies' stat changes on switch-in.
     # ally_stat_stages = the ally's current stat stages.
     def curious_medicine_ability_attacker(self, ally_stat_stages=None):
         if "curious-medicine" not in self.attacker_abilities:
@@ -4981,7 +4977,7 @@ class DamageCalculator:
             return ally_stat_stages
         return {}
 
-    # Transistor: Boosts the power of the Pokémon's Electric-type moves by 30%.
+    # Transistor: 1.3x Electric moves.
     def transistor_ability_attacker(self):
         if "transistor" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -4995,7 +4991,7 @@ class DamageCalculator:
             return self.move_power * 1.3
         return self.move_power
 
-    # Dragon's Maw: Boosts the power of the Pokémon's Dragon-type moves by 50%.
+    # Dragon's Maw: 1.5x Dragon moves.
     def dragons_maw_ability_attacker(self):
         if "dragons-maw" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -5009,7 +5005,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Chilling Neigh: When the Pokémon knocks out another Pokémon with a move, its Attack goes up 1 stage. Returns the Attack stage change.
+    # Chilling Neigh: +1 Atk after a KO.
     def chilling_neigh_ability_attacker(self, knocked_out):
         if "chilling-neigh" not in self.attacker_abilities or not knocked_out:
             return 0
@@ -5019,7 +5015,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Grim Neigh: When the Pokémon knocks out another Pokémon with a move, its Sp. Atk goes up 1 stage. Returns the Sp. Atk stage change.
+    # Grim Neigh: +1 SpA after a KO.
     def grim_neigh_ability_attacker(self, knocked_out):
         if "grim-neigh" not in self.attacker_abilities or not knocked_out:
             return 0
@@ -5029,7 +5025,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # As One (Glastrier): Unnerve and Chilling Neigh together. When the Pokémon knocks out another Pokémon with a move, its Attack goes up 1 stage. Returns the Attack stage change.
+    # As One (Glastrier): Unnerve plus Chilling Neigh.
     def as_one_glastrier_ability_attacker(self, knocked_out):
         if "as-one-glastrier" not in self.attacker_abilities or not knocked_out:
             return 0
@@ -5039,7 +5035,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # As One (Glastrier): The opposing Pokémon can't eat Berries. Returns the opposing Pokémon's item that still works.
+    # As One (Glastrier): the opposing Pokémon can't eat Berries.
     def as_one_glastrier_unnerve_attacker(self, opponent_item):
         if "as-one-glastrier" not in self.attacker_abilities or not opponent_item or not opponent_item.endswith("-berry"):
             return opponent_item
@@ -5049,7 +5045,7 @@ class DamageCalculator:
             return opponent_item
         return None
 
-    # As One (Spectrier): Unnerve and Grim Neigh together. When the Pokémon knocks out another Pokémon with a move, its Sp. Atk goes up 1 stage. Returns the Sp. Atk stage change.
+    # As One (Spectrier): Unnerve plus Grim Neigh.
     def as_one_spectrier_ability_attacker(self, knocked_out):
         if "as-one-spectrier" not in self.attacker_abilities or not knocked_out:
             return 0
@@ -5059,7 +5055,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # As One (Spectrier): The opposing Pokémon can't eat Berries. Returns the opposing Pokémon's item that still works.
+    # As One (Spectrier): the opposing Pokémon can't eat Berries.
     def as_one_spectrier_unnerve_attacker(self, opponent_item):
         if "as-one-spectrier" not in self.attacker_abilities or not opponent_item or not opponent_item.endswith("-berry"):
             return opponent_item
@@ -5069,7 +5065,7 @@ class DamageCalculator:
             return opponent_item
         return None
 
-    # Lingering Aroma: Same as Mummy. When the Pokémon is hit by a contact move, the attacker's ability becomes Lingering Aroma. Returns the attacker's abilities after.
+    # Lingering Aroma: same as Mummy.
     def lingering_aroma_ability_attacker(self):
         if "lingering-aroma" not in self.attacker_abilities or not self.contact_move() or self.ability_shield_item_defender():
             return self.defender_abilities
@@ -5085,7 +5081,7 @@ class DamageCalculator:
                 return self.attacker_abilities
         return ["lingering-aroma"]
 
-    # Seed Sower: When the Pokémon is hit by a damaging move, it sets Grassy Terrain for 5 turns. Returns the terrain.
+    # Seed Sower: getting hit sets Grassy Terrain.
     def seed_sower_ability_attacker(self):
         if "seed-sower" not in self.attacker_abilities or self.status_move() or self.type_effectiveness_attacker() == 0:
             return self.terrain
@@ -5103,7 +5099,7 @@ class DamageCalculator:
         self.terrain_turns = TERRAIN_EFFECTS["grassy-terrain"]["turns"]
         return self.terrain
 
-    # Thermal Exchange: When the Pokémon is hit by a Fire-type move, its Attack goes up 1 stage. Returns the Attack stage change.
+    # Thermal Exchange: Fire hits give +1 Atk.
     def thermal_exchange_ability_attacker(self):
         if "thermal-exchange" not in self.attacker_abilities or self.move_type != "fire" or self.status_move():
             return 0
@@ -5113,7 +5109,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Thermal Exchange: The Pokémon can't be burned. Returns the status that actually sticks.
+    # Thermal Exchange: can't be burned.
     def thermal_exchange_status_attacker(self):
         if "thermal-exchange" not in self.attacker_abilities:
             return self.status_attacker
@@ -5127,7 +5123,7 @@ class DamageCalculator:
             return None
         return self.status_defender
 
-    # Anger Shell: When a hit drops the Pokémon's HP to 1/2 or less, its Attack, Sp. Atk and Speed go up 1 stage, but its Defense and Sp. Def go down 1 stage. Returns the stage changes.
+    # Anger Shell: at 1/2 HP, +1 Atk, SpA and Speed, -1 Def and SpD.
     # damage = the dmg from the hit. current_hp = its HP before the hit.
     def anger_shell_ability_attacker(self, damage, current_hp, max_hp):
         if "anger-shell" not in self.attacker_abilities:
@@ -5144,7 +5140,7 @@ class DamageCalculator:
             return {"attack": 1, "special-attack": 1, "speed": 1, "defense": -1, "special-defense": -1}
         return {}
 
-    # Purifying Salt: Ghost-type moves do half damage to the Pokémon.
+    # Purifying Salt: Ghost moves do half damage to the Pokémon.
     # Purifying Salt's status immunity is in STATUS_IMMUNITY_ABILITIES.
     def purifying_salt_ability_attacker(self):
         if "purifying-salt" not in self.attacker_abilities or not self.move_power:
@@ -5159,7 +5155,7 @@ class DamageCalculator:
             return self.move_power * 0.5
         return self.move_power
 
-    # Well-Baked Body: Fire moves don't affect the Pokémon. Instead they raise its Defense by 2 stages.
+    # Well-Baked Body: Fire moves give +2 Def instead.
     def well_baked_body_ability_attacker(self):
         if "well-baked-body" not in self.attacker_abilities or self.move_type != "fire":
             return self.move_power, 0
@@ -5169,7 +5165,7 @@ class DamageCalculator:
             return self.move_power, 0
         return 0, 2
 
-    # Wind Rider: Wind moves don't affect the Pokémon. Instead they raise its Attack by 1 stage.
+    # Wind Rider: wind moves give +1 Atk instead.
     def wind_rider_ability_attacker(self):
         if "wind-rider" not in self.attacker_abilities or not self.wind_move():
             return self.move_power, 0
@@ -5180,7 +5176,7 @@ class DamageCalculator:
         return 0, 1
         # Will add the Attack boost from Tailwind later once Tailwind is in.
 
-    # Guard Dog: The Pokémon can't be forced out by Roar, Whirlwind, Dragon Tail or Circle Throw. Returns True if the move forces this Pokémon out.
+    # Guard Dog: can't be forced out.
     # Guard Dog's Intimidate boost is in intimidate_ability.
     def guard_dog_ability_attacker(self):
         if not self.force_switch_move():
@@ -5191,7 +5187,7 @@ class DamageCalculator:
             return False
         return "guard-dog" not in self.defender_abilities
 
-    # Rocky Payload: Boosts the power of the Pokémon's Rock-type moves by 50%.
+    # Rocky Payload: 1.5x Rock moves.
     def rocky_payload_ability_attacker(self):
         if "rocky-payload" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -5205,7 +5201,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Wind Power: When the Pokémon is hit by a wind move, it becomes charged. Returns True if it becomes charged.
+    # Wind Power: when hit by a wind move, it becomes charged.
     def wind_power_ability_attacker(self):
         if "wind-power" not in self.attacker_abilities or not self.wind_move() or self.status_move():
             return False
@@ -5216,7 +5212,7 @@ class DamageCalculator:
         return True
         # Will add getting charged from Tailwind later once Tailwind is in.
 
-    # Charge: Once the Pokémon is charged (from Wind Power, Electromorphosis or the move Charge), its next Electric-type move does double damage.
+    # Charge: the next Electric move does double once charged.
     # charged = True if the Pokémon is charged.
     def charge_move_power_attacker(self, charged=False):
         if not charged or not self.move_power or self.move_type != "electric":
@@ -5227,7 +5223,7 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 2
 
-    # Zero to Hero: When Palafin switches out, it changes to Hero Form and stays that way for the rest of the battle. Returns its form name, types and stats.
+    # Zero to Hero: Palafin goes Hero Form after switching out.
     # switched_out_before = True if it already switched out once this battle.
     def zero_to_hero_ability_attacker(self, switched_out_before=False):
         if "zero-to-hero" not in self.attacker_abilities or not self.attacker.name.startswith("palafin") or not switched_out_before:
@@ -5240,8 +5236,8 @@ class DamageCalculator:
         form = BATTLE_FORMS["palafin-hero"]
         return "palafin-hero", form["types"], form["stats"]
 
-    # Commander: In a double battle, Tatsugiri jumps into its ally Dondozo's mouth and Dondozo's stats all go up 2 stages. Returns Dondozo's stage changes.
-    # ally_name = the name of the Pokémon's ally.
+    # Commander: Tatsugiri hides in Dondozo, who gets +2 to every stat.
+    # ally_name = the name of its ally.
     def commander_ability_attacker(self, ally_name=None):
         if "commander" not in self.attacker_abilities or not self.attacker.name.startswith("tatsugiri"):
             return {}
@@ -5255,7 +5251,7 @@ class DamageCalculator:
             return {}
         return {"attack": 2, "defense": 2, "special-attack": 2, "special-defense": 2, "speed": 2}
 
-    # Electromorphosis: When the Pokémon is hit by a damaging move, it becomes charged. Returns True if it becomes charged.
+    # Electromorphosis: when hit by a damaging move, it becomes charged.
     def electromorphosis_ability_attacker(self):
         if "electromorphosis" not in self.attacker_abilities or self.status_move():
             return False
@@ -5265,7 +5261,7 @@ class DamageCalculator:
             return False
         return self.type_effectiveness_defender() > 0
 
-    # Protosynthesis: In harsh sunlight or with Booster Energy, the Pokémon's highest stat goes up 30% (50% if it's Speed). Returns the stat that goes up and how much.
+    # Protosynthesis: sun or Booster Energy boosts its highest stat 1.3x (1.5x Speed).
     # booster_energy = True if it used Booster Energy.
     def protosynthesis_ability_attacker(self, booster_energy=False):
         if "protosynthesis" not in self.attacker_abilities:
@@ -5288,7 +5284,7 @@ class DamageCalculator:
             return best_stat, 1.5
         return best_stat, 1.3
 
-    # Quark Drive: In Electric Terrain or with Booster Energy, the Pokémon's highest stat goes up 30% (50% if it's Speed). Returns the stat that goes up and how much.
+    # Quark Drive: Electric Terrain or Booster Energy boosts its highest stat 1.3x (1.5x Speed).
     # booster_energy = True if it used Booster Energy.
     def quark_drive_ability_attacker(self, booster_energy=False):
         if "quark-drive" not in self.attacker_abilities:
@@ -5311,7 +5307,7 @@ class DamageCalculator:
             return best_stat, 1.5
         return best_stat, 1.3
 
-    # Good as Gold: Status moves from other Pokémon don't affect the Pokémon. Returns True if the move is blocked.
+    # Good as Gold: status moves from other Pokémon don't affect the Pokémon.
     def good_as_gold_ability_attacker(self):
         if "good-as-gold" not in self.attacker_abilities:
             return False
@@ -5321,7 +5317,7 @@ class DamageCalculator:
             return False
         return self.move_name in TARGETED_STATUS_MOVES
 
-    # Vessel of Ruin: Lowers the Sp. Atk of every other Pokémon by 25%. Returns the opposing Pokémon's Sp. Atk.
+    # Vessel of Ruin: lowers the Sp. Atk of every other Pokémon by 25%.
     def vessel_of_ruin_ability_attacker(self):
         if "vessel-of-ruin" not in self.attacker_abilities or "vessel-of-ruin" in self.defender_abilities:
             return self.defender_stats["special-attack"]
@@ -5331,7 +5327,7 @@ class DamageCalculator:
             return self.attacker_stats["special-attack"]
         return self.attacker_stats["special-attack"] * 0.75
 
-    # Sword of Ruin: Lowers the Defense of every other Pokémon by 25%. Returns the opposing Pokémon's Defense.
+    # Sword of Ruin: lowers the Defense of every other Pokémon by 25%.
     def sword_of_ruin_ability_attacker(self):
         if "sword-of-ruin" not in self.attacker_abilities or "sword-of-ruin" in self.defender_abilities:
             return self.defender_stats["defense"]
@@ -5341,7 +5337,7 @@ class DamageCalculator:
             return self.attacker_stats["defense"]
         return self.attacker_stats["defense"] * 0.75
 
-    # Tablets of Ruin: Lowers the Attack of every other Pokémon by 25%. Returns the opposing Pokémon's Attack.
+    # Tablets of Ruin: lowers the Attack of every other Pokémon by 25%.
     def tablets_of_ruin_ability_attacker(self):
         if "tablets-of-ruin" not in self.attacker_abilities or "tablets-of-ruin" in self.defender_abilities:
             return self.defender_stats["attack"]
@@ -5351,7 +5347,7 @@ class DamageCalculator:
             return self.attacker_stats["attack"]
         return self.attacker_stats["attack"] * 0.75
 
-    # Beads of Ruin: Lowers the Sp. Def of every other Pokémon by 25%. Returns the opposing Pokémon's Sp. Def.
+    # Beads of Ruin: lowers the Sp. Def of every other Pokémon by 25%.
     def beads_of_ruin_ability_attacker(self):
         if "beads-of-ruin" not in self.attacker_abilities or "beads-of-ruin" in self.defender_abilities:
             return self.defender_stats["special-defense"]
@@ -5361,7 +5357,7 @@ class DamageCalculator:
             return self.attacker_stats["special-defense"]
         return self.attacker_stats["special-defense"] * 0.75
 
-    # Orichalcum Pulse: Summons harsh sunlight for 5 turns when the Pokémon enters battle. Returns the weather.
+    # Orichalcum Pulse: sets sun for 5 turns on switch-in.
     def orichalcum_pulse_ability_attacker(self):
         if "orichalcum-pulse" not in self.attacker_abilities:
             return self.weather
@@ -5379,7 +5375,7 @@ class DamageCalculator:
         self.weather_turns = WEATHER_EFFECTS["sun"]["turns"]
         return self.weather
 
-    # Orichalcum Pulse: Boosts the Pokémon's Attack by 33% in harsh sunlight.
+    # Orichalcum Pulse: 1.33x Attack in sun.
     def orichalcum_pulse_attack_attacker(self):
         if "orichalcum-pulse" not in self.attacker_abilities:
             return self.attacker_stats["attack"]
@@ -5393,7 +5389,7 @@ class DamageCalculator:
             return self.defender_stats["attack"] * 4 / 3
         return self.defender_stats["attack"]
 
-    # Hadron Engine: Sets Electric Terrain for 5 turns when the Pokémon enters battle. Returns the terrain.
+    # Hadron Engine: sets Electric Terrain for 5 turns on switch-in.
     def hadron_engine_ability_attacker(self):
         if "hadron-engine" not in self.attacker_abilities or self.terrain == "electric-terrain":
             return self.terrain
@@ -5407,7 +5403,7 @@ class DamageCalculator:
         self.terrain_turns = TERRAIN_EFFECTS["electric-terrain"]["turns"]
         return self.terrain
 
-    # Hadron Engine: Boosts the Pokémon's Sp. Atk by 33% in Electric Terrain.
+    # Hadron Engine: 1.33x Sp. Atk in Electric Terrain.
     def hadron_engine_special_attack_attacker(self):
         if "hadron-engine" not in self.attacker_abilities or self.terrain != "electric-terrain":
             return self.attacker_stats["special-attack"]
@@ -5417,7 +5413,7 @@ class DamageCalculator:
             return self.defender_stats["special-attack"]
         return self.defender_stats["special-attack"] * 4 / 3
 
-    # Opportunist: When an opposing Pokémon's stats go up, the Pokémon copies the boost. Returns the stage change it copies.
+    # Opportunist: when an opposing Pokémon's stats go up, the Pokémon copies the boost.
     # stage_change = how many stages the opposing Pokémon's stat changed.
     def opportunist_ability_attacker(self, stage_change):
         if "opportunist" not in self.attacker_abilities or stage_change <= 0:
@@ -5428,7 +5424,7 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Cud Chew: When the Pokémon eats a Berry, it eats it again at the end of the next turn. Returns the Berry it eats again.
+    # Cud Chew: eats its Berry again at the end of the next turn.
     # berry_eaten_last_turn = the Berry it ate last turn.
     def cud_chew_ability_attacker(self, berry_eaten_last_turn=None):
         if "cud-chew" not in self.attacker_abilities or not berry_eaten_last_turn or not berry_eaten_last_turn.endswith("-berry"):
@@ -5439,7 +5435,7 @@ class DamageCalculator:
             return None
         return berry_eaten_last_turn
 
-    # Sharpness: Boosts the power of the Pokémon's slicing moves by 50%.
+    # Sharpness: 1.5x slicing moves.
     def sharpness_ability_attacker(self):
         if "sharpness" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -5453,7 +5449,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Supreme Overlord: Boosts the power of the Pokémon's moves by 10% for each ally that fainted, up to 50%.
+    # Supreme Overlord: 1.1x power per fainted ally, up to 1.5x.
     # fainted_allies = how many Pokémon on its team have fainted.
     def supreme_overlord_ability_attacker(self, fainted_allies=0):
         if "supreme-overlord" not in self.attacker_abilities or not self.move_power:
@@ -5464,7 +5460,7 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * (1 + 0.1 * min(fainted_allies, 5))
 
-    # Costar: When the Pokémon enters battle, it copies its ally's stat changes. Returns its stat stages after.
+    # Costar: on switch-in, it copies its ally's stat changes.
     # ally_stat_stages = the ally's current stat stages.
     def costar_ability_attacker(self, ally_stat_stages=None):
         if "costar" not in self.attacker_abilities or not ally_stat_stages:
@@ -5475,7 +5471,7 @@ class DamageCalculator:
             return {}
         return dict(ally_stat_stages)
 
-    # Toxic Debris: When the Pokémon is hit by a physical move, it scatters Toxic Spikes on the attacker's side (up to 2 layers). Returns the layers after.
+    # Toxic Debris: physical hits set Toxic Spikes, up to 2 layers.
     # toxic_spikes_layers = how many layers are already on the attacker's side.
     def toxic_debris_ability_attacker(self, toxic_spikes_layers=0):
         if "toxic-debris" not in self.attacker_abilities or self.move_data.damage_class != "physical":
@@ -5490,7 +5486,7 @@ class DamageCalculator:
             return toxic_spikes_layers
         return min(toxic_spikes_layers + 1, 2)
 
-    # Armor Tail: Same as Queenly Majesty. Opposing Pokémon can't use priority moves on the Pokémon. Returns True if the move is blocked.
+    # Armor Tail: same as Queenly Majesty.
     def armor_tail_ability_attacker(self, priority=None):
         if "armor-tail" not in self.attacker_abilities:
             return False
@@ -5508,7 +5504,7 @@ class DamageCalculator:
             return False
         return not self.status_move() or self.move_name in TARGETED_STATUS_MOVES
 
-    # Earth Eater: Ground moves don't affect the Pokémon. Instead they heal 1/4 of its max HP.
+    # Earth Eater: Ground moves heal 1/4 HP instead.
     def earth_eater_ability_attacker(self):
         if "earth-eater" not in self.attacker_abilities or self.move_type != "ground":
             return self.move_power, 0
@@ -5518,7 +5514,7 @@ class DamageCalculator:
             return self.move_power, 0
         return 0, 0.25
 
-    # Mycelium Might: The Pokémon's status moves always go last among moves with the same priority. Returns the move's priority.
+    # Mycelium Might: its status moves go last in their bracket.
     def mycelium_might_ability_attacker(self):
         if "mycelium-might" not in self.attacker_abilities or not self.status_move():
             return self.move_data.priority
@@ -5528,7 +5524,7 @@ class DamageCalculator:
             return self.move_data.priority
         return self.move_data.priority - 0.1
 
-    # Mycelium Might: The Pokémon's status moves ignore the target's ability. Returns the target's abilities that still work.
+    # Mycelium Might: its status moves ignore the target's ability.
     def mycelium_might_abilities_attacker(self):
         if "mycelium-might" not in self.attacker_abilities or not self.status_move() or self.ability_shield_item_defender():
             return self.defender_abilities
@@ -5538,7 +5534,7 @@ class DamageCalculator:
             return self.attacker_abilities
         return [ability for ability in self.attacker_abilities if ability not in BREAKABLE_ABILITIES]
 
-    # Mind's Eye: The Pokémon's Normal and Fighting moves can hit Ghost types. Returns the type effectiveness against the target.
+    # Mind's Eye: its Normal and Fighting moves can hit Ghost types.
     def minds_eye_ability_attacker(self):
         if "minds-eye" not in self.attacker_abilities or self.move_type not in ("normal", "fighting"):
             return self.type_effectiveness_defender()
@@ -5572,7 +5568,7 @@ class DamageCalculator:
                 multiplier *= 0
         return multiplier
 
-    # Mind's Eye: Same as Keen Eye. The Pokémon's moves ignore the target's evasion changes. Returns the move's accuracy. None means the move never misses.
+    # Mind's Eye: same as Keen Eye.
     def minds_eye_accuracy_attacker(self, accuracy_stage=0, target_evasion_stage=0):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -5594,7 +5590,7 @@ class DamageCalculator:
             return accuracy * (3 + stage) / 3
         return accuracy * 3 / (3 - stage)
 
-    # Mind's Eye: Other Pokémon can't lower this Pokémon's accuracy. Returns the stage change that actually happens.
+    # Mind's Eye: other Pokémon can't lower this Pokémon's accuracy.
     def minds_eye_accuracy_drop_attacker(self, stage_change, from_opponent=True):
         if "minds-eye" not in self.attacker_abilities:
             return stage_change
@@ -5608,7 +5604,7 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Supersweet Syrup: The first time the Pokémon enters battle, the opposing Pokémon's evasion goes down 1 stage. Returns the opposing Pokémon's evasion stage change.
+    # Supersweet Syrup: -1 evasion to the foe on its first switch-in.
     # already_used = True if it already went off this battle.
     def supersweet_syrup_ability_attacker(self, already_used=False):
         if "supersweet-syrup" not in self.attacker_abilities or already_used:
@@ -5619,7 +5615,7 @@ class DamageCalculator:
             return 0
         return -1
 
-    # Hospitality: When the Pokémon enters battle, its ally heals 1/4 of its max HP. Returns how much the ally heals.
+    # Hospitality: on switch-in, its ally heals 1/4 HP.
     # has_ally = True if the Pokémon has an ally next to it.
     def hospitality_ability_attacker(self, has_ally=False):
         if "hospitality" not in self.attacker_abilities or not has_ally:
@@ -5630,7 +5626,7 @@ class DamageCalculator:
             return 0
         return 0.25
 
-    # Toxic Chain: The Pokémon's damaging moves have a 30% chance of badly poisoning the target. Returns the status that actually sticks.
+    # Toxic Chain: 30% chance to badly poison on a hit.
     def toxic_chain_ability_attacker(self):
         if "toxic-chain" not in self.attacker_abilities or self.status_move():
             return self.status_defender
@@ -5652,7 +5648,7 @@ class DamageCalculator:
             return "badly-poison"
         return self.status_attacker
 
-    # Embody Aspect: When a Terastallized Ogerpon enters battle, one of its stats goes up 1 stage depending on its mask. Returns the stat that goes up.
+    # Embody Aspect: Tera Ogerpon gets +1 to a stat based on its mask.
     # held_item = Ogerpon's mask. terastallized = True if it's Terastallized.
     def embody_aspect_ability_attacker(self, held_item=None, terastallized=False):
         if "embody-aspect" not in self.attacker_abilities or not self.attacker.name.startswith("ogerpon") or not terastallized:
@@ -5663,7 +5659,7 @@ class DamageCalculator:
             return None
         return EMBODY_ASPECT_STATS.get(held_item, "speed")
 
-    # Tera Shift: When Terapagos enters battle, it changes to its Terastal Form. Returns its form name, types and stats.
+    # Tera Shift: when Terapagos enters battle, it changes to its Terastal Form.
     def tera_shift_ability_attacker(self):
         if "tera-shift" not in self.attacker_abilities or not self.attacker.name.startswith("terapagos"):
             return self.attacker.name, self.attacker.types, self.attacker.stats
@@ -5675,8 +5671,8 @@ class DamageCalculator:
         form = BATTLE_FORMS["terapagos-terastal"]
         return "terapagos-terastal", form["types"], form["stats"]
 
-    # Tera Shell: When the Pokémon's HP is full, every damaging move that hits it is not very effective. Returns the type effectiveness against it.
-    # first_hit_resisted = True if Tera Shell already resisted the first hit of this multi-hit move. The rest of the hits are resisted too.
+    # Tera Shell: at full HP every hit is not very effective.
+    # first_hit_resisted = True if it already kicked in for this multi-hit move.
     def tera_shell_ability_attacker(self, current_hp, max_hp, first_hit_resisted=False):
         effectiveness = self.type_effectiveness_attacker()
         if "tera-shell" not in self.attacker_abilities or not self.attacker.name.startswith("terapagos"):
@@ -5704,7 +5700,7 @@ class DamageCalculator:
             return effectiveness
         return 0.5
 
-    # Teraform Zero: When Terapagos Terastallizes into its Stellar Form, it clears the weather and terrain. Returns the weather and terrain after.
+    # Teraform Zero: Stellar Terapagos clears weather and terrain.
     # terastallized = True if it just Terastallized.
     def teraform_zero_ability_attacker(self, terastallized=False):
         if "teraform-zero" not in self.attacker_abilities or not self.attacker.name.startswith("terapagos") or not terastallized:
@@ -5723,7 +5719,7 @@ class DamageCalculator:
         self.terrain_turns = 0
         return self.weather, self.terrain
 
-    # Poison Puppeteer: When Pecharunt poisons a target with a move, the target also becomes confused. Returns True if the target gets confused.
+    # Poison Puppeteer: Pecharunt's poison also confuses.
     # inflicted_status = the status Pecharunt's move just gave the target.
     def poison_puppeteer_ability_attacker(self, inflicted_status=None):
         if "poison-puppeteer" not in self.attacker_abilities or not self.attacker.name.startswith("pecharunt"):
@@ -5734,7 +5730,7 @@ class DamageCalculator:
             return False
         return inflicted_status in ("poison", "badly-poison")
 
-    # Piercing Drill: The Pokémon's contact moves hit through Protect, but only do 1/4 of the damage. Returns the move's power.
+    # Piercing Drill: contact moves hit through Protect for 1/4 damage.
     # protected = True if the target used Protect or a move like it.
     def piercing_drill_ability_attacker(self, protected=False):
         if not protected or not self.move_power:
@@ -5749,7 +5745,7 @@ class DamageCalculator:
             return self.move_power * 0.25
         return 0
 
-    # Dragonize: The Pokémon's Normal-type moves become Dragon type and do 20% more damage. Returns the move's type and power.
+    # Dragonize: Normal moves become Dragon with 1.2x power.
     def dragonize_ability_attacker(self):
         if "dragonize" not in self.attacker_abilities or self.move_type != "normal" or self.move_name in NORMALIZE_EXCEPTIONS:
             return self.move_type, self.move_power
@@ -5763,7 +5759,7 @@ class DamageCalculator:
             return "dragon", self.move_power
         return "dragon", self.move_power * 1.2
 
-    # Mega Sol: The Pokémon's moves act like the weather is harsh sunlight. Returns the move's power after the weather.
+    # Mega Sol: its moves act like the weather is sun.
     # Hydro Steam gets the sun boost like a Fire move instead of being weakened.
     def mega_sol_ability_attacker(self):
         if "mega-sol" not in self.attacker_abilities or not self.move_power:
@@ -5783,7 +5779,7 @@ class DamageCalculator:
         return self.move_power
         # Will add sun-based moves like Solar Beam and Weather Ball later.
 
-    # Spicy Spray: When the Pokémon is hit by a damaging move, the attacker gets burned. Returns the status that actually sticks.
+    # Spicy Spray: when hit by a damaging move, the attacker gets burned.
     def spicy_spray_ability_attacker(self):
         if "spicy-spray" not in self.attacker_abilities or self.status_move() or self.type_effectiveness_attacker() == 0:
             return self.status_defender
@@ -5797,8 +5793,7 @@ class DamageCalculator:
             return self.status_attacker
         return "burn"
 
-    # Eelevate: Same as Levitate. The Pokémon floats, so Ground-type moves don't affect it.
-    # Eelevate also means the Pokémon isn't grounded (handled in grounded_attacker / grounded_defender).
+    # Eelevate: same as Levitate, not grounded either.
     def eelevate_ability_attacker(self):
         if "eelevate" not in self.attacker_abilities or self.held_item_attacker() == "iron-ball":
             return self.move_power
@@ -5812,7 +5807,7 @@ class DamageCalculator:
             return 0
         return self.move_power
 
-    # Eelevate: Same as Beast Boost. When the Pokémon knocks out another Pokémon with a move, its highest stat goes up 1 stage. Returns the stat that goes up.
+    # Eelevate: same as Beast Boost.
     def eelevate_boost_attacker(self, knocked_out):
         if "eelevate" not in self.attacker_abilities or not knocked_out:
             return None
@@ -5824,7 +5819,7 @@ class DamageCalculator:
         stats = ["attack", "defense", "special-attack", "special-defense", "speed"]
         return max(stats, key=lambda stat: self.defender_stats[stat])
 
-    # Fire Mane: Boosts the power of the Pokémon's Fire-type moves by 50%.
+    # Fire Mane: 1.5x Fire moves.
     def fire_mane_ability_attacker(self):
         if "fire-mane" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -5838,7 +5833,7 @@ class DamageCalculator:
             return self.move_power * 1.5
         return self.move_power
 
-    # Aura Guard: Contact moves do half damage to the Pokémon. Moves from a Pokémon with Long Reach don't make contact, so they do full damage.
+    # Aura Guard: contact does half. Long Reach doesn't make contact, so it's full damage.
     def aura_guard_ability_attacker(self):
         if "aura-guard" not in self.attacker_abilities or not self.move_power:
             return self.move_power
@@ -5853,15 +5848,15 @@ class DamageCalculator:
         return self.move_power
 
     # -------- Items -------- 
-    # Items can be held by a Pokémon to boost its stats, change its type, or give it immunity to certain moves. Some items are consumed after one use, while others last until the Pokémon switches out or faints.
+    # Items.
 
-    # The item each Pokémon is holding that still works. Klutz stops a Pokémon from using its item.
+    # The item that still works. Klutz turns it off.
     def held_item_attacker(self):
         return self.klutz_ability_attacker(self.attacker_item)
     def held_item_defender(self):
         return self.klutz_ability_defender(self.defender_item)
 
-    # The Berry each Pokémon can eat. Unnerve and As One on the other Pokémon stop it from eating Berries.
+    # The Berry it can eat. Unnerve and As One stop that.
     def held_berry_attacker(self):
         berry = self.held_item_attacker()
         berry = self.unnerve_ability_defender(berry)
@@ -5875,7 +5870,7 @@ class DamageCalculator:
         berry = self.as_one_spectrier_unnerve_attacker(berry)
         return berry
 
-    # Berry Juice: When the Pokémon's HP drops to 1/2 or less, it drinks the Berry Juice and heals 20 HP. Returns how much HP it heals.
+    # Berry Juice: heals 20 HP at 1/2 HP or less.
     def berry_juice_item_attacker(self, current_hp, max_hp):
         if self.held_item_attacker() != "berry-juice" or current_hp > max_hp / 2 or current_hp <= 0:
             return 0
@@ -5885,7 +5880,7 @@ class DamageCalculator:
             return 0
         return min(20, max_hp - current_hp)
 
-    # Griseous Orb and Griseous Core: Boost the power of Giratina's Ghost and Dragon-type moves by 20%.
+    # Griseous Orb/Core: 1.2x Giratina's Ghost and Dragon moves.
     def griseous_orb_item_attacker(self):
         if self.held_item_attacker() not in ("griseous-orb", "griseous-core") or self.attacker.pokedex_id != 487 or not self.move_power:
             return self.move_power
@@ -5899,7 +5894,7 @@ class DamageCalculator:
             return self.move_power * 1.2
         return self.move_power
 
-    # Douse Drive: Genesect's Techno Blast becomes Water type. Returns the move's type.
+    # Douse Drive: Genesect's Techno Blast becomes Water type.
     def douse_drive_item_attacker(self):
         if self.held_item_attacker() != "douse-drive" or self.attacker.pokedex_id != 649 or self.move_name != "techno-blast":
             return self.move_type
@@ -5909,7 +5904,7 @@ class DamageCalculator:
             return self.move_type
         return "water"
 
-    # Shock Drive: Genesect's Techno Blast becomes Electric type. Returns the move's type.
+    # Shock Drive: Genesect's Techno Blast becomes Electric type.
     def shock_drive_item_attacker(self):
         if self.held_item_attacker() != "shock-drive" or self.attacker.pokedex_id != 649 or self.move_name != "techno-blast":
             return self.move_type
@@ -5919,7 +5914,7 @@ class DamageCalculator:
             return self.move_type
         return "electric"
 
-    # Burn Drive: Genesect's Techno Blast becomes Fire type. Returns the move's type.
+    # Burn Drive: Genesect's Techno Blast becomes Fire type.
     def burn_drive_item_attacker(self):
         if self.held_item_attacker() != "burn-drive" or self.attacker.pokedex_id != 649 or self.move_name != "techno-blast":
             return self.move_type
@@ -5929,7 +5924,7 @@ class DamageCalculator:
             return self.move_type
         return "fire"
 
-    # Chill Drive: Genesect's Techno Blast becomes Ice type. Returns the move's type.
+    # Chill Drive: Genesect's Techno Blast becomes Ice type.
     def chill_drive_item_attacker(self):
         if self.held_item_attacker() != "chill-drive" or self.attacker.pokedex_id != 649 or self.move_name != "techno-blast":
             return self.move_type
@@ -5939,7 +5934,7 @@ class DamageCalculator:
             return self.move_type
         return "ice"
 
-    # Adamant Orb and Adamant Crystal: Boost the power of Dialga's Steel and Dragon-type moves by 20%.
+    # Adamant Orb/Crystal: 1.2x Dialga's Steel and Dragon moves.
     def adamant_orb_item_attacker(self):
         if self.held_item_attacker() not in ("adamant-orb", "adamant-crystal") or self.attacker.pokedex_id != 483 or not self.move_power:
             return self.move_power
@@ -5953,7 +5948,7 @@ class DamageCalculator:
             return self.move_power * 1.2
         return self.move_power
 
-    # Lustrous Orb and Lustrous Globe: Boost the power of Palkia's Water and Dragon-type moves by 20%.
+    # Lustrous Orb/Globe: 1.2x Palkia's Water and Dragon moves.
     def lustrous_orb_item_attacker(self):
         if self.held_item_attacker() not in ("lustrous-orb", "lustrous-globe") or self.attacker.pokedex_id != 484 or not self.move_power:
             return self.move_power
@@ -5967,7 +5962,7 @@ class DamageCalculator:
             return self.move_power * 1.2
         return self.move_power
 
-    # Cheri Berry: If the Pokémon is paralyzed, it eats the Berry and is cured. Returns the status after.
+    # Cheri Berry: if the Pokémon is paralyzed, it eats the Berry and is cured.
     def cheri_berry_item_attacker(self):
         if self.held_berry_attacker() != "cheri-berry" or self.status_attacker != "paralysis":
             return self.status_attacker
@@ -5977,7 +5972,7 @@ class DamageCalculator:
             return self.status_defender
         return None
 
-    # Chesto Berry: If the Pokémon falls asleep, it eats the Berry and wakes up. Returns the status after.
+    # Chesto Berry: if the Pokémon falls asleep, it eats the Berry and wakes up.
     def chesto_berry_item_attacker(self):
         if self.held_berry_attacker() != "chesto-berry" or self.status_attacker != "sleep":
             return self.status_attacker
@@ -5987,7 +5982,7 @@ class DamageCalculator:
             return self.status_defender
         return None
 
-    # Pecha Berry: If the Pokémon is poisoned, it eats the Berry and is cured. Returns the status after.
+    # Pecha Berry: if the Pokémon is poisoned, it eats the Berry and is cured.
     def pecha_berry_item_attacker(self):
         if self.held_berry_attacker() != "pecha-berry" or self.status_attacker not in ("poison", "badly-poison"):
             return self.status_attacker
@@ -5997,7 +5992,7 @@ class DamageCalculator:
             return self.status_defender
         return None
 
-    # Rawst Berry: If the Pokémon is burned, it eats the Berry and is cured. Returns the status after.
+    # Rawst Berry: if the Pokémon is burned, it eats the Berry and is cured.
     def rawst_berry_item_attacker(self):
         if self.held_berry_attacker() != "rawst-berry" or self.status_attacker != "burn":
             return self.status_attacker
@@ -6007,7 +6002,7 @@ class DamageCalculator:
             return self.status_defender
         return None
 
-    # Aspear Berry: If the Pokémon is frozen, it eats the Berry and thaws out. Returns the status after.
+    # Aspear Berry: if the Pokémon is frozen, it eats the Berry and thaws out.
     def aspear_berry_item_attacker(self):
         if self.held_berry_attacker() != "aspear-berry" or self.status_attacker != "freeze":
             return self.status_attacker
@@ -6017,7 +6012,7 @@ class DamageCalculator:
             return self.status_defender
         return None
 
-    # Leppa Berry: When one of the Pokémon's moves runs out of PP, it eats the Berry and restores 10 PP to that move. Returns the move's PP after.
+    # Leppa Berry: restores 10 PP when a move runs out.
     # move_pp = the move's current PP.
     def leppa_berry_item_attacker(self, move_pp):
         if self.held_berry_attacker() != "leppa-berry" or move_pp > 0:
@@ -6028,7 +6023,7 @@ class DamageCalculator:
             return move_pp
         return min(move_pp + self.ripen_ability_defender(10), self.move_data.pp)
 
-    # Oran Berry: When the Pokémon's HP drops to 1/2 or less, it eats the Berry and heals 10 HP. Returns how much HP it heals.
+    # Oran Berry: heals 10 HP at 1/2 HP or less.
     def oran_berry_item_attacker(self, current_hp, max_hp):
         if self.held_berry_attacker() != "oran-berry" or current_hp > max_hp / 2 or current_hp <= 0:
             return 0
@@ -6038,7 +6033,7 @@ class DamageCalculator:
             return 0
         return min(self.ripen_ability_defender(10), max_hp - current_hp)
 
-    # Persim Berry: If the Pokémon is confused, it eats the Berry and snaps out of it. Returns True if it's still confused.
+    # Persim Berry: if the Pokémon is confused, it eats the Berry and snaps out of it.
     # confused = True if the Pokémon is confused.
     def persim_berry_item_attacker(self, confused):
         if self.held_berry_attacker() != "persim-berry" or not confused:
@@ -6049,7 +6044,7 @@ class DamageCalculator:
             return confused
         return False
 
-    # Lum Berry: If the Pokémon gets a status or becomes confused, it eats the Berry and is cured of both. Returns its status and whether it's still confused.
+    # Lum Berry: cures status and confusion.
     def lum_berry_item_attacker(self, confused=False):
         if self.held_berry_attacker() != "lum-berry" or (not self.status_effects_attacker() and not confused):
             return self.status_attacker, confused
@@ -6059,7 +6054,7 @@ class DamageCalculator:
             return self.status_defender, confused
         return None, False
 
-    # Sitrus Berry: When the Pokémon's HP drops to 1/2 or less, it eats the Berry and heals 1/4 of its max HP. Returns how much HP it heals.
+    # Sitrus Berry: heals 1/4 HP at 1/2 HP or less.
     def sitrus_berry_item_attacker(self, current_hp, max_hp):
         if self.held_berry_attacker() != "sitrus-berry" or current_hp > max_hp / 2 or current_hp <= 0:
             return 0
@@ -6069,8 +6064,8 @@ class DamageCalculator:
             return 0
         return min(self.ripen_ability_defender(max_hp // 4), max_hp - current_hp)
 
-    # Figy, Wiki, Mago, Aguav and Iapapa Berry: When the Pokémon's HP drops to 1/4 or less, it eats the Berry and heals 1/3 of its max HP. If its nature lowers the Berry's stat, it also becomes confused. Returns how much HP it heals and whether it gets confused.
-    # nature = the Pokémon's nature.
+    # Figy and friends: heal 1/3 HP at 1/4 HP or less. Confuses if the nature dislikes it.
+    # nature = its nature.
     def confusion_berry_item_attacker(self, current_hp, max_hp, nature=None):
         berry = self.held_berry_attacker()
         if berry not in CONFUSION_BERRIES or current_hp <= 0 or current_hp > max_hp * self.gluttony_ability_attacker(0.25):
@@ -6084,7 +6079,7 @@ class DamageCalculator:
         heal = min(self.ripen_ability_defender(max_hp // 3), max_hp - current_hp)
         return heal, NATURES.get(nature, (None, None))[1] == CONFUSION_BERRIES[berry]
 
-    # Resist Berries (Occa, Passho, Wacan, etc.): When the Pokémon is hit by a super-effective move of the Berry's type, it eats the Berry and takes half damage. Chilan Berry works on any Normal-type move. Returns the damage multiplier.
+    # Resist Berries: halve a super-effective hit of their type. Chilan works on any Normal move.
     def resist_berry_item_attacker(self):
         berry = self.held_berry_attacker()
         if berry not in RESIST_BERRIES or self.status_move() or self.move_type != RESIST_BERRIES[berry]:
@@ -6104,7 +6099,7 @@ class DamageCalculator:
             return 0.25
         return 0.5
 
-    # Liechi, Ganlon, Salac, Petaya and Apicot Berry: When the Pokémon's HP drops to 1/4 or less, it eats the Berry and one of its stats goes up 1 stage. Returns the stat that goes up and the stage change.
+    # Liechi, Ganlon, Salac, Petaya, Apicot: +1 to a stat at 1/4 HP or less.
     def pinch_berry_item_attacker(self, current_hp, max_hp):
         berry = self.held_berry_attacker()
         if berry not in PINCH_BERRIES or current_hp <= 0 or current_hp > max_hp * self.gluttony_ability_attacker(0.25):
@@ -6116,7 +6111,7 @@ class DamageCalculator:
             return None, 0
         return PINCH_BERRIES[berry], self.ripen_ability_defender(1)
 
-    # Lansat Berry: When the Pokémon's HP drops to 1/4 or less, it eats the Berry and its critical hit ratio goes up 2 stages. Returns how many crit stages it adds.
+    # Lansat Berry: +2 crit stage at 1/4 HP or less.
     def lansat_berry_item_attacker(self, current_hp, max_hp):
         if self.held_berry_attacker() != "lansat-berry" or current_hp <= 0 or current_hp > max_hp * self.gluttony_ability_attacker(0.25):
             return 0
@@ -6126,8 +6121,8 @@ class DamageCalculator:
             return 0
         return 2
 
-    # Starf Berry: When the Pokémon's HP drops to 1/4 or less, it eats the Berry and a random stat goes up 2 stages. Returns the stat that goes up and the stage change.
-    # stat_stages = the Pokémon's current stat stages. A stat already at +6 can't be picked.
+    # Starf Berry: +2 to a random stat at 1/4 HP or less.
+    # Stats already at +6 can't be picked.
     def starf_berry_item_attacker(self, current_hp, max_hp, stat_stages=None):
         if self.held_berry_attacker() != "starf-berry" or current_hp <= 0 or current_hp > max_hp * self.gluttony_ability_attacker(0.25):
             return None, 0
@@ -6145,7 +6140,7 @@ class DamageCalculator:
             return None, 0
         return random.choice(stats), self.ripen_ability_defender(2)
 
-    # Enigma Berry: When the Pokémon is hit by a super-effective move, it eats the Berry and heals 1/4 of its max HP. Returns how much HP it heals.
+    # Enigma Berry: heals 1/4 HP after a super-effective hit.
     # current_hp = its HP after the hit.
     def enigma_berry_item_attacker(self, current_hp, max_hp):
         if self.held_berry_attacker() != "enigma-berry" or self.status_move() or current_hp <= 0:
@@ -6160,7 +6155,7 @@ class DamageCalculator:
             return 0
         return min(self.ripen_ability_defender(max_hp // 4), max_hp - current_hp)
 
-    # Micle Berry: When the Pokémon's HP drops to 1/4 or less, it eats the Berry and its next move is 20% more accurate. One-hit KO moves don't get the boost. Returns the move's accuracy. None means the move never misses.
+    # Micle Berry: next move gets 1.2x accuracy at 1/4 HP or less. Not OHKO moves.
     def micle_berry_item_attacker(self, current_hp, max_hp):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -6176,7 +6171,7 @@ class DamageCalculator:
             return accuracy
         return accuracy * 1.2
 
-    # Custap Berry: When the Pokémon's HP is 1/4 or less, it eats the Berry and moves first among moves with the same priority. Returns the move's priority.
+    # Custap Berry: moves first in its bracket at 1/4 HP or less.
     def custap_berry_item_attacker(self, current_hp, max_hp):
         priority = self.move_data.priority
         if self.held_berry_attacker() != "custap-berry" or priority > 0 or current_hp <= 0 or current_hp > max_hp * self.gluttony_ability_attacker(0.25):
@@ -6192,7 +6187,7 @@ class DamageCalculator:
             return priority
         return priority + 0.1
 
-    # Jaboca Berry: When the Pokémon is hit by a physical move, it eats the Berry and the attacker loses 1/8 of its max HP. Returns the HP the attacker loses as a fraction of its max HP.
+    # Jaboca Berry: physical hits cost the attacker 1/8 HP.
     def jaboca_berry_item_attacker(self):
         if self.held_berry_attacker() != "jaboca-berry" or self.move_data.damage_class != "physical" or self.type_effectiveness_attacker() == 0:
             return 0
@@ -6210,7 +6205,7 @@ class DamageCalculator:
             return 0.25
         return 0.125
 
-    # Rowap Berry: When the Pokémon is hit by a special move, it eats the Berry and the attacker loses 1/8 of its max HP. Returns the HP the attacker loses as a fraction of its max HP.
+    # Rowap Berry: special hits cost the attacker 1/8 HP.
     def rowap_berry_item_attacker(self):
         if self.held_berry_attacker() != "rowap-berry" or self.move_data.damage_class != "special" or self.type_effectiveness_attacker() == 0:
             return 0
@@ -6228,7 +6223,7 @@ class DamageCalculator:
             return 0.25
         return 0.125
 
-    # Bright Powder: Moves aimed at the Pokémon are 10% less accurate. Returns the move's accuracy. None means the move never misses.
+    # Bright Powder: moves aimed at the Pokémon are 10% less accurate.
     def bright_powder_item_attacker(self):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -6244,8 +6239,8 @@ class DamageCalculator:
             return accuracy
         return accuracy * 0.9
 
-    # White Herb: If any of the Pokémon's stats are lowered, it uses the herb and they go back to normal. Returns its stat stages after.
-    # stat_stages = the Pokémon's current stat stages.
+    # White Herb: undoes stat drops.
+    # stat_stages = its current stat stages.
     def white_herb_item_attacker(self, stat_stages):
         if self.held_item_attacker() != "white-herb" or not any(stage < 0 for stage in stat_stages.values()):
             return stat_stages
@@ -6255,7 +6250,7 @@ class DamageCalculator:
             return stat_stages
         return {stat: max(stage, 0) for stat, stage in stat_stages.items()}
 
-    # Macho Brace: Halves the Pokémon's Speed. It still works with Klutz.
+    # Macho Brace: halves its Speed. It still works with Klutz.
     def macho_brace_item_attacker(self):
         if self.held_item_attacker() != "macho-brace":
             return self.attacker_stats["speed"]
@@ -6265,7 +6260,7 @@ class DamageCalculator:
             return self.defender_stats["speed"]
         return self.defender_stats["speed"] * 0.5
 
-    # Quick Claw: The Pokémon has a 20% chance to move first among moves with the same priority. Returns the move's priority.
+    # Quick Claw: 20% chance to move first in its bracket.
     def quick_claw_item_attacker(self):
         priority = self.move_data.priority
         if self.held_item_attacker() != "quick-claw" or priority > 0:
@@ -6285,8 +6280,8 @@ class DamageCalculator:
             return priority + 0.1
         return priority
 
-    # Mental Herb: If the Pokémon gets infatuated, taunted, tormented, encored, disabled or heal blocked, it uses the herb and is cured. Returns True if the effect gets cured.
-    # incoming_effect = the effect the Pokémon just got. Mental Herb cures the same effects Aroma Veil blocks.
+    # Mental Herb: cures infatuation, taunt, torment, encore, disable and Heal Block.
+    # Same effects Aroma Veil blocks.
     def mental_herb_item_attacker(self, incoming_effect):
         if self.held_item_attacker() != "mental-herb":
             return False
@@ -6296,7 +6291,7 @@ class DamageCalculator:
             return False
         return incoming_effect in VOLATILE_IMMUNITY_ABILITIES["aroma-veil"]
 
-    # Choice Band: Boosts the Pokémon's Attack by 50%, but it can only use the first move it picks.
+    # Choice Band: 1.5x Atk but locked into one move.
     def choice_band_item_attacker(self):
         if self.held_item_attacker() != "choice-band":
             return self.attacker_stats["attack"]
@@ -6306,7 +6301,7 @@ class DamageCalculator:
             return self.defender_stats["attack"]
         return self.defender_stats["attack"] * 1.5
 
-    # Choice items and Gorilla Tactics lock the Pokémon into the first move it uses until it switches out. Returns True if it can use this move.
+    # Choice items and Gorilla Tactics lock in the first move until it switches.
     # locked_move = the move it's locked into, or None if it hasn't used a move yet.
     def choice_lock_item_attacker(self, locked_move=None):
         if self.held_item_attacker() not in CHOICE_ITEMS and "gorilla-tactics" not in self.attacker_abilities:
@@ -6317,7 +6312,7 @@ class DamageCalculator:
             return True
         return locked_move is None or locked_move == self.move_name or self.move_name == "struggle"
 
-    # King's Rock and Razor Fang: The Pokémon's damaging moves get a 10% chance to make the target flinch. Moves that can already flinch keep their own chance. Returns the flinch chance as a decimal.
+    # King's Rock and Razor Fang: 10% flinch on hits. Moves that already flinch keep their own chance.
     def kings_rock_item_attacker(self):
         move_flinch_chance = 0
         if self.move_data.meta is not None:
@@ -6333,7 +6328,7 @@ class DamageCalculator:
             return move_flinch_chance
         return 0.10
 
-    # Type-boosting items (Charcoal, Mystic Water, Silk Scarf, etc.): Boost the power of the Pokémon's moves of the item's type by 20%.
+    # Type items like Charcoal: 1.2x moves of their type.
     def type_boost_item_attacker(self):
         item = self.held_item_attacker()
         if item not in TYPE_BOOST_ITEMS or not self.move_power or self.move_type != TYPE_BOOST_ITEMS[item]:
@@ -6345,7 +6340,7 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 1.2
 
-    # Soul Dew: Boosts the power of Latias and Latios's Psychic and Dragon-type moves by 20%.
+    # Soul Dew: 1.2x Latias and Latios's Psychic and Dragon moves.
     def soul_dew_item_attacker(self):
         if self.held_item_attacker() != "soul-dew" or self.attacker.pokedex_id not in (380, 381) or not self.move_power:
             return self.move_power
@@ -6359,7 +6354,7 @@ class DamageCalculator:
             return self.move_power * 1.2
         return self.move_power
 
-    # Deep Sea Tooth: Doubles Clamperl's Sp. Atk.
+    # Deep Sea Tooth: doubles Clamperl's Sp. Atk.
     def deep_sea_tooth_item_attacker(self):
         if self.held_item_attacker() != "deep-sea-tooth" or self.attacker.pokedex_id != 366:
             return self.attacker_stats["special-attack"]
@@ -6369,7 +6364,7 @@ class DamageCalculator:
             return self.defender_stats["special-attack"]
         return self.defender_stats["special-attack"] * 2
 
-    # Deep Sea Scale: Doubles Clamperl's Sp. Def.
+    # Deep Sea Scale: doubles Clamperl's Sp. Def.
     def deep_sea_scale_item_attacker(self):
         if self.held_item_attacker() != "deep-sea-scale" or self.attacker.pokedex_id != 366:
             return self.attacker_stats["special-defense"]
@@ -6379,7 +6374,7 @@ class DamageCalculator:
             return self.defender_stats["special-defense"]
         return self.defender_stats["special-defense"] * 2
 
-    # Focus Band: The Pokémon has a 10% chance to survive a hit that would knock it out, with 1 HP left. Returns the damage it actually takes.
+    # Focus Band: 10% chance to survive a KO with 1 HP.
     # damage = the dmg from the hit. current_hp = its HP before the hit.
     def focus_band_item_attacker(self, damage, current_hp):
         if self.held_item_attacker() != "focus-band" or damage < current_hp:
@@ -6394,7 +6389,7 @@ class DamageCalculator:
             return current_hp - 1
         return damage
 
-    # Scope Lens and Razor Claw: Raise the Pokémon's critical hit ratio by 1 stage. Returns how many crit stages it adds.
+    # Scope Lens and Razor Claw: raise its critical hit ratio by 1 stage.
     def scope_lens_item_attacker(self):
         if self.held_item_attacker() not in ("scope-lens", "razor-claw"):
             return 0
@@ -6404,7 +6399,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Leftovers: Heals 1/16 of the Pokémon's max HP at the end of each turn.
+    # Leftovers: heals 1/16 HP each turn.
     def leftovers_item_attacker(self):
         if self.held_item_attacker() != "leftovers":
             return 0
@@ -6414,7 +6409,7 @@ class DamageCalculator:
             return 0
         return 0.0625
 
-    # Light Ball: Doubles Pikachu's Attack and Sp. Atk. Returns its Attack and Sp. Atk.
+    # Light Ball: doubles Pikachu's Attack and Sp. Atk.
     def light_ball_item_attacker(self):
         attack = self.attacker_stats["attack"]
         special_attack = self.attacker_stats["special-attack"]
@@ -6428,7 +6423,7 @@ class DamageCalculator:
             return attack, special_attack
         return attack * 2, special_attack * 2
 
-    # Shell Bell: The Pokémon heals 1/8 of the damage it deals. Sheer Force stops it from working. Returns how much HP it heals.
+    # Shell Bell: heals 1/8 of the damage dealt. Not with Sheer Force.
     # damage_dealt = the dmg the move did.
     def shell_bell_item_attacker(self, damage_dealt):
         if self.held_item_attacker() != "shell-bell" or damage_dealt <= 0 or self.sheer_force_effects_attacker():
@@ -6439,7 +6434,7 @@ class DamageCalculator:
             return 0
         return damage_dealt // 8
 
-    # Lax Incense: Moves aimed at the Pokémon are 10% less accurate. Returns the move's accuracy. None means the move never misses.
+    # Lax Incense: moves aimed at the Pokémon are 10% less accurate.
     def lax_incense_item_attacker(self):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -6455,7 +6450,7 @@ class DamageCalculator:
             return accuracy
         return accuracy * 0.9
 
-    # Lucky Punch: Raises Chansey's critical hit ratio by 2 stages. Returns how many crit stages it adds.
+    # Lucky Punch: raises Chansey's critical hit ratio by 2 stages.
     def lucky_punch_item_attacker(self):
         if self.held_item_attacker() != "lucky-punch" or self.attacker.pokedex_id != 113:
             return 0
@@ -6465,7 +6460,7 @@ class DamageCalculator:
             return 0
         return 2
 
-    # Metal Powder: Doubles Ditto's Defense as long as it hasn't transformed.
+    # Metal Powder: doubles Ditto's Defense as long as it hasn't transformed.
     def metal_powder_item_attacker(self, transformed=False):
         if self.held_item_attacker() != "metal-powder" or self.attacker.pokedex_id != 132 or transformed:
             return self.attacker_stats["defense"]
@@ -6475,7 +6470,7 @@ class DamageCalculator:
             return self.defender_stats["defense"]
         return self.defender_stats["defense"] * 2
 
-    # Thick Club: Doubles Cubone and Marowak's Attack, Alolan Marowak included.
+    # Thick Club: doubles Cubone and Marowak's Attack, Alolan Marowak included.
     def thick_club_item_attacker(self):
         if self.held_item_attacker() != "thick-club" or self.attacker.number not in (104, 105):
             return self.attacker_stats["attack"]
@@ -6485,7 +6480,7 @@ class DamageCalculator:
             return self.defender_stats["attack"]
         return self.defender_stats["attack"] * 2
 
-    # Leek: Raises Farfetch'd and Sirfetch'd's critical hit ratio by 2 stages, Galarian Farfetch'd included. Returns how many crit stages it adds.
+    # Leek: +2 crit stage for Farfetch'd and Sirfetch'd.
     def leek_item_attacker(self):
         if self.held_item_attacker() != "leek" or self.attacker.number not in (83, 865):
             return 0
@@ -6495,7 +6490,7 @@ class DamageCalculator:
             return 0
         return 2
 
-    # Wide Lens: The Pokémon's moves are 10% more accurate. Returns the move's accuracy. None means the move never misses.
+    # Wide Lens: its moves are 10% more accurate.
     def wide_lens_item_attacker(self):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -6511,7 +6506,7 @@ class DamageCalculator:
             return accuracy
         return accuracy * 1.1
 
-    # Muscle Band: Boosts the power of the Pokémon's physical moves by 10%.
+    # Muscle Band: 1.1x physical moves.
     def muscle_band_item_attacker(self):
         if self.held_item_attacker() != "muscle-band" or not self.move_power or self.move_data.damage_class != "physical":
             return self.move_power
@@ -6521,7 +6516,7 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 1.1
 
-    # Wise Glasses: Boosts the power of the Pokémon's special moves by 10%.
+    # Wise Glasses: 1.1x special moves.
     def wise_glasses_item_attacker(self):
         if self.held_item_attacker() != "wise-glasses" or not self.move_power or self.move_data.damage_class != "special":
             return self.move_power
@@ -6531,7 +6526,7 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 1.1
 
-    # Expert Belt: Boosts the dmg of the Pokémon's super-effective moves by 20%. Returns the dmg multiplier.
+    # Expert Belt: boosts the dmg of its super-effective moves by 20%.
     def expert_belt_item_attacker(self):
         if self.held_item_attacker() != "expert-belt" or self.status_move() or self.type_effectiveness_defender() <= 1:
             return 1
@@ -6541,7 +6536,7 @@ class DamageCalculator:
             return 1
         return 1.2
 
-    # Life Orb: Boosts the dmg of the Pokémon's moves by 30%, but it loses 1/10 of its max HP each time it attacks. Returns the dmg multiplier and the HP it loses as a fraction of its max HP.
+    # Life Orb: 1.3x damage, loses 1/10 HP per attack.
     # Magic Guard and Sheer Force stop the HP loss.
     def life_orb_item_attacker(self):
         if self.held_item_attacker() != "life-orb" or self.status_move():
@@ -6556,8 +6551,8 @@ class DamageCalculator:
             return 1.3, 0
         return 1.3, 0.1
 
-    # Power Herb: The Pokémon skips the charging turn of a two-turn move (Solar Beam, Fly, etc.) and uses up the herb. Returns True if it uses the herb.
-    # Solar Beam and Solar Blade don't charge in sun, and Electro Shot doesn't charge in rain, so the herb isn't used.
+    # Power Herb: skips a charge turn and gets used up.
+    # Not used when the move wouldn't charge anyway, like Solar Beam in sun.
     def power_herb_item_attacker(self):
         if self.held_item_attacker() != "power-herb" or self.move_name not in CHARGE_MOVES:
             return False
@@ -6575,7 +6570,7 @@ class DamageCalculator:
             return False
         return True
 
-    # Toxic Orb: At the end of the turn, the Pokémon gets badly poisoned. Returns its status.
+    # Toxic Orb: at the end of the turn, the Pokémon gets badly poisoned.
     def toxic_orb_item_attacker(self):
         if self.held_item_attacker() != "toxic-orb" or self.status_attacker or self.status_immune_attacker("badly-poison"):
             return self.status_attacker
@@ -6585,7 +6580,7 @@ class DamageCalculator:
             return self.status_defender
         return "badly-poison"
 
-    # Flame Orb: At the end of the turn, the Pokémon gets burned. Returns its status.
+    # Flame Orb: at the end of the turn, the Pokémon gets burned.
     def flame_orb_item_attacker(self):
         if self.held_item_attacker() != "flame-orb" or self.status_attacker or self.status_immune_attacker("burn"):
             return self.status_attacker
@@ -6595,7 +6590,7 @@ class DamageCalculator:
             return self.status_defender
         return "burn"
 
-    # Quick Powder: Doubles Ditto's Speed as long as it hasn't transformed.
+    # Quick Powder: doubles Ditto's Speed as long as it hasn't transformed.
     def quick_powder_item_attacker(self, transformed=False):
         if self.held_item_attacker() != "quick-powder" or self.attacker.pokedex_id != 132 or transformed:
             return self.attacker_stats["speed"]
@@ -6605,7 +6600,7 @@ class DamageCalculator:
             return self.defender_stats["speed"]
         return self.defender_stats["speed"] * 2
 
-    # Focus Sash: If the Pokémon is at full HP, it survives a hit that would knock it out with 1 HP left and the sash is used up. Returns the dmg it actually takes.
+    # Focus Sash: survives a KO from full HP with 1 HP.
     # damage = the dmg from the hit. current_hp = its HP before the hit.
     def focus_sash_item_attacker(self, damage, current_hp, max_hp):
         if self.held_item_attacker() != "focus-sash" or current_hp != max_hp or damage < current_hp:
@@ -6616,7 +6611,7 @@ class DamageCalculator:
             return damage
         return current_hp - 1
 
-    # Zoom Lens: If the Pokémon moves after the target, its move is 20% more accurate. Returns the move's accuracy. None means the move never misses.
+    # Zoom Lens: if the Pokémon moves after the target, its move is 20% more accurate.
     def zoom_lens_item_attacker(self, moves_last):
         accuracy = self.move_data.accuracy
         if accuracy is None:
@@ -6632,7 +6627,7 @@ class DamageCalculator:
             return accuracy
         return accuracy * 1.2
 
-    # Metronome: Each time the Pokémon uses the same move in a row, it does 20% more dmg, up to double. Returns the dmg multiplier.
+    # Metronome: 1.2x more each time it repeats a move, up to 2x.
     # consecutive_uses = how many times in a row it already used this move.
     def metronome_item_attacker(self, consecutive_uses):
         if self.held_item_attacker() != "metronome" or self.status_move():
@@ -6643,7 +6638,7 @@ class DamageCalculator:
             return 1
         return (1, 1.2, 1.4, 1.6, 1.8, 2)[min(max(consecutive_uses, 0), 5)]
 
-    # Iron Ball: Halves the Pokémon's Speed and grounds it (handled in grounded_attacker / grounded_defender).
+    # Iron Ball: halves Speed and grounds it.
     def iron_ball_item_attacker(self):
         if self.held_item_attacker() != "iron-ball":
             return self.attacker_stats["speed"]
@@ -6653,7 +6648,7 @@ class DamageCalculator:
             return self.defender_stats["speed"]
         return self.defender_stats["speed"] * 0.5
 
-    # Iron Ball also lets Ground-type moves hit a Flying-type holder, and they always do neutral dmg to it. Returns the type effectiveness.
+    # Ground moves also hit a Flying holder for neutral damage.
     def iron_ball_ground_item_attacker(self):
         if self.held_item_attacker() != "iron-ball" or self.move_type != "ground" or "flying" not in self.attacker.types:
             return self.type_effectiveness_attacker()
@@ -6663,7 +6658,7 @@ class DamageCalculator:
             return self.type_effectiveness_defender()
         return 1
 
-    # Lagging Tail and Full Incense: The Pokémon moves last among moves with the same priority. Returns the move's priority.
+    # Lagging Tail and Full Incense: moves last in its bracket.
     def lagging_tail_item_attacker(self):
         priority = self.move_data.priority
         if self.held_item_attacker() not in ("lagging-tail", "full-incense"):
@@ -6675,7 +6670,7 @@ class DamageCalculator:
             return priority
         return priority - 0.1
 
-    # Destiny Knot: If the Pokémon gets infatuated, the Pokémon that infatuated it gets infatuated too. Returns True if it does.
+    # Destiny Knot: infatuation goes back to whoever caused it.
     # incoming_effect = the effect the Pokémon just got.
     def destiny_knot_item_attacker(self, incoming_effect):
         if self.held_item_attacker() != "destiny-knot" or incoming_effect != "infatuation":
@@ -6692,7 +6687,7 @@ class DamageCalculator:
                 return False
         return True
 
-    # Black Sludge: At the end of each turn, Poison-type Pokémon heal 1/16 of their max HP. Other Pokémon lose 1/8 instead. Returns the HP change as a fraction of its max HP.
+    # Black Sludge: Poison types heal 1/16 a turn, others lose 1/8.
     def black_sludge_item_attacker(self):
         if self.held_item_attacker() != "black-sludge":
             return 0
@@ -6710,7 +6705,7 @@ class DamageCalculator:
             return 0
         return -0.125
 
-    # Choice Scarf: Boosts the Pokémon's Speed by 50%, but it can only use the first move it picks.
+    # Choice Scarf: 1.5x Speed but locked into one move.
     def choice_scarf_item_attacker(self):
         if self.held_item_attacker() != "choice-scarf":
             return self.attacker_stats["speed"]
@@ -6720,7 +6715,7 @@ class DamageCalculator:
             return self.defender_stats["speed"]
         return self.defender_stats["speed"] * 1.5
 
-    # Sticky Barb: The Pokémon loses 1/8 of its max HP at the end of each turn. Returns the HP change as a fraction of its max HP.
+    # Sticky Barb: loses 1/8 HP each turn.
     def sticky_barb_item_attacker(self):
         if self.held_item_attacker() != "sticky-barb" or "magic-guard" in self.attacker_abilities:
             return 0
@@ -6730,13 +6725,13 @@ class DamageCalculator:
             return 0
         return -0.125
 
-    # Sticky Barb also moves to the Pokémon that hits the holder with a contact move if that Pokémon isn't holding an item. Returns True if it moves.
+    # It also sticks to whoever touches the holder, if they have no item.
     def sticky_barb_transfer_item_attacker(self):
         return self.held_item_attacker() == "sticky-barb" and self.contact_move() and self.defender_item is None
     def sticky_barb_transfer_item_defender(self):
         return self.held_item_defender() == "sticky-barb" and self.contact_move() and self.attacker_item is None
 
-    # Power items (Power Bracer, Power Belt, etc.): Halve the Pokémon's Speed. They still work with Klutz.
+    # Power items: halve Speed. Still work with Klutz.
     def power_item_attacker(self):
         if self.held_item_attacker() not in POWER_ITEMS:
             return self.attacker_stats["speed"]
@@ -6746,7 +6741,7 @@ class DamageCalculator:
             return self.defender_stats["speed"]
         return self.defender_stats["speed"] * 0.5
 
-    # Shed Shell: The Pokémon can always switch out, even if an ability like Shadow Tag is trapping it. Returns True if it's still trapped.
+    # Shed Shell: can always switch, even when trapped.
     # trapped = whether it would be trapped without Shed Shell.
     def shed_shell_item_attacker(self, trapped):
         if self.held_item_attacker() != "shed-shell":
@@ -6757,7 +6752,7 @@ class DamageCalculator:
             return trapped
         return False
 
-    # Big Root: The Pokémon heals 30% more HP from draining moves. Returns the move's drain.
+    # Big Root: heals 30% more HP from draining moves.
     def big_root_item_attacker(self):
         if self.move_data.meta is None:
             return 0
@@ -6773,7 +6768,7 @@ class DamageCalculator:
             return drain
         return drain * 1.3
 
-    # Choice Specs: Boosts the Pokémon's Sp. Atk by 50%, but it can only use the first move it picks.
+    # Choice Specs: 1.5x SpA but locked into one move.
     def choice_specs_item_attacker(self):
         if self.held_item_attacker() != "choice-specs":
             return self.attacker_stats["special-attack"]
@@ -6783,7 +6778,7 @@ class DamageCalculator:
             return self.defender_stats["special-attack"]
         return self.defender_stats["special-attack"] * 1.5
 
-    # Plates (Flame Plate, Splash Plate, etc.): Boost the power of the Pokémon's moves of the Plate's type by 20%.
+    # Plates: 1.2x moves of their type.
     def plate_item_attacker(self):
         item = self.held_item_attacker()
         if item not in PLATE_TYPES or not self.move_power or self.move_type != PLATE_TYPES[item]:
@@ -6795,7 +6790,7 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 1.2
 
-    # Red Orb: When Groudon switches in holding it, Groudon turns into Primal Groudon and its ability becomes Desolate Land. Returns its form name, types, stats and ability.
+    # Red Orb: Groudon goes Primal with Desolate Land.
     def red_orb_item_attacker(self):
         if self.held_item_attacker() != "red-orb" or self.attacker.pokedex_id != 383:
             return self.attacker.name, self.attacker.types, self.attacker.stats, self.attacker_abilities[0]
@@ -6807,7 +6802,7 @@ class DamageCalculator:
         form = BATTLE_FORMS["groudon-primal"]
         return "groudon-primal", form["types"], form["stats"], "desolate-land"
 
-    # Blue Orb: When Kyogre switches in holding it, Kyogre turns into Primal Kyogre and its ability becomes Primordial Sea. Returns its form name, types, stats and ability.
+    # Blue Orb: Kyogre goes Primal with Primordial Sea.
     def blue_orb_item_attacker(self):
         if self.held_item_attacker() != "blue-orb" or self.attacker.pokedex_id != 382:
             return self.attacker.name, self.attacker.types, self.attacker.stats, self.attacker_abilities[0]
@@ -6819,7 +6814,7 @@ class DamageCalculator:
         form = BATTLE_FORMS["kyogre-primal"]
         return "kyogre-primal", form["types"], form["stats"], "primordial-sea"
 
-    # Eviolite: Boosts the Defense and Sp. Def of a Pokémon that can still evolve by 50%. Returns its Defense and Sp. Def.
+    # Eviolite: boosts the Defense and Sp. Def of a Pokémon that can still evolve by 50%.
     def eviolite_item_attacker(self):
         defense = self.attacker_stats["defense"]
         special_defense = self.attacker_stats["special-defense"]
@@ -6833,7 +6828,7 @@ class DamageCalculator:
             return defense, special_defense
         return defense * 1.5, special_defense * 1.5
 
-    # Float Stone: Halves the Pokémon's weight. Returns its weight.
+    # Float Stone: halves its weight.
     def float_stone_item_attacker(self):
         if self.held_item_attacker() != "float-stone":
             return self.attacker.weight
@@ -6843,7 +6838,7 @@ class DamageCalculator:
             return self.defender.weight
         return max(1, self.defender.weight // 2)
 
-    # Rocky Helmet: When the Pokémon is hit by a contact move, the attacker loses 1/6 of its max HP. Returns the HP the attacker loses as a fraction of its max HP.
+    # Rocky Helmet: contact costs the attacker 1/6 HP.
     def rocky_helmet_item_attacker(self):
         if self.held_item_attacker() != "rocky-helmet" or not self.contact_move() or self.type_effectiveness_attacker() == 0:
             return 0
@@ -6857,8 +6852,7 @@ class DamageCalculator:
             return 0
         return 1 / 6
 
-    # Air Balloon: The Pokémon floats, so Ground-type moves don't affect it. The balloon pops when it's hit by any other move. Returns the move's power and True if the balloon pops.
-    # Air Balloon also means the Pokémon isn't grounded (handled in grounded_attacker / grounded_defender).
+    # Air Balloon: immune to Ground until hit by something else. Not grounded either.
     def air_balloon_item_attacker(self):
         if self.held_item_attacker() != "air-balloon" or self.status_move():
             return self.move_power, False
@@ -6872,8 +6866,8 @@ class DamageCalculator:
             return 0, False
         return self.move_power, self.type_effectiveness_defender() > 0
 
-    # Red Card: When the Pokémon is hit by a move, the attacker is forced to switch out and the card is used up. Returns True if the attacker is forced out.
-    # current_hp = the holder's HP after the hit. Suction Cups, Guard Dog and Sheer Force stop it.
+    # Red Card: forces the attacker out after a hit.
+    # current_hp = HP after the hit. Suction Cups, Guard Dog and Sheer Force stop it.
     def red_card_item_attacker(self, current_hp):
         if self.held_item_attacker() != "red-card" or self.status_move() or current_hp <= 0 or self.type_effectiveness_attacker() == 0:
             return False
@@ -6887,7 +6881,7 @@ class DamageCalculator:
             return False
         return not self.sheer_force_effects_attacker()
 
-    # Ring Target: The Pokémon loses its type immunities, so moves it would be immune to hit it for neutral dmg. Returns the type effectiveness.
+    # Ring Target: loses type immunities, so those hits are neutral.
     def ring_target_item_attacker(self):
         if self.held_item_attacker() != "ring-target":
             return self.type_effectiveness_attacker()
@@ -6913,7 +6907,7 @@ class DamageCalculator:
                 multiplier *= 0.5
         return multiplier
 
-    # Absorb Bulb: When the Pokémon is hit by a Water-type move, its Sp. Atk goes up 1 stage and the bulb is used up. Returns the Sp. Atk stage change.
+    # Absorb Bulb: Water hits give +1 SpA.
     def absorb_bulb_item_attacker(self):
         if self.held_item_attacker() != "absorb-bulb" or self.move_type != "water" or self.status_move():
             return 0
@@ -6927,7 +6921,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Cell Battery: When the Pokémon is hit by an Electric-type move, its Attack goes up 1 stage and the battery is used up. Returns the Attack stage change.
+    # Cell Battery: Electric hits give +1 Atk.
     def cell_battery_item_attacker(self):
         if self.held_item_attacker() != "cell-battery" or self.move_type != "electric" or self.status_move():
             return 0
@@ -6941,7 +6935,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Eject Button: When the Pokémon is hit by a move, it switches out and the button is used up. Returns True if it switches out.
+    # Eject Button: switches out after a hit.
     # current_hp = the holder's HP after the hit. Sheer Force stops it.
     def eject_button_item_attacker(self, current_hp):
         if self.held_item_attacker() != "eject-button" or self.status_move() or current_hp <= 0 or self.type_effectiveness_attacker() == 0:
@@ -6952,7 +6946,7 @@ class DamageCalculator:
             return False
         return not self.sheer_force_effects_attacker()
 
-    # Gems (Fire Gem, Water Gem, etc.): Boost the power of the Pokémon's first move of the Gem's type by 30%, then the Gem is used up.
+    # Gems: 1.3x the first move of their type, then used up.
     def gem_item_attacker(self):
         item = self.held_item_attacker()
         if item not in GEM_TYPES or not self.move_power or self.move_type != GEM_TYPES[item]:
@@ -6964,7 +6958,7 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 1.3
 
-    # Weakness Policy: When the Pokémon is hit by a super-effective move, its Attack and Sp. Atk go up 2 stages and it's used up. Returns the Attack and Sp. Atk stage changes.
+    # Weakness Policy: +2 Atk and SpA after a super-effective hit.
     def weakness_policy_item_attacker(self):
         if self.held_item_attacker() != "weakness-policy" or self.status_move() or self.move_name in FIXED_DAMAGE_MOVES:
             return 0, 0
@@ -6978,7 +6972,7 @@ class DamageCalculator:
             return 0, 0
         return 2, 2
 
-    # Assault Vest: Boosts the Pokémon's Sp. Def by 50%, but it can't use status moves.
+    # Assault Vest: 1.5x Sp. Def, but it can't use status moves.
     def assault_vest_item_attacker(self):
         if self.held_item_attacker() != "assault-vest":
             return self.attacker_stats["special-defense"]
@@ -6988,7 +6982,7 @@ class DamageCalculator:
             return self.defender_stats["special-defense"]
         return self.defender_stats["special-defense"] * 1.5
 
-    # Returns True if the Pokémon can use this move while holding Assault Vest. Me First still works.
+    # True if it can use this move with Assault Vest. Me First still works.
     def assault_vest_move_item_attacker(self):
         if self.held_item_attacker() != "assault-vest":
             return True
@@ -6998,7 +6992,7 @@ class DamageCalculator:
             return True
         return not self.status_move() or self.move_name == "me-first"
 
-    # Luminous Moss: When the Pokémon is hit by a Water-type move, its Sp. Def goes up 1 stage and the moss is used up. Returns the Sp. Def stage change.
+    # Luminous Moss: Water hits give +1 SpD.
     def luminous_moss_item_attacker(self):
         if self.held_item_attacker() != "luminous-moss" or self.move_type != "water" or self.status_move():
             return 0
@@ -7012,7 +7006,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Snowball: When the Pokémon is hit by an Ice-type move, its Attack goes up 1 stage and the snowball is used up. Returns the Attack stage change.
+    # Snowball: Ice hits give +1 Atk.
     def snowball_item_attacker(self):
         if self.held_item_attacker() != "snowball" or self.move_type != "ice" or self.status_move():
             return 0
@@ -7026,8 +7020,8 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Safety Goggles: The Pokémon is immune to powder and spore moves. Returns True if the move is blocked.
-    # Safety Goggles also block Effect Spore and sandstorm and hail dmg (handled in effect_spore_ability and weather_damage).
+    # Safety Goggles: immune to powder and spore moves.
+    # Goggles also block Effect Spore and weather chip.
     def safety_goggles_item_attacker(self):
         if self.held_item_attacker() != "safety-goggles":
             return False
@@ -7037,7 +7031,7 @@ class DamageCalculator:
             return False
         return self.powder_and_spore_move() and self.move_name != "rage-powder"
 
-    # Kee Berry: When the Pokémon is hit by a physical move, it eats the Berry and its Defense goes up 1 stage. Returns the Defense stage change.
+    # Kee Berry: physical hits give +1 Def.
     def kee_berry_item_attacker(self):
         if self.held_berry_attacker() != "kee-berry" or self.move_data.damage_class != "physical" or self.type_effectiveness_attacker() == 0:
             return 0
@@ -7047,7 +7041,7 @@ class DamageCalculator:
             return 0
         return self.ripen_ability_defender(1)
 
-    # Maranga Berry: When the Pokémon is hit by a special move, it eats the Berry and its Sp. Def goes up 1 stage. Returns the Sp. Def stage change.
+    # Maranga Berry: special hits give +1 SpD.
     def maranga_berry_item_attacker(self):
         if self.held_berry_attacker() != "maranga-berry" or self.move_data.damage_class != "special" or self.type_effectiveness_attacker() == 0:
             return 0
@@ -7057,8 +7051,8 @@ class DamageCalculator:
             return 0
         return self.ripen_ability_defender(1)
 
-    # Adrenaline Orb: When the Pokémon is hit by Intimidate, its Speed goes up 1 stage and the orb is used up. Returns the Speed stage change.
-    # incoming_effect = the effect the Pokémon just got. speed_stage = its current Speed stage.
+    # Adrenaline Orb: Intimidate gives +1 Speed.
+    # incoming_effect = what it just got. speed_stage = its Speed stage now.
     def adrenaline_orb_item_attacker(self, incoming_effect, speed_stage=0):
         if self.held_item_attacker() != "adrenaline-orb" or incoming_effect != "intimidate" or speed_stage >= 6:
             return 0
@@ -7068,7 +7062,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Terrain Seeds (Electric Seed, Grassy Seed, etc.): When the matching terrain is up, the Pokémon's Defense or Sp. Def goes up 1 stage and the seed is used up. Returns the stat and the stage change.
+    # Terrain Seeds: +1 Def or SpD when their terrain is up.
     def terrain_seed_item_attacker(self):
         item = self.held_item_attacker()
         if item not in TERRAIN_SEEDS or self.terrain != TERRAIN_SEEDS[item][0]:
@@ -7080,7 +7074,7 @@ class DamageCalculator:
             return None, 0
         return TERRAIN_SEEDS[item][1], 1
 
-    # Memories (Fire Memory, Water Memory, etc.): Silvally's Multi-Attack becomes the Memory's type. Silvally's own type change is in rks_system_ability. Returns the move's type.
+    # Memories: change Multi-Attack's type. Silvally's own type is in rks_system_ability.
     def memory_item_attacker(self):
         item = self.held_item_attacker()
         if item not in MEMORY_TYPES or self.move_name != "multi-attack":
@@ -7092,7 +7086,7 @@ class DamageCalculator:
             return self.move_type
         return MEMORY_TYPES[item]
 
-    # Throat Spray: After the Pokémon uses a sound move, its Sp. Atk goes up 1 stage and the spray is used up. Returns the Sp. Atk stage change.
+    # Throat Spray: +1 SpA after a sound move.
     def throat_spray_item_attacker(self):
         if self.held_item_attacker() != "throat-spray" or not self.sound_move() or self.sheer_force_effects_attacker():
             return 0
@@ -7106,7 +7100,7 @@ class DamageCalculator:
             return 0
         return 1
 
-    # Eject Pack: When the Pokémon's stats are lowered, it switches out and the pack is used up. Parting Shot doesn't trigger it. Returns True if it switches out.
+    # Eject Pack: switches out after a stat drop. Not from Parting Shot.
     # stat_changes = the stat changes the Pokémon just got.
     def eject_pack_item_attacker(self, stat_changes):
         if self.held_item_attacker() != "eject-pack" or self.move_name == "parting-shot":
@@ -7117,7 +7111,7 @@ class DamageCalculator:
             return False
         return any(change < 0 for change in stat_changes.values())
 
-    # Room Service: When Trick Room is set, the Pokémon's Speed goes down 1 stage and it's used up. Returns the Speed stage change.
+    # Room Service: -1 Speed when Trick Room goes up.
     # trick_room = True if Trick Room is up.
     def room_service_item_attacker(self, trick_room):
         if self.held_item_attacker() != "room-service" or not trick_room:
@@ -7128,7 +7122,7 @@ class DamageCalculator:
             return 0
         return -1
 
-    # Utility Umbrella: The Pokémon isn't affected by sun or rain. Returns the weather the Pokémon is affected by.
+    # Utility Umbrella: isn't affected by sun or rain.
     def utility_umbrella_item_attacker(self):
         weather = self.current_weather()
         if self.held_item_attacker() == "utility-umbrella" and weather in ("sun", "extreme-sun", "rain", "heavy-rain"):
@@ -7140,7 +7134,7 @@ class DamageCalculator:
             return None
         return weather
 
-    # Adamant Crystal, Lustrous Globe and Griseous Core: Dialga, Palkia and Giratina change to their Origin Forme while holding them. Giratina's ability becomes Levitate. Returns its form name, types, stats and ability.
+    # Origin items: Dialga, Palkia and Giratina go Origin. Giratina gets Levitate.
     # Their power boost is in adamant_orb_item, lustrous_orb_item and griseous_orb_item.
     def origin_forme_item_attacker(self):
         item = self.held_item_attacker()
@@ -7161,7 +7155,7 @@ class DamageCalculator:
             return form_name, form["types"], form["stats"], "levitate"
         return form_name, form["types"], form["stats"], self.defender_abilities[0]
 
-    # Booster Energy: Activates Protosynthesis without sun or Quark Drive without Electric Terrain, then it's used up. Returns True if it's used.
+    # Booster Energy: turns on Protosynthesis or Quark Drive without the field.
     # Pass this into protosynthesis_ability / quark_drive_ability as booster_energy.
     def booster_energy_item_attacker(self):
         if self.held_item_attacker() != "booster-energy":
@@ -7176,14 +7170,14 @@ class DamageCalculator:
             return True
         return "quark-drive" in self.defender_abilities and self.terrain != "electric-terrain"
 
-    # Ability Shield: The Pokémon's ability can't be changed or ignored by other Pokémon (Mold Breaker, Neutralizing Gas, Mummy, etc.). It still works with Klutz. Returns True if the ability is protected.
+    # Ability Shield: its ability can't be changed or ignored. Works with Klutz.
     def ability_shield_item_attacker(self):
         return self.held_item_attacker() == "ability-shield"
     def ability_shield_item_defender(self):
         return self.held_item_defender() == "ability-shield"
 
-    # Clear Amulet: Other Pokémon's moves and abilities can't lower this Pokémon's stats. It also blocks Intimidate.
-    # stage_change = how many stages the stat is changing. Returns the stage change that actually happens.
+    # Clear Amulet: stats can't be lowered by others, Intimidate included.
+    # stage_change = how many stages the stat is changing.
     def clear_amulet_item_attacker(self, stage_change, from_opponent=True):
         if self.held_item_attacker() != "clear-amulet":
             return stage_change
@@ -7197,7 +7191,7 @@ class DamageCalculator:
             return 0
         return stage_change
 
-    # Mirror Herb: When the other Pokémon's stats go up, the Pokémon copies the boosts and the herb is used up. Returns the stat changes it copies.
+    # Mirror Herb: copies the foe's stat boosts once.
     # opponent_stat_changes = the stat changes the other Pokémon just got.
     def mirror_herb_item_attacker(self, opponent_stat_changes):
         if self.held_item_attacker() != "mirror-herb":
@@ -7208,7 +7202,7 @@ class DamageCalculator:
             return {}
         return {stat: change for stat, change in opponent_stat_changes.items() if change > 0}
 
-    # Punching Glove: Boosts the power of the Pokémon's punching moves by 10%, and they don't make contact. Returns the move's power and True if it makes contact.
+    # Punching Glove: 1.1x punches and they don't make contact.
     def punching_glove_item_attacker(self):
         if self.held_item_attacker() != "punching-glove" or self.move_name not in PUNCHING_MOVES:
             return self.move_power, self.contact_move()
@@ -7222,8 +7216,8 @@ class DamageCalculator:
             return self.move_power, False
         return self.move_power * 1.1, False
 
-    # Covert Cloak: The Pokémon isn't affected by the extra effects of moves (flinching, stat drops, status, etc.). It also blocks Poison Touch and Toxic Chain.
-    # Returns (ailment_chance, flinch_chance) as decimals, so roll them with: random.random() < chance
+    # Covert Cloak: ignores side effects of moves, Poison Touch and Toxic Chain too.
+    # Gives (ailment_chance, flinch_chance) as decimals.
     def covert_cloak_item_attacker(self):
         ailment_chance, flinch_chance, _ = self.serene_grace_ability_defender()
         if self.held_item_attacker() != "covert-cloak" or self.status_move():
@@ -7235,7 +7229,7 @@ class DamageCalculator:
             return ailment_chance, flinch_chance
         return 0, 0
 
-    # Loaded Dice: The Pokémon's multi-hit moves hit more times. 2-5 hit moves hit 4 or 5 times and Population Bomb hits 4-10 times. Returns how many times the move hits.
+    # Loaded Dice: 2-5 hit moves hit 4-5 times, Population Bomb 4-10.
     def loaded_dice_item_attacker(self):
         if self.held_item_attacker() != "loaded-dice" or "skill-link" in self.attacker_abilities:
             return self.skill_link_ability_attacker()
@@ -7253,7 +7247,7 @@ class DamageCalculator:
             return random.choice((4, 5))
         return self.skill_link_ability_defender()
 
-    # Masks (Wellspring Mask, Hearthflame Mask, Cornerstone Mask): Boost the power of Ogerpon's moves by 20%.
+    # Masks: 1.2x Ogerpon's moves.
     def ogerpon_mask_item_attacker(self):
         if self.held_item_attacker() not in OGERPON_MASKS or self.attacker.pokedex_id != 1017 or not self.move_power:
             return self.move_power
@@ -7263,7 +7257,7 @@ class DamageCalculator:
             return self.move_power
         return self.move_power * 1.2
 
-    # Masks also change Ogerpon's form, type and ability. Returns its form name, types, stats and ability.
+    # Masks also change Ogerpon's form, type and ability.
     def ogerpon_mask_form_item_attacker(self):
         item = self.held_item_attacker()
         if item not in OGERPON_MASKS or self.attacker.pokedex_id != 1017:
@@ -7277,7 +7271,7 @@ class DamageCalculator:
         mask_type, ability = OGERPON_MASKS[item]
         return "ogerpon-" + item, ["grass", mask_type], self.defender.stats, ability
 
-    # Ivy Cudgel becomes the type of Ogerpon's mask. Returns the move's type.
+    # Ivy Cudgel becomes the type of Ogerpon's mask.
     def ivy_cudgel_item_attacker(self):
         item = self.held_item_attacker()
         if item not in OGERPON_MASKS or self.move_name != "ivy-cudgel":
@@ -7290,11 +7284,11 @@ class DamageCalculator:
         return OGERPON_MASKS[item][0]
 
     # -------- Damage Calculation --------
-    # calculate() puts everything together and works out the dmg the attacker's move does to the defender, the same way the Gen 9 games (and Smogon's calc) do.
-    # Order: battle forms -> abilities that get ignored -> move type -> immunities -> base power -> attack -> defense -> base dmg -> weather and crit -> 16 random rolls -> STAB -> type effectiveness -> burn -> final modifiers.
+    # calculate() works out the damage the same way the Gen 9 games and Smogon's calc do.
+    # Order: forms, ignored abilities, type, immunities, power, attack, defense, base damage, weather and crit, rolls, STAB, effectiveness, burn, final modifiers.
     # Only works attacker to defender -> Will add defenderr to attacker soon. 
 
-    # The Pokémon's Speed after stat stages, abilities, items and paralysis. Used for turn order and moves like Gyro Ball.
+    # Speed after stages, abilities, items and paralysis.
     # boosts = its stat stages, like {"speed": 1}.
     def final_speed_attacker(self, boosts=None):
         boosts = boosts or {}
@@ -7327,7 +7321,7 @@ class DamageCalculator:
             speed = speed // 2
         return speed
 
-    # Protosynthesis and Quark Drive boost the Pokémon's highest stat, counting stat stages. Returns that stat, or None if neither is active.
+    # Protosynthesis and Quark Drive pick the highest stat after stages.
     # boosts = its stat stages.
     def paradox_boosted_stat_attacker(self, boosts=None):
         boosts = boosts or {}
@@ -7342,7 +7336,7 @@ class DamageCalculator:
             return None
         return max(("attack", "defense", "special-attack", "special-defense", "speed"), key=lambda stat: apply_stage(self.defender_stats[stat], boosts.get(stat, 0)))
 
-    # The Pokémon's weight in hectograms (same as the database) after Heavy Metal, Light Metal and Float Stone.
+    # Weight in hectograms after Heavy Metal, Light Metal and Float Stone.
     def final_weight_attacker(self):
         weight = self.heavy_metal_ability_attacker()
         if weight == self.attacker.weight:
@@ -7358,7 +7352,7 @@ class DamageCalculator:
             weight = max(1, weight // 2)
         return weight
 
-    # Swaps in a new form for the attacker or defender for the rest of the calc. The form's base stats go through calculate_stats with the same build.
+    # Swaps in a new form for the rest of the calc, with the same build.
     # side = "attacker" or "defender".
     def change_form(self, side, name, types, base_stats, ability):
         form = copy.copy(getattr(self, side))
@@ -7370,8 +7364,7 @@ class DamageCalculator:
         setattr(self, f"{side}_stats", calculate_stats(form.stats, getattr(self, f"{side}_build"), form.pokedex_id))
         setattr(self, f"{side}_abilities", [ability])
 
-    # Changes each Pokémon into the form its held item forces (Primal Groudon and Kyogre, the Origin Formes, Ogerpon's masks, Arceus's Plates, Silvally's Memories),
-    # Castform into its weather form, and Aegislash into Blade Forme when it attacks.
+    # Item forms (Primals, Origin, masks, Plates, Memories), Castform's weather form, and Blade Forme on attack.
     def use_battle_forms(self):
         for form_function in (self.red_orb_item_attacker, self.blue_orb_item_attacker, self.origin_forme_item_attacker, self.ogerpon_mask_form_item_attacker):
             name, types, base_stats, ability = form_function()
@@ -7406,7 +7399,7 @@ class DamageCalculator:
         if name != self.attacker.name:
             self.change_form("attacker", name, types, base_stats, self.attacker_abilities[0])
 
-    # Neutralizing Gas, Mold Breaker (and the moves that act like it) stop the other Pokémon's abilities from working for this calc.
+    # Neutralizing Gas and Mold Breaker turn off the other side's abilities.
     def ignore_abilities(self):
         attacker_abilities = self.neutralizing_gas_ability_defender()
         defender_abilities = self.neutralizing_gas_ability_attacker()
@@ -7417,7 +7410,7 @@ class DamageCalculator:
         if self.move_name in ABILITY_IGNORING_MOVES and not self.ability_shield_item_defender():
             self.defender_abilities = [ability for ability in self.defender_abilities if ability not in BREAKABLE_ABILITIES] or [""]
 
-         # Works out the move's type after items, abilities and the field change it. Returns the type and True if an -ate ability or Normalize changed it (those also boost its power by 20%).
+         # Works out the move's type after items, abilities and the field change it.
     def final_move_type(self):
         name = self.move_name
         if name == "weather-ball":
@@ -7488,7 +7481,7 @@ class DamageCalculator:
             effectiveness = 0.5
         return effectiveness
     
-      # Checks the defender's abilities, its item, primal weather and Psychic Terrain for anything that stops the move completely. Returns True if the move does no dmg.
+      # Anything that stops the move outright.
     def move_blocked(self):
         name = self.move_name
         # Moves that fail on their own in some situations.
@@ -7515,7 +7508,7 @@ class DamageCalculator:
             return True
         return self.terrain_blocks_priority_defender()
     
-      # Moves that do a set amount of dmg (Seismic Toss, Super Fang, one-hit KO moves, etc.). Returns the dmg, or None if the move isn't one of them.
+      # Moves that do a set amount of dmg (Seismic Toss, Super Fang, one-hit KO moves, etc.).
     def fixed_damage(self, attacker_hp, defender_hp):
         name = self.move_name
         if name in ("seismic-toss", "night-shade"):
@@ -7538,7 +7531,7 @@ class DamageCalculator:
             return defender_hp
         return None
     
-     # Knock Off does 50% more dmg if the target is holding an item it can knock off. Returns True if it gets the boost.
+     # Knock Off does 50% more dmg if the target is holding an item it can knock off.
     def knock_off_boost(self):
         item = self.defender_item
         if item is None or UNREMOVABLE_ITEMS.get(item) == self.defender.pokedex_id:
@@ -7551,7 +7544,7 @@ class DamageCalculator:
             return False
         return True
 
-    # Works out the power of moves whose power depends on weight, Speed, HP, stat stages, status, items, terrain or weather. Returns the power before modifiers, or None for moves that do set dmg. (This one was quite difficult to figure out :o) 
+    # Power for moves that depend on weight, Speed, HP, stages, status, items or field.
     def variable_move_power(self, attacker_hp, defender_hp, attacker_boosts, defender_boosts, attacker_speed, defender_speed):
         name = self.move_name
         power = self.move_power
@@ -7604,7 +7597,7 @@ class DamageCalculator:
                    or (name in ("bolt-beak", "fishious-rend") and attacker_speed > defender_speed))
         return power * 2 if doubled else power
 
-    # How many times the move hits. 2-5 hit moves count as 3 hits (4 with Loaded Dice, 5 with Skill Link), same as Smogon's calc. This is done for simplicity sake. 
+    # 2-5 hit moves count as 3 hits (4 with Loaded Dice, 5 with Skill Link), like Smogon's calc. Keeps it simple.
     def damage_calc_hits(self):
         meta = self.move_data.meta or {}
         min_hits = meta.get("min_hits") or MISSING_HIT_COUNTS.get(self.move_name, 1)
@@ -7615,14 +7608,14 @@ class DamageCalculator:
             return 4
         return 3
 
-    # Doubles: the defender's ally's ability counts unless Mold Breaker or a move like Sunsteel Strike ignores it, same as the defender's own.
+    # Doubles: the defender's ally's ability counts unless Mold Breaker skips it.
     def defender_ally_has(self, ability):
         if self.defender_ally_ability != ability:
             return False
         breaks_abilities = any(breaker in self.attacker_abilities for breaker in ("mold-breaker", "teravolt", "turboblaze")) or self.move_name in ABILITY_IGNORING_MOVES
         return not (breaks_abilities and ability in BREAKABLE_ABILITIES)
 
-    # The move's power after every ability, item, terrain and move effect that changes it. Same order as the games.
+    # Power after every ability, item, terrain and move effect, in the games' order.
     def final_base_power(self, physical, effectiveness, ate_changed, moves_last, makes_contact, attacker_boosts, defender_hp):
         name = self.move_name
         power = self.move_power
@@ -7657,10 +7650,10 @@ class DamageCalculator:
         # Abilities that boost certain kinds of moves by 30%.
         for new_power in (self.sheer_force_ability_attacker(), self.sand_force_ability_attacker(), self.analytic_ability_attacker(moves_last), self.punk_rock_power_attacker()):
             modifiers.append(modifier_from(new_power, power))
-        # Tough Claws goes by whether the move ends up making contact (Punching Glove, Long Reach and Shell Side Arm can change it).
+        # Tough Claws checks if it really makes contact.
         if makes_contact and "tough-claws" in self.attacker_abilities:
             modifiers.append(5325)
-        # Doubles: an ally with Battery boosts special moves by 30%, and an ally with Power Spot boosts every move by 30%.
+        # Doubles: Battery is 1.3x special, Power Spot is 1.3x everything.
         if self.attacker_ally_ability == "battery" and not physical:
             modifiers.append(5325)
         if self.attacker_ally_ability == "power-spot":
@@ -7674,12 +7667,12 @@ class DamageCalculator:
         for new_power in (self.gem_item_attacker(), self.adamant_orb_item_attacker(), self.lustrous_orb_item_attacker(), self.griseous_orb_item_attacker(), self.soul_dew_item_attacker(),
                           self.type_boost_item_attacker(), self.plate_item_attacker(), self.ogerpon_mask_item_attacker(), self.punching_glove_item_attacker()[0]):
             modifiers.append(modifier_from(new_power, power))
-        # Muscle Band and Wise Glasses go by the category the move ends up using (Photon Geyser and Shell Side Arm can switch).
+        # Muscle Band and Wise Glasses use the final category.
         if (physical and self.held_item_attacker() == "muscle-band") or (not physical and self.held_item_attacker() == "wise-glasses"):
             modifiers.append(4505)
         return max(1, poke_round(power * chain_modifiers(modifiers, 41, 2097152) / 4096))
 
-    # The attacking stat after stat stages and modifiers. Foul Play uses the target's Attack and Body Press uses Defense.
+    # Attacking stat after stages and modifiers. Foul Play and Body Press are special cases.
     def final_attack(self, physical, critical_hit, attacker_boosts, defender_boosts, attacker_hp):
         if self.move_name == "foul-play":
             attack, stage = self.defender_stats["attack"], defender_boosts.get("attack", 0)
@@ -7709,7 +7702,7 @@ class DamageCalculator:
             modifiers.append(modifier_from(pinch_ability(attacker_hp, self.attacker_stats["hp"]), power))
         for new_power in (self.steelworker_ability_attacker(), self.dragons_maw_ability_attacker(), self.rocky_payload_ability_attacker(), self.fire_mane_ability_attacker(), self.transistor_ability_attacker(), self.water_bubble_power_attacker()):
             modifiers.append(modifier_from(new_power, power))
-        # Doubles: an ally's Flower Gift boosts Attack by 50% in sun, and an ally's Steely Spirit boosts Steel moves by 50%.
+        # Doubles: ally Flower Gift is 1.5x Atk in sun, ally Steely Spirit is 1.5x Steel.
         if physical and self.attacker_ally_ability == "flower-gift" and "flower-gift" not in self.attacker_abilities and self.current_weather() in ("sun", "extreme-sun"):
             modifiers.append(6144)
         if self.attacker_ally_ability == "steely-spirit" and self.move_type == "steel":
@@ -7734,12 +7727,12 @@ class DamageCalculator:
                 modifiers.append(modifier_from(new_stat, base_stat))
         return max(1, poke_round(attack * chain_modifiers(modifiers, 410, 131072) / 4096))
     
-    # The defending stat after stat stages, weather and modifiers. Psyshock, Psystrike and Secret Sword hit Defense even though they're special.
+    # Defending stat. Psyshock and friends hit Defense.
     def final_defense(self, physical_hit, critical_hit, attacker_boosts, defender_boosts):
         stat = "defense" if physical_hit else "special-defense"
         defense = self.defender_stats[stat]
         stage = defender_boosts.get(stat, 0)
-        # Crits ignore the defender's stat boosts, and Unaware and moves like Sacred Sword ignore all of its stat changes.
+        # Crits ignore defense boosts, Unaware and Sacred Sword ignore all changes.
         if stage != 0 and not (critical_hit and stage > 0) and self.move_name not in IGNORE_DEFENSE_STAGE_MOVES and "unaware" not in self.attacker_abilities:
             defense = apply_stage(defense, stage)
         # Sandstorm boosts Rock types' Sp. Def and snow boosts Ice types' Defense.
@@ -7753,7 +7746,7 @@ class DamageCalculator:
                 modifiers.append(modifier_from(new_stat, base_stat))
         else:
             flower_gift = modifier_from(self.flower_gift_ability_defender()[1], base_stat)
-            # Doubles: an ally's Flower Gift boosts Sp. Def by 50% in sun, unless the defender's own Flower Gift already does.
+            # Doubles: ally Flower Gift is 1.5x SpD in sun unless its own already is.
             if flower_gift == 4096 and self.defender_ally_has("flower-gift") and self.current_weather() in ("sun", "extreme-sun"):
                 flower_gift = 6144
             modifiers.append(flower_gift)
@@ -7766,7 +7759,7 @@ class DamageCalculator:
     def final_modifiers(self, physical, critical_hit, effectiveness, defender_hp, makes_contact, reflect, light_screen, aurora_veil, first_hit=True):
         power = self.move_power
         modifiers = []
-        # Reflect, Light Screen and Aurora Veil halve the dmg, unless it's a crit, the attacker has Infiltrator or the move breaks screens.
+        # Screens halve damage unless it crits, it's Infiltrator or the move breaks screens.
         screen_up = aurora_veil or (reflect and physical) or (light_screen and not physical)
         if screen_up and not critical_hit and self.move_name not in ("brick-break", "psychic-fangs", "raging-bull"):
             screen = to_4096(self.infiltrator_ability_attacker(True))
@@ -7806,11 +7799,11 @@ class DamageCalculator:
             modifiers.append(1024 if "ripen" in self.defender_abilities else 2048)
         return chain_modifiers(modifiers, 41, 131072)
 
-    # Works out the dmg the attacker's move does to the defender. Returns a dict with all 16 dmg rolls, the % of the defender's HP, the KO chance and the details used.
-    # critical_hit = True to calc a crit. attacker_boosts and defender_boosts = stat stages, like {"attack": 2, "speed": -1}. -> all defense boosts are ignored for crits
-    # attacker_hp and defender_hp = current HP (full HP if not given). reflect, light_screen and aurora_veil = screens on the defender's side.
-    # Doubles: doubles = True for doubles screens, spread = True if the move hits more than one target, helping_hand = True if the ally used Helping Hand,
-    # attacker_ally_ability and defender_ally_ability = each side's ally's ability, for Battery, Power Spot, Steely Spirit, Flower Gift and Friend Guard.
+    # Works out the dmg the attacker's move does to the defender.
+    # attacker_boosts and defender_boosts are stages like {"attack": 2}. Crits ignore defense boosts.
+    # HP defaults to full. Screens are on the defender's side.
+    # Doubles: doubles for doubles screens, spread for more than one target, helping_hand if the ally used it,
+    # and each side's ally ability for Battery, Power Spot, Steely Spirit, Flower Gift and Friend Guard.
     def calculate(self, critical_hit=False, attacker_boosts=None, defender_boosts=None, attacker_hp=None, defender_hp=None, reflect=False, light_screen=False, aurora_veil=False,
                   doubles=False, spread=False, helping_hand=False, attacker_ally_ability=None, defender_ally_ability=None):
         saved = {name: getattr(self, name) for name in ("attacker", "defender", "attacker_stats", "defender_stats", "attacker_types_data", "defender_types_data", "attacker_abilities", "defender_abilities", "move_type", "move_power",
@@ -7823,7 +7816,7 @@ class DamageCalculator:
             for name, value in saved.items():
                 setattr(self, name, value)
 
-    # The steps calculate() goes through, in order. -> Used Smogon's dmg formula and the damage calc in Pokémon Showdown as references. The order of modifiers is important, since some abilities and items boost the move's power while others boost the dmg after the move's power is applied.
+    # The steps, in order. Based on Smogon's formula and Showdown's calc, since the modifier order matters.
     def damage_steps(self, critical_hit, attacker_boosts, defender_boosts, attacker_hp, defender_hp, reflect, light_screen, aurora_veil):
         self.use_battle_forms()
         self.ignore_abilities()
@@ -7900,7 +7893,7 @@ class DamageCalculator:
             burned = self.status_attacker == "burn" and physical and "guts" not in self.attacker_abilities and self.move_name != "facade"
             first_hit_modifier = self.final_modifiers(physical, critical_hit, effectiveness, defender_hp, makes_contact, reflect, light_screen, aurora_veil)
             later_hit_modifier = self.final_modifiers(physical, critical_hit, effectiveness, defender_hp, makes_contact, reflect, light_screen, aurora_veil, first_hit=False)
-            # Triple Axel and Triple Kick get stronger with each hit. Other multi-hit moves hit the same each time.
+            # Triple Axel and Triple Kick get stronger each hit.
             if self.move_name == "triple-axel":
                 hit_powers = [20, 40, 60]
             elif self.move_name == "triple-kick":

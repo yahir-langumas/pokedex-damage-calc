@@ -6,12 +6,12 @@ register = template.Library()
 # Gen 5 (Black and White) sprites from PokeAPI. 
 GEN5_SPRITES = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white"
 OFFICIAL_ARTWORK = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/{}.png"
-# Gen 5 style sprites for Megas, held item forms and alternate forms like Ninetales-Alola, which PokeAPI's Gen 5 set doesn't have.
+# Gen 5 style sprites for Megas and forms PokeAPI's Gen 5 set doesn't have.
 SHOWDOWN_SPRITES = "https://play.pokemonshowdown.com/sprites"
 FORM_WORDS = ("-mega", "-origin", "-primal", "-wellspring", "-hearthflame", "-cornerstone")
 
 
-# Lets templates show database names the way people read them, like {{ move.name|pretty }} for "Close Combat".
+# Like {{ move.name|pretty }} for "Close Combat".
 @register.filter(name="pretty")
 def pretty_filter(name):
     return pretty(name)
@@ -32,7 +32,7 @@ def sprite(species, back=False, alt="", still=False):
     form = "" if isinstance(species, int) else getattr(species, "sprite_form", species.name)
     alternate = form == getattr(species, "name", "") and getattr(species, "dex_number", None)
     if alternate or any(word in form for word in FORM_WORDS):
-        # Falls back to the form's official artwork, or for a Mega to the base sprite, like the Legends: Z-A Megas Showdown doesn't have yet.
+        # Falls back to the official artwork, or the base sprite for Megas Showdown doesn't have yet.
         return {"still": f"{SHOWDOWN_SPRITES}/gen5{'-back' if back else ''}/{showdown_name(form)}.png",
                 "fallback": species.sprite if alternate else f"{GEN5_SPRITES}/{view}{number}.png", "alt": alt, "only_still": True, "pixel_fallback": not alternate}
     fallback = OFFICIAL_ARTWORK.format(number) if isinstance(species, int) else species.sprite

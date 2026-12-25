@@ -13,15 +13,15 @@ SHOWDOWN_NAMES = {
 }
 
 
-# Damage Calculator Form
+# Damage calculator
 
 SIDES = ("attacker", "defender")
 
-# Short names for each stat. The form's field names use them (attacker_ev_atk, defender_iv_spe, etc.).
+# Short stat names used in field names, like attacker_ev_atk.
 STAT_KEYS = {"hp": "hp", "atk": "attack", "def": "defense", "spa": "special-attack", "spd": "special-defense", "spe": "speed"}
 STAT_LABELS = {"hp": "HP", "attack": "Atk", "defense": "Def", "special-attack": "SpA", "special-defense": "SpD", "speed": "Spe"}
 
-# The 310 held items the damage calculator handles, Mega Stones included.
+# Every held item the calc handles, Megas included.
 ITEMS = sorted([
     "ability-shield", "absorb-bulb", "adamant-crystal", "adamant-orb", "adrenaline-orb", "aguav-berry", "air-balloon", "apicot-berry", "aspear-berry",
     "assault-vest", "babiri-berry", "berry-juice", "big-root", "black-belt", "black-glasses", "black-sludge", "blue-orb", "booster-energy",
@@ -53,12 +53,11 @@ WEATHER_CHOICES = [("", "None"), ("sun", "Sun"), ("rain", "Rain"), ("sandstorm",
 TERRAIN_CHOICES = [("", "None"), ("electric-terrain", "Electric"), ("grassy-terrain", "Grassy"), ("psychic-terrain", "Psychic"), ("misty-terrain", "Misty")]
 BOOST_CHOICES = [(stage, f"{stage:+d}" if stage else "0") for stage in range(6, -7, -1)]
 
-# The matchup the page shows before anything is picked.
+# What the page shows before anything is picked.
 DEFAULT_MATCHUP = {"attacker_pokemon": "garchomp", "defender_pokemon": "snorlax", "move": "earthquake"}
 
-# The battle the doubles calc opens with: Groudon and Rayquaza against Bronzong and Kyogre, a classic restricted VGC matchup.
-# Rayquaza's Air Lock cancels Groudon's Drought and Kyogre's Drizzle, so there's no weather. Bronzong's Levitate dodges Precipice Blades,
-# and its 0 Speed IVs (for Trick Room) make Gyro Ball hit harder.
+# Doubles opens with Groudon and Rayquaza vs Bronzong and Kyogre. Air Lock means no weather,
+# Levitate dodges Precipice Blades, and 0 Speed IVs make Gyro Ball hit harder.
 DEFAULT_BATTLE = {"pokemon_1": "groudon", "ability_1": "drought", "item_1": "clear-amulet", "nature_1": "adamant", "ev_hp_1": 252, "ev_atk_1": 252,
                   "move1_1": "precipice-blades", "move2_1": "rock-slide", "move3_1": "heat-crash", "move4_1": "protect",
                   "pokemon_2": "rayquaza", "ability_2": "air-lock", "item_2": "life-orb", "nature_2": "jolly", "ev_atk_2": 252, "ev_spe_2": 252,
@@ -69,33 +68,33 @@ DEFAULT_BATTLE = {"pokemon_1": "groudon", "ability_1": "drought", "item_1": "cle
                   "move1_e2": "origin-pulse", "move2_e2": "water-spout", "move3_e2": "ice-beam", "move4_e2": "protect"}
 
 
-# Turns database names into names people read, like "choice-scarf" into "Choice Scarf".
+# "choice-scarf" -> "Choice Scarf".
 def pretty(name):
     return name.replace("-", " ").title() if name else ""
 
 
-# Turns names people type back into database names, like "Choice Scarf" into "choice-scarf".
+# "Choice Scarf" -> "choice-scarf".
 def slug(name):
     return (name or "").strip().lower().replace(" ", "-")
 
 
-# Names without spaces or dashes, like "chienpao" for "chien-pao".
+# Like "chienpao" for "chien-pao".
 def to_id(name):
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
-# Every Pokémon by its id. Plain names point at default forms, like "urshifu" at "urshifu-single-strike".
+# Every Pokémon by id. Plain names point at the default form.
 def species_ids():
     species = {to_id(pokemon.name): pokemon for pokemon in Species.objects.all()}
     for pokemon in list(species.values()):
         species.setdefault(to_id(pokemon.name.split("-")[0]), pokemon)
-        # Showdown and Smogon's names for forms, like Indeedee-F.
+        # Showdown's names for forms, like Indeedee-F.
         if pokemon.name in SHOWDOWN_NAMES:
             species.setdefault(to_id(SHOWDOWN_NAMES[pokemon.name]), pokemon)
     return species
 
 
-# Labels a nature with the stats it raises and lowers, like "Adamant (+Atk, -SpA)".
+# Like "Adamant (+Atk, -SpA)".
 def nature_label(nature):
     raised, lowered = NATURES[nature]
     if raised is None:
@@ -106,7 +105,7 @@ def nature_label(nature):
 NATURE_CHOICES = [(nature, nature_label(nature)) for nature in sorted(NATURES)]
 
 
-# Every input on the calc page. Each side gets a Pokémon, ability, item, level, nature, status, current HP and HP %, IVs, EVs and stat stages.
+# Every input on the calc page.
 class DamageCalcForm(forms.Form):
     move = forms.CharField()
     weather = forms.ChoiceField(choices=WEATHER_CHOICES, required=False)
@@ -116,7 +115,7 @@ class DamageCalcForm(forms.Form):
     light_screen = forms.BooleanField(required=False)
     aurora_veil = forms.BooleanField(required=False)
 
-    # Adds the same fields for both sides.
+    # Same fields for both sides.
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         number = {"class": "num", "inputmode": "numeric"}
@@ -137,13 +136,13 @@ class DamageCalcForm(forms.Form):
                 if key != "hp":
                     self.fields[f"{side}_boost_{key}"] = forms.TypedChoiceField(label=f"{label} stage", choices=BOOST_CHOICES, coerce=int, initial=0, empty_value=0, required=False)
 
-    # The starting values for every field, with the default matchup filled in unless matchup=False (for a blank calc).
+    # Starting values. matchup=False gives a blank calc.
     @classmethod
     def default_data(cls, matchup=True):
         defaults = {name: field.initial for name, field in cls().fields.items() if field.initial is not None}
         return {**defaults, **DEFAULT_MATCHUP} if matchup else defaults
 
-    # Checks the Pokémon, move, abilities, items and builds. Adds the Species, Moves and full builds to cleaned_data.
+    # Checks everything and puts the Species, Moves and builds in cleaned_data.
     def clean(self):
         data = super().clean()
         for side in SIDES:
@@ -174,8 +173,7 @@ class DamageCalcForm(forms.Form):
             data["move_data"] = move
         return data
 
-    # Every error with the field it's for, like "Attacker Spe EVs: Ensure this value is less than or equal to 252."
-    # A box that hasn't been filled in yet isn't a mistake, so "This field is required" is left out. The page asks for the missing picks instead.
+    # Every error with its field name. Empty boxes aren't errors yet.
     def error_list(self):
         messages = []
         for name, errors in self.errors.as_data().items():
@@ -185,22 +183,22 @@ class DamageCalcForm(forms.Form):
                     messages += [f"{label}: {message}" if label else message for message in error.messages]
         return messages
 
-    # One side's level, nature, EVs and IVs, in the format make_build takes. Blank fields use the defaults.
+    # One side's build for make_build. Blanks use the defaults.
     def build(self, side, data):
         evs = {stat: data.get(f"{side}_ev_{key}") or 0 for key, stat in STAT_KEYS.items()}
         ivs = {stat: MAX_IV if data.get(f"{side}_iv_{key}") is None else data[f"{side}_iv_{key}"] for key, stat in STAT_KEYS.items()}
         return {"level": data.get(f"{side}_level") or DEFAULT_LEVEL, "nature": data.get(f"{side}_nature") or DEFAULT_NATURE, "evs": evs, "ivs": ivs}
 
-    # One side's stat stages, like {"attack": 2}. Only stages that aren't 0 are kept.
+    # Non-zero stat stages, like {"attack": 2}.
     def boosts(self, side):
         stages = {stat: self.cleaned_data.get(f"{side}_boost_{key}") or 0 for key, stat in STAT_KEYS.items() if key != "hp"}
         return {stat: stage for stat, stage in stages.items() if stage}
 
-    # Builds the DamageCalculator from the form. Only call this after is_valid().
+    # Only call this after is_valid().
     def make_calculator(self):
         data = self.cleaned_data
         move = data["move_data"]
-        # A blank weather or terrain box uses what the abilities set.
+        # Blank weather or terrain falls back to the abilities.
         weather, terrain = field_from_abilities([(data[f"{side}_species"], data[f"{side}_ability"], data[f"{side}_item"], data[f"{side}_build"]) for side in ("attacker", "defender")])
         data["weather"] = data["weather"] or weather or ""
         data["terrain"] = data["terrain"] or terrain or ""
@@ -209,7 +207,7 @@ class DamageCalcForm(forms.Form):
                                 data["attacker_ability"] or None, data["defender_ability"] or None, data["attacker_item"] or None, data["defender_item"] or None,
                                 data["attacker_build"], data["defender_build"])
 
-    # The options calculate() takes: crit, stat stages, current HP and screens.
+    # Options for calculate().
     def calc_options(self, calc):
         data = self.cleaned_data
         return {"critical_hit": data["critical_hit"], "attacker_boosts": self.boosts("attacker"), "defender_boosts": self.boosts("defender"),
@@ -218,7 +216,7 @@ class DamageCalcForm(forms.Form):
                 "reflect": data["reflect"], "light_screen": data["light_screen"], "aurora_veil": data["aurora_veil"]}
 
 
-# A Pokémon's current HP. The HP box wins over the HP % box, and both blank means full HP. Always between 1 and its max HP.
+# HP box beats HP %, both blank means full. Always 1 to max.
 def current_hp(max_hp, hp, percent):
     if hp is not None:
         return max(1, min(hp, max_hp))
@@ -227,7 +225,7 @@ def current_hp(max_hp, hp, percent):
     return max(1, max_hp * percent // 100)
 
 
-# The boxes for a Pokémon's current HP and HP %. The page's script keeps them in step.
+# The HP and HP % boxes. The page script keeps them in sync.
 def hp_field(label):
     return forms.IntegerField(label=label, min_value=1, required=False, widget=forms.NumberInput(attrs={"class": "num", "inputmode": "numeric", "placeholder": "Full", "data-hp": True}))
 
@@ -238,23 +236,23 @@ def hp_percent_field(label):
 
 
 
-# Team Builder Form
+# Team builder
 
 TEAM_SIZE = 6
 MOVE_SLOTS = 4
 ENEMY = "e"
 
 
-# The slots for one team. Your team's slots are 1 to 6, and the enemy team's are e1 to e6.
+# Your slots are 1-6, the enemy's are e1-e6.
 def team_slots(prefix=""):
     return [f"{prefix}{number}" for number in range(1, TEAM_SIZE + 1)]
 
 
-# Moves Smeargle's Sketch can't copy. Taken from Pokémon Showdown's move data.
+# Moves Sketch can't copy, from Showdown's data.
 NO_SKETCH_MOVES = {"blazing-torque", "combat-torque", "dark-void", "hyperspace-fury", "magical-torque", "noxious-torque", "revival-blessing", "struggle", "tera-starstorm", "wicked-torque"}
 
 
-# Every move a Pokémon can learn. Smeargle can learn almost any move with Sketch. A Pokémon with no learnset can't learn anything.
+# Everything a Pokémon can learn. Smeargle can Sketch almost anything.
 def learnable_moves(species):
     learnset = Learnset.objects.filter(species_id=species.pokedex_id).first()
     if learnset is None:
@@ -264,11 +262,9 @@ def learnable_moves(species):
     return Moves.objects.filter(name__in=learnset.moves)
 
 
-# The teams the team builder opens with: the 2016 World Championships final. Your team is Wolfe Glick's (1st, limitlessvgc.com/teams/1)
-# and the enemy team is Jonathan Evans' (2nd, limitlessvgc.com/teams/212).
-# Wolfe's Gengar holds Gengarite and Evans' Manectric holds Manectite, so they battle as Megas.
-# Blue Orb and Red Orb still make Kyogre and Groudon Primal. Left off for now: Rayquaza's Focus Sash, Raichu's Fake Out (a Pichu egg move)
-# and Hidden Power Water on Evans' Gengar and Manectric (the learnsets are from games after Hidden Power was removed). Their Hidden Power IVs stay.
+# The team builder opens with the 2016 Worlds final: Wolfe Glick (limitlessvgc.com/teams/1)
+# vs Jonathan Evans (limitlessvgc.com/teams/212). Gengar and Manectric hold their Mega Stones.
+# Left off: Rayquaza's Focus Sash, Raichu's Fake Out and Hidden Power Water, since the learnsets don't have them.
 DEFAULT_TEAM = {"pokemon_1": "rayquaza", "ability_1": "air-lock", "nature_1": "jolly", "ev_hp_1": 4, "ev_atk_1": 252, "ev_spe_1": 252,
                 "move1_1": "dragon-ascent", "move2_1": "protect", "move3_1": "swords-dance", "move4_1": "extreme-speed",
                 "pokemon_2": "kyogre", "ability_2": "drizzle", "item_2": "blue-orb", "nature_2": "modest", "ev_hp_2": 204, "ev_def_2": 204, "ev_spa_2": 44, "ev_spd_2": 4, "ev_spe_2": 52,
@@ -295,17 +291,17 @@ DEFAULT_TEAM = {"pokemon_1": "rayquaza", "ability_1": "air-lock", "nature_1": "j
                 "move1_e6": "brave-bird", "move2_e6": "taunt", "move3_e6": "tailwind", "move4_e6": "will-o-wisp"}
 
 
-# Your team's six slots and the enemy team's six slots. Each slot has a Pokémon, its ability, item, level, nature, EVs, IVs and moves.
+# Six slots per team.
 class TeamForm(forms.Form):
-    # Each side's slots and what errors call them. The doubles calc uses the same form with two slots a side.
+    # Slots per side and how errors name them. Doubles uses two a side.
     YOUR_SLOTS = team_slots()
     ENEMY_SLOTS = team_slots(ENEMY)
     YOUR_NAME = "your team"
     ENEMY_NAME = "the enemy team"
-    # What the page opens with when the link is empty. ?empty=1 opens it blank instead.
+    # Used when the link is empty. ?empty=1 opens it blank.
     DEFAULT = DEFAULT_TEAM
 
-    # Adds the same fields for each slot. Field names end with the slot, like ev_atk_3 for your team or ev_atk_e3 for the enemy team.
+    # Same fields per slot, like ev_atk_3 or ev_atk_e3.
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         text = {"autocomplete": "off", "spellcheck": "false"}
@@ -322,7 +318,7 @@ class TeamForm(forms.Form):
             for move in range(1, MOVE_SLOTS + 1):
                 self.fields[f"move{move}_{slot}"] = forms.CharField(label=f"Move {move}", required=False, widget=forms.TextInput(attrs={**text, "list": f"moves-{slot}", "placeholder": "No move", "aria-label": f"Move {move}", "data-slug": True}))
 
-    # The team's link only has the values that were changed, so this fills in the rest (level 50, neutral nature, 31 IVs, 0 EVs).
+    # Links only hold changed values, so fill in the defaults.
     @classmethod
     def with_defaults(cls, data):
         defaults = {name: field.initial for name, field in cls().fields.items() if field.initial is not None}
@@ -335,7 +331,7 @@ class TeamForm(forms.Form):
         data["enemy_team"] = self.clean_team(data, self.ENEMY_SLOTS, self.ENEMY_NAME)
         return data
 
-    # Checks one team's slots. Like in real formats, a team can't have the same Pokémon twice, but the two teams can share Pokémon.
+    # No duplicate Pokémon on a team, but both teams can share one.
     def clean_team(self, data, slots, team_name):
         team = []
         for slot in slots:
@@ -345,20 +341,19 @@ class TeamForm(forms.Form):
             team.append(species)
         return team
 
-    # Looks up a slot's Pokémon. Returns None if the slot is empty, the name is wrong or the Pokémon (or another form of it) is already on the team.
+    # The slot's Pokémon, or None if it's empty, wrong or a repeat.
     def clean_pokemon(self, data, slot, team, team_name):
         typed = (data.get(f"pokemon_{slot}") or "").strip()
         species = Species.objects.filter(name=slug(typed)).first() if typed else None
         if typed and species is None:
             self.add_error(f"pokemon_{slot}", f"{typed} isn't a Pokémon.")
-        # Forms count as the same Pokémon, so Raichu and Raichu-Alola can't both be on a team.
+        # Forms count as the same Pokémon.
         elif species is not None and species.number in [pokemon.number for pokemon in team if pokemon]:
             self.add_error(f"pokemon_{slot}", f"{pretty(species.name)} is already on {team_name}.")
             return None
         return species
 
-    # Checks a slot's ability, item, moves, EVs and IVs. A Pokémon can't know the same move twice.
-    # Keeps the slot's Pokémon, ability, item and moves in cleaned_data, so the matchups can use them. Returns its Mega form if it holds its Mega Stone.
+    # Checks a slot's set and keeps it in cleaned_data. Returns the Mega if it holds its stone.
     def clean_set(self, data, slot, species):
         typed_item = data.get(f"item_{slot}") or ""
         if slug(typed_item) and slug(typed_item) not in ITEMS:
@@ -391,13 +386,13 @@ class TeamForm(forms.Form):
             self.add_error(f"pokemon_{slot}", str(error))
         return species
 
-    # One slot's level, nature, EVs and IVs, in the format make_build takes. Blank fields use the defaults.
+    # One slot's build for make_build. Blanks use the defaults.
     def build(self, slot, data):
         evs = {stat: data.get(f"ev_{key}_{slot}") or 0 for key, stat in STAT_KEYS.items()}
         ivs = {stat: MAX_IV if data.get(f"iv_{key}_{slot}") is None else data[f"iv_{key}_{slot}"] for key, stat in STAT_KEYS.items()}
         return {"level": data.get(f"level_{slot}") or DEFAULT_LEVEL, "nature": data.get(f"nature_{slot}") or DEFAULT_NATURE, "evs": evs, "ivs": ivs}
 
-    # A slot's errors with the field they're for, like "Atk EVs: Ensure this value is less than or equal to 252." An empty slot only shows errors about its Pokémon.
+    # A slot's errors with field names. Empty slots only complain about the Pokémon.
     def slot_errors(self, slot, has_pokemon):
         messages = []
         for name, errors in self.errors.items():
@@ -408,13 +403,13 @@ class TeamForm(forms.Form):
 
 
 
-# Doubles Calculator Form
+# Doubles calculator
 
-# The screens each side can have up.
+# Screens each side can have up.
 SCREENS = ("reflect", "light_screen", "aurora_veil")
 
 
-# The doubles calc page: two Pokémon a side with the same sets as the team builder, plus the field.
+# Doubles: two Pokémon a side plus the field.
 class DoublesForm(TeamForm):
     YOUR_SLOTS = ["1", "2"]
     ENEMY_SLOTS = [f"{ENEMY}1", f"{ENEMY}2"]
@@ -422,7 +417,7 @@ class DoublesForm(TeamForm):
     ENEMY_NAME = "the enemy side"
     DEFAULT = DEFAULT_BATTLE
 
-    # Adds the weather, terrain, each side's screens, and Helping Hand and current HP for each Pokémon.
+    # Weather, terrain, screens, Helping Hand and HP boxes.
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["weather"] = forms.ChoiceField(choices=WEATHER_CHOICES, required=False)

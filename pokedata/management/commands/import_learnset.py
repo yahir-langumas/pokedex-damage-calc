@@ -4,17 +4,16 @@ from django.core.management.base import BaseCommand
 from pokedata.forms import SHOWDOWN_NAMES, to_id
 from pokedata.models import Learnset, Moves, Species
 
-# The games to take a pokemon's moves from, in order. Scarlet-Violet first, then Pokemon Champions, then the newest main game the pokemon is in.
+# Where moves come from, in order: Scarlet-Violet, then Champions, then the newest game it's in.
 GAMES = ["scarlet-violet", "champions", "sword-shield", "brilliant-diamond-shining-pearl", "ultra-sun-ultra-moon", "sun-moon", "omega-ruby-alpha-sapphire", "x-y",
          "black-2-white-2", "black-white", "heartgold-soulsilver", "platinum", "diamond-pearl", "emerald", "firered-leafgreen", "ruby-sapphire",
          "crystal", "gold-silver", "yellow", "red-blue"]
-# Pokémon Showdown's move and Pokémon data. PokeAPI is missing some moves, mostly for older Pokémon and some forms, so Showdown's fill them in.
+# Showdown's data fills in moves PokeAPI is missing.
 SHOWDOWN_LEARNSETS = "https://play.pokemonshowdown.com/data/learnsets.json"
 SHOWDOWN_POKEDEX = "https://play.pokemonshowdown.com/data/pokedex.json"
 
 
-# Every move Showdown lists for a Pokémon with how it's learned, like {"earthquake": ["9M", "8L1"]}.
-# Forms like Rotom-Wash also get their regular form's moves, and forms without a list of their own, like Deoxys-Attack, use their regular form's.
+# Showdown's moves for a Pokémon, like {"earthquake": ["9M", "8L1"]}. Forms also get the base form's moves.
 def showdown_sources(key, learnsets, pokedex):
     sources = {}
     while key in learnsets or key in pokedex:
@@ -29,11 +28,11 @@ def showdown_sources(key, learnsets, pokedex):
     return sources
 
 
-# The moves Showdown says a Pokémon learns in the newest generation it's in, using this database's move names.
+# Moves from the newest generation it's in, with our move names.
 def showdown_moves(name, learnsets, pokedex, move_names):
     key = to_id(SHOWDOWN_NAMES.get(name, name))
     if key not in pokedex:
-        # Regular forms are just the Pokémon's name on Showdown, like Landorus for landorus-incarnate.
+        # Base forms are just the name on Showdown, like Landorus.
         key = to_id(name.split("-")[0])
     sources = showdown_sources(key, learnsets, pokedex)
     generations = [int(way[0]) for ways in sources.values() for way in ways if way[0].isdigit()]
@@ -49,7 +48,7 @@ class Command(BaseCommand):
         parser.add_argument("--showdown-only", action="store_true", help="Only add Showdown's moves to the saved learnsets, without asking PokeAPI again.")
 
     def handle(self, *args, **options):
-        # Showdown's data is one big file each, so it's fetched once before the loop.
+        # One big file each, so fetch it once.
         showdown_response = requests.get(SHOWDOWN_LEARNSETS, timeout = 60)
         showdown_response.raise_for_status()
         showdown_learnsets = showdown_response.json()
@@ -58,7 +57,7 @@ class Command(BaseCommand):
         showdown_pokedex = showdown_response.json()
         move_names = {to_id(name): name for name in Moves.objects.values_list("name", flat=True)}
 
-        # --showdown-only adds Showdown's moves to the saved learnsets without asking PokeAPI again.
+        # --showdown-only skips PokeAPI.
         if options["showdown_only"]:
             for learnset in Learnset.objects.all():
                 learnset.moves = sorted(set(learnset.moves) | showdown_moves(learnset.name, showdown_learnsets, showdown_pokedex, move_names))
@@ -74,17 +73,17 @@ class Command(BaseCommand):
             poke_api_response = requests.get(f"https://pokeapi.co/api/v2/pokemon/{species_id}/", timeout = 10)
             poke_api_response.raise_for_status()  # Raise an error if the request was unsuccessful
             pokemon_learnset = poke_api_response.json()
-            # The moves the pokemon can learn in each game. A set is used here because pokemon can learn the same move in multiple ways, like leveling up or TM's.
+            # A set since a move can be learned more than one way.
             moves_by_game = {}
             for move_entry in pokemon_learnset["moves"]: 
                 for version_detail in move_entry["version_group_details"]: 
                     moves_by_game.setdefault(version_detail["version_group"]["name"], set()).add(move_entry["move"]["name"])
             # Uses the first game in GAMES the pokemon has moves in.
             moves_known = next((moves_by_game[game] for game in GAMES if moves_by_game.get(game)), set())
-            # Adds the moves PokeAPI is missing from Showdown's data.
+            # Fill in what PokeAPI is missing.
             moves_known |= showdown_moves(pokemon_learnset["name"], showdown_learnsets, showdown_pokedex, move_names)
             pokedex_id = pokemon_learnset["id"]
-            # update_or_create, so running it again picks up new moves.
+            # update_or_create so reruns pick up new moves.
             Learnset.objects.update_or_create( 
                 species_id = pokedex_id,
                 defaults = {
@@ -94,7 +93,7 @@ class Command(BaseCommand):
             )
             species_id += 1
 
-        # Alternate forms' ids skip around (10001 and up), so they come from the database. Run import_species first.
+        # Form ids skip around (10001+), so read them from the database. Run import_species first.
         for form in Species.objects.filter(dex_number__isnull = False):
             poke_api_response = requests.get(f"https://pokeapi.co/api/v2/pokemon/{form.pokedex_id}/", timeout = 10)
             poke_api_response.raise_for_status()

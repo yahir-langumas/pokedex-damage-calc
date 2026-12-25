@@ -14,7 +14,7 @@ if (BASE_DIR / ".env").exists():
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "False") == "True"
 
-# Locally (DEBUG on) it falls back to a dev-only key. Anywhere else, DJANGO_SECRET_KEY has to be set.
+# Falls back to a dev key locally. Anywhere else DJANGO_SECRET_KEY has to be set.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
     if not DEBUG:
@@ -24,11 +24,11 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 # Quick calc tries these AIs in order and only shows up when one has a key.
 
-# Lightsail serves the site over https, so trust form posts from those addresses.
+# Lightsail serves over https, so trust form posts from there.
 CSRF_TRUSTED_ORIGINS = [f"https://{host}" for host in ALLOWED_HOSTS if host not in ("localhost", "127.0.0.1", "*")]
 QUICK_CALC_KEYS = {provider: os.environ.get(f"{provider.upper()}_API_KEY", "") for provider in ("gemini", "groq", "open_router", "anthropic", "openai")}
 QUICK_CALC = any(QUICK_CALC_KEYS.values())
-# The Quick calc mic turns speech into text with Groq, so it only shows up with a Groq key.
+# The mic needs a Groq key.
 VOICE = bool(QUICK_CALC_KEYS["groq"])
 
 

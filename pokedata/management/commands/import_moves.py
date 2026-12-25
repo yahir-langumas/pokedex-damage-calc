@@ -15,9 +15,7 @@ class Command(BaseCommand):
             move_data = poke_api_response.json()
             damage_class = move_data["damage_class"]["name"]
             type = move_data["type"]["name"]
-            # Meta refers to the metadata of the move, so attributes like move effect such as "has a 30% chance to paralyze the target"
-            # or "increases the user's speed by 1 stage" would be stored in this field.
-            # Also the stat changes of the move would be stored in this field.
+            # Move effects like "30% chance to paralyze", "+1 Speed" and stat changes.
             if move_data["meta"] is not None: 
                 meta = {
                     "ailment": move_data["meta"]["ailment"]["name"] if move_data["meta"]["ailment"] else None,
