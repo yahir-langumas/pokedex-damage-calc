@@ -5600,3 +5600,37 @@ class BadFieldLinkTests(TestCase):
     # Junk in both at once.
     def test_both_junk(self):
         self.assertEqual(self.get(weather="'; drop", terrain="%00").status_code, 200)
+
+
+class OddAIReplyTests(TestCase):
+    TEXT = "Garchomp Earthquake on Kingambit"
+    REPLY = battle([said("Garchomp")], [said("Kingambit")], "Garchomp", "Earthquake")
+
+    def read(self, keys, *replies):
+        with override_settings(QUICK_CALC_KEYS=keys), patch("pokedata.quick_calc.requests.post", side_effect=[fake_post(reply=reply) for reply in replies]):
+            return read_battle(self.TEXT)
+
+    def assertUnreadable(self, keys, reply):
+        with self.assertRaises(QuickCalcError) as caught:
+            self.read(keys, reply)
+        self.assertEqual(str(caught.exception), UNREADABLE)
+
+    # Free models sometimes send null content.
+    def test_null_content(self):
+        self.assertUnreadable({"groq": "k"}, openai_reply(None))
+
+    # OpenRouter can send an error body with a 200.
+    def test_error_body(self):
+        self.assertUnreadable({"open_router": "k"}, {"error": {"message": "upstream down"}})
+
+    # An empty choices list.
+    def test_no_choices(self):
+        self.assertUnreadable({"groq": "k"}, {"choices": []})
+
+    # Gemini with no parts.
+    def test_gemini_no_parts(self):
+        self.assertUnreadable({"gemini": "k"}, {"candidates": [{"finishReason": "STOP", "content": {}}]})
+
+    # An odd reply moves on to the next AI.
+    def test_next_ai(self):
+        self.assertEqual(self.read({"gemini": "g", "groq": "k"}, {"candidates": [{"finishReason": "STOP"}]}, openai_reply(json.dumps(self.REPLY))), self.REPLY)

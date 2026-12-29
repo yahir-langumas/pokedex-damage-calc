@@ -79,7 +79,9 @@ def read_battle(text):
             continue
         try:
             return tidy(json.loads(ASK[provider](text, key)))
-        except ValueError:
+        # A reply in an odd shape, like null content or no choices, counts as unreadable.
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError, StopIteration) as failed:
+            log.warning("Quick calc: %s sent an odd reply: %r", provider, failed)
             error = QuickCalcError(UNREADABLE)
         except QuickCalcError as failed:
             error = failed
