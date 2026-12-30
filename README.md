@@ -18,6 +18,7 @@ The formula follows [Smogon's damage calculator](https://github.com/smogon/damag
 - **Quick calc:** type "Flutter Mane Moonblast on Kingambit at 50%" and the calc opens filled in. 100/100 on typed test battles, typos and doubles included. Or click Speak and say it.
 - **Doubles calculator:** spread moves, Intimidate, Helping Hand and ally abilities. When an ally has a support move picked, like Helping Hand, Coaching or Aromatic Mist, each hit also shows the damage if it's used.
 - **Team builder:** your team against an enemy team, with each Pokémon's best hit both ways.
+- **Showdown import and export:** paste a team from Pokémon Showdown into the team builder or doubles calc, or copy a side back out in Showdown's format.
 - **Common sets:** abilities, items, EVs and moves filled in from Smogon's usage stats.
 - **Mega Evolution:** all 92 Mega Stones, Legends: Z-A included, with Mega sprites.
 - **Forms:** 109 regional and alternate forms, like Alolan Ninetales and Bloodmoon Ursaluna.
@@ -82,7 +83,7 @@ Then open `http://127.0.0.1:8000/`.
 python manage.py test
 ```
 
-859 tests, no key or internet needed. `python manage.py evaluate_quick_calc` scores the real AI on 100 typed battles.
+879 tests, no key or internet needed. `python manage.py evaluate_quick_calc` scores the real AI on 100 typed battles.
 
 ## Credits
 

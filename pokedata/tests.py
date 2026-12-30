@@ -21,6 +21,7 @@ from pokedata.management.commands.import_species import skipped
 from pokedata.management.commands.import_learnset import SHOWDOWN_LEARNSETS, SHOWDOWN_POKEDEX, showdown_moves, showdown_sources
 from pokedata.views import form_from_query, hp_color, hp_details, intimidate, ready_slots
 from pokedata.quick_calc import ASK, BUSY, CLAUDE_MODEL, DOWN, GEMINI_MODEL, GROQ_MODEL, MAX_AUDIO, MAX_LENGTH, OPEN_ROUTER_MODEL, OPENAI_MODEL, SYSTEM, UNHEARD, UNREADABLE, VOICE_MODEL, POKEMON, QuickCalcError, build_link, check_pokemon, quick_link, read_battle, strongest_moves, tidy
+from pokedata.showdown import export_name, parse_team
 from pokedata.templatetags.names import showdown_name, sprite
 
 # Builds a DamageCalculator from Pokémon and move names.
@@ -4825,6 +4826,37 @@ class ShowdownMovesTests(TestCase):
         self.assertEqual(params["move"], "fire-punch")
 
 
+class QuickCalcFormNameTests(TestCase):
+    fixtures = ["pokedata"]
+
+    def attacker(self, name, item=""):
+        params = link_parts(build_link(battle([said(name, item=item)], [said("Snorlax")], name)))[1]
+        return params["attacker_pokemon"], params["attacker_item"]
+
+    # A Mega's name brings its stone, and still counts as the attacker.
+    def test_mega_name(self):
+        params = link_parts(build_link(battle([said("Venusaur"), said("Charizard-Mega-Y")], [said("Snorlax")], "Charizard-Mega-Y", "Heat Wave")))[1]
+        self.assertEqual((params["pokemon_1"], params["item_1"]), ("charizard", "charizardite-y"))
+
+    # "Mega Kangaskhan" works the other way round too.
+    def test_mega_first(self):
+        self.assertEqual(self.attacker("Mega Kangaskhan"), ("kangaskhan", "kangaskhanite"))
+
+    # Dialga-Origin is Dialga with the Adamant Crystal, and the calc page takes it.
+    def test_item_form(self):
+        self.assertEqual(self.attacker("Dialga-Origin"), ("dialga", "adamant-crystal"))
+        url = build_link(battle([said("Dialga-Origin")], [said("Snorlax")], "Dialga-Origin", "Roar of Time"))
+        self.assertIsNotNone(self.client.get(url).context["result"])
+
+    # "Alolan Ninetales" is the Alola form, not Kanto's.
+    def test_regional_word(self):
+        self.assertEqual(self.attacker("Alolan Ninetales")[0], "ninetales-alola")
+
+    # The item the user said beats the one from the name.
+    def test_said_item_wins(self):
+        self.assertEqual(self.attacker("Charizard-Mega-Y", item="Leftovers"), ("charizard", "leftovers"))
+
+
 class QuickCalcHpTests(TestCase):
     fixtures = ["pokedata"]
 
@@ -5634,3 +5666,148 @@ class OddAIReplyTests(TestCase):
     # An odd reply moves on to the next AI.
     def test_next_ai(self):
         self.assertEqual(self.read({"gemini": "g", "groq": "k"}, {"candidates": [{"finishReason": "STOP"}]}, openai_reply(json.dumps(self.REPLY))), self.REPLY)
+
+
+class ShowdownTests(TestCase):
+    fixtures = ["pokedata"]
+    PASTE = """Chompy (Garchomp) (M) @ Life Orb
+Ability: Rough Skin
+Level: 50
+Tera Type: Steel
+EVs: 4 HP / 252 Atk / 252 Spe
+Jolly Nature
+IVs: 0 SpA
+- Earthquake
+- Dragon Claw
+- Protect
+- Rock Slide
+
+Charizard-Mega-Y @ Charizardite Y
+Ability: Drought
+Level: 100
+Modest Nature
+- Heat Wave
+
+Landorus-Therian @ King's Rock
+Ability: Intimidate
+- Stomping Tantrum"""
+
+    def post(self, **values):
+        return self.client.post(reverse("showdown_import"), {"text": self.PASTE, "page": "doubles", "side": "enemy", **values})
+
+    # Nickname, gender and Tera are skipped, the rest fills the slot.
+    def test_parse_set(self):
+        self.assertEqual(parse_team(self.PASTE)[0], {"pokemon": "garchomp", "item": "life-orb", "ability": "rough-skin", "level": 50, "ev_hp": 4, "ev_atk": 252, "ev_spe": 252,
+                                                     "nature": "jolly", "iv_spa": 0, "move1": "earthquake", "move2": "dragon-claw", "move3": "protect", "move4": "rock-slide"})
+
+    # A named Mega comes in as the base holding its stone, Level 100 drops to 50, and King's Rock matches.
+    def test_parse_mega_and_names(self):
+        charizard, landorus = parse_team(self.PASTE)[1:]
+        self.assertEqual((charizard["pokemon"], charizard["item"], charizard["level"]), ("charizard", "charizardite-y", 50))
+        self.assertEqual((landorus["pokemon"], landorus["item"]), ("landorus-therian", "kings-rock"))
+        # Showdown calls Own Tempo Rockruff plain Rockruff.
+        self.assertEqual(parse_team("Rockruff\nAbility: Own Tempo")[0]["pokemon"], "rockruff-own-tempo")
+        # Item forms come in as the base, and the item brings the form back.
+        self.assertEqual(parse_team("Dialga-Origin @ Adamant Crystal")[0], {"pokemon": "dialga", "item": "adamant-crystal"})
+        # A mask form's own ability is left to the calc.
+        self.assertEqual(parse_team("Ogerpon-Hearthflame @ Hearthflame Mask\nAbility: Mold Breaker")[0], {"pokemon": "ogerpon", "item": "hearthflame-mask"})
+
+    # Doubles' enemy side takes the first two sets, and a blank paste is an error.
+    def test_import_view(self):
+        params = self.post().json()["params"]
+        self.assertEqual({name.rsplit("_", 1)[1] for name in params}, {"e1", "e2"})
+        self.assertEqual((params["pokemon_e1"], params["pokemon_e2"]), ("garchomp", "charizard"))
+        self.assertEqual(self.post(text=" ").status_code, 400)
+        self.assertEqual(self.post(side="both").status_code, 400)
+
+    # The team builder's example team exports in Showdown's format, with default forms by the plain name.
+    def test_export(self):
+        text = self.client.get(reverse("team_builder")).context["showdown"]["yours"]
+        self.assertTrue(text.startswith("Rayquaza\nAbility: Air Lock\nLevel: 50\nEVs: 4 HP / 252 Atk / 252 Spe\nJolly Nature\n- Dragon Ascent"))
+        self.assertEqual([export_name(name) for name in ("landorus-incarnate", "urshifu-rapid-strike", "flutter-mane", "giratina-altered")], ["Landorus", "Urshifu-Rapid-Strike", "Flutter Mane", "Giratina"])
+        # A Mega Stone holder keeps its own ability, so Showdown takes the set.
+        megas = self.client.get(reverse("team_builder"), {"pokemon_1": "charizard", "item_1": "charizardite-y", "pokemon_2": "kangaskhan", "item_2": "kangaskhanite", "ability_2": "scrappy"})
+        self.assertEqual(re.findall(r"Ability: (.+)", megas.context["showdown"]["yours"]), ["Blaze", "Scrappy"])
+
+    # Exporting then importing a side gives back the same battle.
+    def test_round_trip(self):
+        page = self.client.get(reverse("doubles_calculator"))
+        params = self.post(text=page.context["showdown"]["enemy"]).json()["params"]
+        query = {name: value for name, value in page.context["form"].data.items() if not name.endswith(("_e1", "_e2"))} | params
+        self.assertEqual(self.client.get(reverse("doubles_calculator"), query).context["results"], page.context["results"])
+
+
+class TelepathyTests(TestCase):
+    fixtures = ["pokedata"]
+    BATTLE = {"pokemon_1": "garchomp", "move1_1": "earthquake", "pokemon_2": "oranguru", "ability_2": "telepathy", "pokemon_e1": "snorlax", "pokemon_e2": "amoonguss"}
+
+    # Max damage from your slot 1's Earthquake on each target.
+    def hits(self, **values):
+        attacker = self.client.get(reverse("doubles_calculator"), {**self.BATTLE, **values}).context["results"]["attackers"][0]
+        return {info["slot"]: cell["result"]["max_damage"] for info, cell in zip(attacker["targets"], attacker["moves"][0]["cells"])}
+
+    # An ally with Telepathy dodges your Earthquake.
+    def test_ally_dodges(self):
+        self.assertEqual(self.hits()["2"], 0)
+        self.assertGreater(self.hits(ability_2="inner-focus")["2"], 0)
+
+    # A foe with Telepathy still gets hit.
+    def test_foe_still_hit(self):
+        self.assertGreater(self.hits(pokemon_e1="tapu-lele", ability_e1="telepathy")["e1"], 0)
+
+    # Mold Breaker gets through Telepathy.
+    def test_mold_breaker(self):
+        self.assertGreater(self.hits(pokemon_1="excadrill", ability_1="mold-breaker")["2"], 0)
+
+    # Neutralizing Gas turns Telepathy off.
+    def test_neutralizing_gas(self):
+        self.assertGreater(self.hits(pokemon_e1="weezing-galar", ability_e1="neutralizing-gas")["2"], 0)
+
+    # The engine only blocks the hit when it's from the partner.
+    def test_from_ally_option(self):
+        calc = make_calc("garchomp", "oranguru", "earthquake", defender_ability="telepathy")
+        self.assertEqual(calc.calculate(doubles=True, from_ally=True)["max_damage"], 0)
+        self.assertGreater(calc.calculate(doubles=True)["max_damage"], 0)
+
+
+class NeutralizingGasTests(TestCase):
+    fixtures = ["pokedata"]
+    BATTLE = {"pokemon_1": "garchomp", "move1_1": "fire-fang", "pokemon_2": "weezing-galar", "ability_2": "neutralizing-gas",
+              "pokemon_e1": "incineroar", "ability_e1": "intimidate", "pokemon_e2": "kyogre", "ability_e2": "drizzle"}
+
+    def page(self, **values):
+        return self.client.get(reverse("doubles_calculator"), {**self.BATTLE, **values}).context
+
+    def roll(self, context, target):
+        attacker = context["results"]["attackers"][0]
+        cells = attacker["moves"][0]["cells"]
+        return next(cell for info, cell in zip(attacker["targets"], cells) if info["slot"] == target)["result"]["rolls"]
+
+    # No Intimidate drops under the gas.
+    def test_no_intimidate(self):
+        effects = self.page()["results"]["effects"]
+        self.assertEqual(effects[0], "Your Weezing Galar's Neutralizing Gas: other abilities don't work.")
+        self.assertFalse(any("Intimidate" in line for line in effects))
+
+    # Kyogre's Drizzle doesn't start rain.
+    def test_no_weather(self):
+        self.assertEqual(self.page()["form"].cleaned_data["weather"], "")
+        self.assertEqual(self.page(ability_2="levitate")["form"].cleaned_data["weather"], "rain")
+
+    # The enemy's gas turns off your ally's Friend Guard.
+    def test_no_friend_guard(self):
+        effects = self.page(pokemon_2="clefairy", ability_2="friend-guard", pokemon_e1="weezing-galar", ability_e1="neutralizing-gas")["results"]["effects"]
+        self.assertFalse(any("Friend Guard" in line for line in effects))
+
+    # An ally's gas turns off the target's Thick Fat, and a Mega's Parental Bond.
+    def test_no_thick_fat(self):
+        gas = self.page(pokemon_e2="snorlax", ability_e2="thick-fat")
+        no_ability = self.page(pokemon_e2="snorlax", ability_e2="gluttony", ability_2="levitate", ability_e1="blaze")
+        self.assertEqual(self.roll(gas, "e2"), self.roll(no_ability, "e2"))
+        mega = {"pokemon_1": "kangaskhan", "item_1": "kangaskhanite", "move1_1": "double-edge", "ability_e1": "blaze"}
+        self.assertLess(self.roll(self.page(**mega), "e1")[-1], self.roll(self.page(**mega, ability_2="levitate"), "e1")[-1])
+
+    # Ability Shield keeps Intimidate working.
+    def test_ability_shield(self):
+        effects = self.page(item_e1="ability-shield")["results"]["effects"]
+        self.assertIn("Enemy Incineroar's Intimidate lowers your Garchomp's Atk by 1.", effects)

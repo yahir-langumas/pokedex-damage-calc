@@ -123,5 +123,62 @@
       document.getElementById(button.dataset.slot).value = "";
       update(button.dataset.number);
     });
+
+    // Showdown import and export.
+    document.querySelectorAll(".showdown").forEach(function (box) {
+      const panel = box.querySelector(".showdown-panel");
+      const paste = box.querySelector("textarea");
+      const status = box.querySelector(".showdown-status");
+      const open = box.querySelector("[data-showdown='open']");
+
+      function say(message, error) {
+        status.textContent = message;
+        status.classList.toggle("error", Boolean(error));
+      }
+
+      open.addEventListener("click", function () {
+        panel.hidden = !panel.hidden;
+        open.setAttribute("aria-expanded", String(!panel.hidden));
+        if (!panel.hidden) paste.focus();
+      });
+
+      box.querySelector("[data-showdown='copy']").addEventListener("click", async function () {
+        const text = document.getElementById("showdown-" + box.dataset.side).textContent.trim();
+        if (!text) return say("No Pokémon to copy yet.", true);
+        try {
+          await navigator.clipboard.writeText(text);
+          say("Copied. Paste it into Showdown's teambuilder.");
+        } catch (error) {
+          // No clipboard (like on plain http), so show it to copy by hand.
+          panel.hidden = false;
+          paste.value = text;
+          paste.select();
+          say("Press Ctrl+C to copy.");
+        }
+      });
+
+      box.querySelector("[data-showdown='import']").addEventListener("click", async function () {
+        const body = new FormData();
+        body.set("text", paste.value);
+        body.set("page", box.dataset.page);
+        body.set("side", box.dataset.side);
+        say("Importing…");
+        let reply;
+        try {
+          const response = await fetch(box.dataset.url, { method: "POST", body: body, headers: { "X-CSRFToken": box.dataset.csrf } });
+          reply = await response.json();
+        } catch (error) {
+          return say("Couldn't import that. Try again.", true);
+        }
+        if (reply.error) return say(reply.error, true);
+        // Keep the other side and the field, and swap in this side.
+        const params = new URLSearchParams(teamParams());
+        Array.from(params.keys()).forEach(function (name) {
+          if (["empty", "fill"].includes(name) || reply.slots.includes(name.split("_").pop())) params.delete(name);
+        });
+        Object.entries(reply.params).forEach(function (pair) { params.set(pair[0], pair[1]); });
+        location.href = form.action + "?" + params.toString();
+      });
+    });
   })();
 </script>

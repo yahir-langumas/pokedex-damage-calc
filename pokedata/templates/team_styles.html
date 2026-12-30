@@ -23,6 +23,13 @@
   .slot-name { font-size: 17px; font-weight: 600; color: var(--text); }
   .slot-info .dex-number { margin-bottom: 4px; }
   .ev-total { margin: 4px 0 0; }
+  .btn-small { height: 32px; padding: 0 12px; font-size: 13px; }
+  .showdown { margin: -4px 0 16px; }
+  .showdown-buttons, .showdown-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .showdown-status, .showdown-note { font-size: 13px; color: var(--text-2); }
+  .showdown-status.error { color: var(--bad); }
+  .showdown-panel { margin-top: 12px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+  .showdown-panel textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 12px; padding: 12px; font: 13px/1.5 ui-monospace, Consolas, monospace; color: var(--text); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-md); resize: vertical; }
   .move-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 
   @media (max-width: 1100px) {

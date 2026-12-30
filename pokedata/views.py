@@ -5,11 +5,15 @@ from django.http import Http404, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
-from .damage_calculator import ALL_SPREAD_MOVES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator, field_from_abilities
+from .damage_calculator import ALL_SPREAD_MOVES, CANT_SUPPRESS_ABILITIES, FOE_SPREAD_MOVES, PHYSICAL_DEFENSE_SPECIAL_MOVES, DamageCalculator, field_from_abilities
 from .forms import ENEMY, ITEMS, MOVE_SLOTS, SCREENS, STAT_KEYS, STAT_LABELS, TEAM_SIZE, DamageCalcForm, DoublesForm, TeamForm, current_hp, learnable_moves, pretty, slug, team_slots
 from .models import CommonSet, Moves, Species
 from .quick_calc import MAX_AUDIO, MAX_LENGTH, QuickCalcError, quick_link, transcribe
+from .showdown import export_team, parse_team, team_params
 from .stats import DEFAULT_LEVEL, DEFAULT_NATURE, MAX_IV, NATURES, calculate_stats
+
+# Six long sets fit easily.
+MAX_PASTE = 5000
 
 
 # Turns "choice-scarf" into "Choice Scarf" for the page.
@@ -70,6 +74,7 @@ def team_builder(request):
         "team_size": TEAM_SIZE,
         "species_names": species_names(),
         "items": [pretty(item) for item in ITEMS],
+        "showdown": {"yours": export_team(form, team_slots()), "enemy": export_team(form, team_slots(ENEMY))},
     }
     return render(request, "team_builder.html", context)
 
@@ -230,6 +235,7 @@ def doubles_calculator(request):
         "items": [pretty(item) for item in ITEMS],
         "quick_calc": settings.QUICK_CALC,
         "voice": settings.VOICE,
+        "showdown": {"yours": export_team(form, DoublesForm.YOUR_SLOTS), "enemy": export_team(form, DoublesForm.ENEMY_SLOTS)},
     }
     return render(request, "doubles_calculator.html", context)
 
@@ -238,13 +244,25 @@ def doubles_calculator(request):
 def doubles_results(form):
     data = form.cleaned_data
     on_field = dict(ready_slots(form, DoublesForm.YOUR_SLOTS, data["team"]) + ready_slots(form, DoublesForm.ENEMY_SLOTS, data["enemy_team"]))
+    gas = neutralizing_gas(data, on_field)
     # Blank or bad weather and terrain fall back to the abilities.
-    weather, terrain = field_from_abilities([(data[f"species_{slot}"], data[f"ability_{slot}"], data[f"item_{slot}"], data[f"build_{slot}"]) for slot in on_field])
+    weather, terrain = field_from_abilities([(data[f"species_{slot}"], data[f"ability_{slot}"], data[f"item_{slot}"], data[f"build_{slot}"]) for slot in on_field if data[f"ability_{slot}"]])
     data["weather"] = data.get("weather") or weather or ""
     data["terrain"] = data.get("terrain") or terrain or ""
     boosts, effects = intimidate(data, on_field)
-    effects += doubles_effects(data, on_field)
+    effects = gas + effects + doubles_effects(data, on_field)
     return {"attackers": [doubles_attacker(data, slot, on_field, boosts) for slot in on_field], "effects": effects}
+
+
+# Neutralizing Gas turns off every other ability on the field. Ability Shield keeps one.
+def neutralizing_gas(data, on_field):
+    users = [slot for slot in on_field if data[f"ability_{slot}"] == "neutralizing-gas"]
+    if not users:
+        return []
+    for slot in on_field:
+        if data[f"ability_{slot}"] not in CANT_SUPPRESS_ABILITIES | {"neutralizing-gas"} and data[f"item_{slot}"] != "ability-shield":
+            data[f"ability_{slot}"] = ""
+    return [f"{slot_label(data, users[0])}'s Neutralizing Gas: other abilities don't work."]
 
 
 # The partner's slot, like "2" for "1".
@@ -368,7 +386,7 @@ def doubles_hit(data, attacker, defender, move, targets, boosts, on_field):
                "attacker_hp": current_hp(calc.attacker_stats["hp"], data[f"hp_{attacker}"], data[f"hp_percent_{attacker}"]),
                "defender_hp": current_hp(calc.defender_stats["hp"], data[f"hp_{defender}"], data[f"hp_percent_{defender}"]),
                "reflect": data[f"reflect_{side}"], "light_screen": data[f"light_screen_{side}"], "aurora_veil": data[f"aurora_veil_{side}"],
-               "doubles": True, "spread": spread, "helping_hand": data[f"helping_hand_{attacker}"],
+               "doubles": True, "spread": spread, "helping_hand": data[f"helping_hand_{attacker}"], "from_ally": side == ("enemy" if attacker.startswith(ENEMY) else "yours"),
                "attacker_ally_ability": ally_ability(data, attacker, on_field), "defender_ally_ability": ally_ability(data, defender, on_field)}
     result = calc.calculate(**options)
     kind = "ally" if side == ("enemy" if attacker.startswith(ENEMY) else "yours") else "theirs" if attacker.startswith(ENEMY) else "yours"
@@ -471,6 +489,21 @@ def quick_calc(request):
         return JsonResponse({"url": quick_link(text), "text": text})
     except QuickCalcError as error:
         return JsonResponse({"error": str(error), "text": text}, status=400)
+
+
+# Link fields for one side from a Showdown paste.
+@require_POST
+def showdown_import(request):
+    form_class = {"team": TeamForm, "doubles": DoublesForm}.get(request.POST.get("page"))
+    side = request.POST.get("side")
+    text = request.POST.get("text", "")
+    if form_class is None or side not in ("yours", "enemy"):
+        return JsonResponse({"error": "Pick a side to import into."}, status=400)
+    sets = parse_team(text[:MAX_PASTE])
+    if not sets:
+        return JsonResponse({"error": "Paste a team from Pokémon Showdown first."}, status=400)
+    slots = form_class.YOUR_SLOTS if side == "yours" else form_class.ENEMY_SLOTS
+    return JsonResponse({"params": team_params(sets, slots), "slots": slots})
 
 
 # A Pokémon's abilities, attacks and common set for the calc page.

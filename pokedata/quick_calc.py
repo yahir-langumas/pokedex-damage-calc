@@ -6,9 +6,9 @@ import anthropic
 import requests
 from django.conf import settings
 from django.urls import reverse
-from .damage_calculator import mega_evolve
+from .damage_calculator import MEGA_STONES, SPRITE_FORM_ITEMS, mega_evolve
 from .forms import ITEMS, MOVE_SLOTS, STAT_KEYS, TERRAIN_CHOICES, WEATHER_CHOICES, learnable_moves, pretty, species_ids, to_id
-from .models import CommonSet, Moves
+from .models import CommonSet, Moves, Species
 from .stats import DEFAULT_NATURE, NATURES
 
 CLAUDE_MODEL = "claude-haiku-5-5"
@@ -195,13 +195,35 @@ def closest(name, options):
     return options[match[0]] if match else None
 
 
+# Forms the calc makes from an item, like "charizardmegay" -> (6, "charizardite-y").
+FORM_ITEMS = {to_id(mega["name"]): (mega["pokedex_id"], stone) for stone, mega in MEGA_STONES.items()} | {to_id(name): (number, item) for item, (number, name) in SPRITE_FORM_ITEMS.items()}
+REGIONS = {"alolan": "alola", "galarian": "galar", "hisuian": "hisui", "paldean": "paldea"}
+
+
+# A Pokémon and the item its form needs ("" if none), or (None, "").
+def find_species(name, species):
+    words = name.replace("-", " ").split()
+    # "Mega Charizard Y" -> "Charizard Mega Y", "Alolan Ninetales" -> "Ninetales Alola".
+    swapped = words[1:2] + [REGIONS.get(words[0].lower(), words[0])] + words[2:] if len(words) > 1 else words
+    for key in (to_id(name), to_id(" ".join(swapped))):
+        if key in species:
+            return species[key], ""
+        if key in FORM_ITEMS:
+            number, item = FORM_ITEMS[key]
+            return Species.objects.filter(pokedex_id=number).first(), item
+    # Forms the calc doesn't have, like Tatsugiri-Stretchy, fall back to the base.
+    parts = name.split("-")
+    shorter = (species.get(to_id("-".join(parts[:size]))) for size in range(len(parts) - 1, 0, -1))
+    return next((form for form in shorter if form), None) or closest(name, species), ""
+
+
 # Checks the AI's answer against the database and builds the link.
 def build_link(battle):
     species, problems = species_ids(), []
     # Some AIs send blank Pokémon, so skip those.
     yours = [pokemon for pokemon in (check_pokemon(said, species, problems) for said in battle["yours"] if said["name"].strip()) if pokemon]
     enemy = [pokemon for pokemon in (check_pokemon(said, species, problems) for said in battle["enemy"] if said["name"].strip()) if pokemon]
-    attacker = closest(battle["attacker"], species) if battle["attacker"] else None
+    attacker = find_species(battle["attacker"], species)[0] if battle["attacker"] else None
     # AIs sometimes put the attacker on the wrong side.
     if attacker and attacker.name in names(enemy) and attacker.name not in names(yours):
         yours, enemy = enemy, yours
@@ -219,7 +241,7 @@ def build_link(battle):
     if battle["format"] == "doubles" or len(yours) > 1 or len(enemy) > 1:
         # The attacker goes in slot 1.
         return doubles_link(([user] + [pokemon for pokemon in yours if pokemon is not user])[:2], enemy[:2], field)
-    target = closest(battle["target"], species) if battle["target"] else None
+    target = find_species(battle["target"], species)[0] if battle["target"] else None
     defender = next((pokemon for pokemon in enemy if target and pokemon["species"] == target), enemy[0])
     return singles_link(user, defender, move, field)
 
@@ -231,7 +253,7 @@ def names(team):
 
 # The common set with what the user said on top.
 def check_pokemon(said, species, problems):
-    match = closest(said["name"], species)
+    match, form_item = find_species(said["name"], species)
     if match is None:
         problems.append(f"Couldn't find a Pokémon called \"{said['name']}\".")
         return None
@@ -242,6 +264,8 @@ def check_pokemon(said, species, problems):
     hp = said.get("hp")
     pokemon["hp"] = min(100, int(hp)) if isinstance(hp, (int, float)) and not isinstance(hp, bool) and 1 <= hp < float("inf") else 100
     name = pretty(match.name)
+    # A name like Charizard-Mega-Y brings its stone.
+    pokemon["item"] = form_item or pokemon["item"]
     if to_id(said["item"]) in NO_ITEM:
         pokemon["item"] = ""
     elif said["item"]:
@@ -252,7 +276,8 @@ def check_pokemon(said, species, problems):
     if said["nature"]:
         pokemon["nature"] = closest(said["nature"], {nature: nature for nature in NATURES}) or problems.append(f"\"{said['nature']}\" isn't a nature.")
     moves = [check_move(move, pokemon, problems) for move in said["moves"] if move.strip()]
-    pokemon["moves"] = [move for move in moves if move] + [move for move in pokemon["moves"] if move not in moves]
+    # Said moves first, then the common set. The same move twice would break the doubles page.
+    pokemon["moves"] = list(dict.fromkeys([move for move in moves if move] + pokemon["moves"]))
     return pokemon
 
 

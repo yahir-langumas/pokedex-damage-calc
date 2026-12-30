@@ -1,0 +1,16 @@
+{# Showdown import and export for one side. No names, so nothing here ends up in the link. #}
+<div class="showdown" data-side="{{ side }}" data-page="{{ page }}" data-url="{% url 'showdown_import' %}" data-csrf="{{ csrf_token }}">
+  <div class="showdown-buttons">
+    <button type="button" class="btn btn-secondary btn-small" data-showdown="open" aria-expanded="false" aria-controls="showdown-panel-{{ side }}">Import from Showdown</button>
+    <button type="button" class="btn btn-secondary btn-small" data-showdown="copy">Copy for Showdown</button>
+    <span class="showdown-status" role="status"></span>
+  </div>
+  <div class="showdown-panel" id="showdown-panel-{{ side }}" hidden>
+    <textarea rows="8" spellcheck="false" aria-label="Showdown team for {{ label }}" placeholder="Paste a team from Pokémon Showdown, like:&#10;&#10;Garchomp @ Life Orb&#10;Ability: Rough Skin&#10;EVs: 252 Atk / 4 SpD / 252 Spe&#10;Jolly Nature&#10;- Earthquake"></textarea>
+    <div class="showdown-actions">
+      <button type="button" class="btn btn-primary btn-small" data-showdown="import">Import</button>
+      <span class="showdown-note">Fills {{ label }}. Extra Pokémon past {{ size }} are left out.</span>
+    </div>
+  </div>
+  <pre id="showdown-{{ side }}" hidden data-live>{{ text }}</pre>
+</div>

@@ -57,6 +57,7 @@
           <a class="clear-link" href="{{ clear_team_link }}">Clear your team</a>
         </div>
       </div>
+      {% include "showdown_box.html" with side="yours" page="team" label="your team" size=team_size text=showdown.yours %}
       <div class="team-grid">
         {% for slot in slots %}
         {% include "team_slot.html" %}
@@ -72,6 +73,7 @@
           <a class="clear-link" href="{{ clear_enemy_link }}">Clear enemy team</a>
         </div>
       </div>
+      {% include "showdown_box.html" with side="enemy" page="team" label="the enemy team" size=team_size text=showdown.enemy %}
       <div class="team-grid">
         {% for slot in enemy_slots %}
         {% include "team_slot.html" %}

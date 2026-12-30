@@ -851,9 +851,9 @@ class DamageCalculator:
     def __init__(self, attacker: Species, defender: Species, move_type: str, move_power: int, move_name: str, status_effect_attacker: str, status_effect_defender: str, weather: str = None, terrain: str = None, attacker_ability: str = None, defender_ability: str = None, attacker_item: str = None, defender_item: str = None, attacker_build: dict = None, defender_build: dict = None):
         self.attacker = mega_evolve(attacker, attacker_item)
         self.defender = mega_evolve(defender, defender_item)
-        # A Mega always has its Mega ability.
-        attacker_ability = self.attacker.abilities[0] if self.attacker is not attacker else attacker_ability
-        defender_ability = self.defender.abilities[0] if self.defender is not defender else defender_ability
+        # A Mega always has its Mega ability, unless it's turned off ("").
+        attacker_ability = self.attacker.abilities[0] if self.attacker is not attacker and attacker_ability != "" else attacker_ability
+        defender_ability = self.defender.abilities[0] if self.defender is not defender and defender_ability != "" else defender_ability
         self.move_type = move_type
         self.move_power = move_power
         self.move_name = move_name
@@ -868,8 +868,9 @@ class DamageCalculator:
         self.terrain = terrain 
         self.weather_turns = WEATHER_EFFECTS[weather]["turns"] if weather in WEATHER_EFFECTS else 0 # None -> primal weather, never runs out on its own
         self.terrain_turns = TERRAIN_EFFECTS[terrain]["turns"] if terrain in TERRAIN_EFFECTS else 0
-        self.attacker_abilities = [attacker_ability or self.attacker.abilities[0]]
-        self.defender_abilities = [defender_ability or self.defender.abilities[0]]
+        # None means its first ability. "" means none, like under Neutralizing Gas.
+        self.attacker_abilities = [self.attacker.abilities[0] if attacker_ability is None else attacker_ability]
+        self.defender_abilities = [self.defender.abilities[0] if defender_ability is None else defender_ability]
         self.attacker_item = attacker_item
         self.defender_item = defender_item
         self.attacker_build = make_build(attacker_build)
@@ -885,6 +886,7 @@ class DamageCalculator:
         self.helping_hand = False
         self.attacker_ally_ability = None
         self.defender_ally_ability = None
+        self.from_ally = False
 
     def status_effects_attacker(self):
         return self.status_attacker in STATUS_EFFECTS
@@ -7502,7 +7504,7 @@ class DamageCalculator:
                                self.sap_sipper_ability_defender, self.earth_eater_ability_defender, self.wind_rider_ability_defender):
             if absorb_ability()[0] == 0:
                 return True
-        if self.soundproof_ability_defender() == 0 or self.bulletproof_ability_defender() == 0:
+        if self.soundproof_ability_defender() == 0 or self.bulletproof_ability_defender() == 0 or self.telepathy_ability_defender(self.from_ally) == 0:
             return True
         if self.queenly_majesty_ability_defender() or self.dazzling_ability_defender() or self.armor_tail_ability_defender():
             return True
@@ -7802,14 +7804,14 @@ class DamageCalculator:
     # Works out the dmg the attacker's move does to the defender.
     # attacker_boosts and defender_boosts are stages like {"attack": 2}. Crits ignore defense boosts.
     # HP defaults to full. Screens are on the defender's side.
-    # Doubles: doubles for doubles screens, spread for more than one target, helping_hand if the ally used it,
+    # Doubles: doubles for doubles screens, spread for more than one target, helping_hand if the ally used it, from_ally if the target is its partner,
     # and each side's ally ability for Battery, Power Spot, Steely Spirit, Flower Gift and Friend Guard.
     def calculate(self, critical_hit=False, attacker_boosts=None, defender_boosts=None, attacker_hp=None, defender_hp=None, reflect=False, light_screen=False, aurora_veil=False,
-                  doubles=False, spread=False, helping_hand=False, attacker_ally_ability=None, defender_ally_ability=None):
+                  doubles=False, spread=False, helping_hand=False, attacker_ally_ability=None, defender_ally_ability=None, from_ally=False):
         saved = {name: getattr(self, name) for name in ("attacker", "defender", "attacker_stats", "defender_stats", "attacker_types_data", "defender_types_data", "attacker_abilities", "defender_abilities", "move_type", "move_power",
-                                                        "doubles", "spread", "helping_hand", "attacker_ally_ability", "defender_ally_ability")}
+                                                        "doubles", "spread", "helping_hand", "attacker_ally_ability", "defender_ally_ability", "from_ally")}
         try:
-            self.doubles, self.spread, self.helping_hand = doubles, spread, helping_hand
+            self.doubles, self.spread, self.helping_hand, self.from_ally = doubles, spread, helping_hand, from_ally
             self.attacker_ally_ability, self.defender_ally_ability = attacker_ally_ability, defender_ally_ability
             return self.damage_steps(critical_hit, attacker_boosts or {}, defender_boosts or {}, attacker_hp, defender_hp, reflect, light_screen, aurora_veil)
         finally:
