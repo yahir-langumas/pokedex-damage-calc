@@ -97,6 +97,7 @@ Not affiliated with or endorsed by Nintendo, Game Freak, The Pokémon Company or
 
 ## Roadmap
 
-- [ ] **Voice input:** say the battle instead of typing it
+- [x] **Voice input:** say the battle instead of typing it
+- [ ] **Terastallization:** pick a Tera type for the attacker or defender
 - [ ] **Multi-hit moves:** pick how many times 2-5 hit moves hit
 - [ ] **Accounts:** log in to save your teams
