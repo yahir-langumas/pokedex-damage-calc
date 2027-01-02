@@ -44,7 +44,7 @@
 
   <div class="pokemon-grid" id="pokemonGrid">
     {% for pokemon in species_list %}
-    <div class="pokemon-card" data-name="{{ pokemon.name }}">
+    <div class="pokemon-card" data-name="{{ pokemon.name }}" data-number="{{ pokemon.number }}">
       {% sprite pokemon still=True %}
       <div class="dex-number">#{{ pokemon.number }}</div>
       <div class="pokemon-name">{{ pokemon.name|pretty }}</div>
@@ -72,18 +72,19 @@
   function filterPokemon() {
     const search = document.getElementById('pokemonSearch').value.trim().toLowerCase().replaceAll(' ', '-');
     const cards = document.querySelectorAll('.pokemon-card');
-    let visibleCount = 0;
+    // Forms share their Pokémon's number, so count numbers, not cards.
+    const visible = new Set();
 
     cards.forEach(function (card) {
       const name = card.getAttribute('data-name') || '';
       const matches = name.includes(search);
       card.classList.toggle('no-match', !matches);
-      if (matches) visibleCount++;
+      if (matches) visible.add(card.dataset.number);
     });
 
     const countEl = document.getElementById('dexCount');
     if (countEl) {
-      countEl.textContent = visibleCount.toLocaleString('en-US') + ' Pokémon';
+      countEl.textContent = visible.size.toLocaleString('en-US') + ' Pokémon';
     }
   }
 

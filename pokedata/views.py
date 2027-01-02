@@ -27,7 +27,8 @@ def species_names():
 
 
 def home(request):
-    counts = {"species_count": Species.objects.count(), "moves_count": Moves.objects.count(), "items_count": len(ITEMS)}
+    # Forms are in Species too, so only count the default ones.
+    counts = {"species_count": Species.objects.filter(dex_number=None).count(), "moves_count": Moves.objects.count(), "items_count": len(ITEMS)}
     context = {name: f"{count:,}" for name, count in counts.items()}
     context["battle"] = example_battle()
     return render(request, "home.html", context)

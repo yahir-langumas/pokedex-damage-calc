@@ -1961,7 +1961,7 @@ class HomePageTests(TestCase):
     def test_counts(self):
         response = self.client.get(reverse("home"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual((response.context["species_count"], response.context["moves_count"], response.context["items_count"]), ("1,134", "919", "310"))
+        self.assertEqual((response.context["species_count"], response.context["moves_count"], response.context["items_count"]), ("1,025", "919", "310"))
 
     # The home page links to the damage calculator and the Pokédex.
     def test_links(self):
